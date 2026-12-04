@@ -2225,7 +2225,7 @@ def other_games_default():
 def other_games(year):
     """Other games page."""
     all_years = all_other_years()
-    games = other_year_games(year)
+    games = convert_other_ampm(other_year_games_raw(year))
     return render_template('other_games.html',
         editable_game_ids=_editable_game_ids('other_games', [g['game_id'] for g in games]), games=games, all_years=all_years, year=year)
 
@@ -2238,7 +2238,7 @@ def other_games_by_name(year, game_name):
         return redirect(url_for('vollis_games', year=year, format=canonical_format(game_name)))
     from other_functions import total_game_name_stats
     all_years = all_other_years()
-    all_games = other_year_games(year)
+    all_games = convert_other_ampm(other_year_games_raw(year))
     # Filter games by game_name
     games = [g for g in all_games if g.get('game_name') == game_name]
     stats = total_game_name_stats(games)
