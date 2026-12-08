@@ -1,8 +1,9 @@
 """Built-in and saved 1v1 volleyball formats, combined without moving games."""
 from collections import Counter, defaultdict
-from datetime import date, datetime, timedelta, timezone
+from datetime import date
 from flask import abort, request
 from request_cache import request_cached
+from time_display import stats_today
 
 FORMATS = (
     'Vollis', 'Bump three touch full court', 'Bump two touch', 'Cut or high line',
@@ -168,9 +169,8 @@ def ratings(rows):
 
 
 def today_games(format_name=''):
-    # Keep the existing volleyball session-day boundary.
-    cutoff = (datetime.now(timezone.utc) - timedelta(hours=15)).strftime('%Y-%m-%d')
-    return [g for g in games('All years', format_name) if str(g['game_date']) > cutoff]
+    today = stats_today().isoformat()
+    return [g for g in games('All years', format_name) if str(g['game_date'])[:10] == today]
 
 
 def standings(year, format_name=''):

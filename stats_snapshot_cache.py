@@ -10,6 +10,7 @@ import tempfile
 import time
 
 from stats_response_cache import database_revisions
+from time_display import stats_today
 
 # Deployment reloads workers; these files do not need network filesystem stats
 # for every calculation in every request.
@@ -19,7 +20,9 @@ _CODE_REVISION = [Path(__file__).stat().st_mtime_ns,
 
 
 def source_revision(databases, tables=None, fresh=False):
-    return json.dumps([_CODE_REVISION, date.today().isoformat(), databases,
+    # Keep server-day invalidation for existing year-based calculations, and
+    # local-day invalidation for today's games and the pages built from them.
+    return json.dumps([_CODE_REVISION, date.today().isoformat(), stats_today().isoformat(), databases,
                        database_revisions([path for path, _ in databases], tables, fresh=fresh)], sort_keys=True)
 
 

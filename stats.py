@@ -1259,8 +1259,10 @@ def other_navigation_groups():
 def inject_base_template():
     """Inject base template and admin flag for shared navigation."""
     from werkzeug.local import LocalProxy
+    from time_display import stats_today
     return {
         'base_template': 'base.html',
+        'stats_today_date': stats_today().isoformat() if request.endpoint in {'stats', 'vollis_stats', 'other_stats'} else None,
         'other_navigation_groups': other_navigation_groups,
         'browse_game_year': browse_game_year,
         'one_on_one_formats': LocalProxy(lambda: __import__('one_on_one').formats_by_total_games()),

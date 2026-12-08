@@ -51,6 +51,21 @@
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({timezone: tz})
+            }).then(function(response) {
+                var renderedDay = document.querySelector('meta[name="stats-today-date"]');
+                if (!response.ok || !renderedDay) return;
+                var now = new Date();
+                var localDay = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+                if (renderedDay.content === localDay) return;
+                // Correct a first visit rendered before the browser's zone was
+                // known. Do not reload forms or loop when cookies are blocked.
+                var key = 'stats-timezone-reload';
+                var value = tz + ':' + localDay;
+                try {
+                    if (sessionStorage.getItem(key) === value) return;
+                    sessionStorage.setItem(key, value);
+                } catch (error) { return; }
+                window.location.reload();
             }).catch(function() {});
         }
     });

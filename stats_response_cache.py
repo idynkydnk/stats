@@ -14,6 +14,7 @@ import sqlite3
 import tempfile
 import time
 from flask import g, has_request_context, request
+from time_display import stats_today
 
 STATS_ENDPOINTS = {'api_doubles_stats', 'api_vollis_stats',
                    'api_other_stats', 'api_volleyball_stats'}
@@ -149,7 +150,7 @@ class StatsResponseCache:
 
     def prepare(self, databases, viewer, endpoint, arguments, division):
         paths = [str(Path(path).resolve()) for path, _ in databases]
-        identity = [1, self.code_revision, date.today().isoformat(), viewer,
+        identity = [1, self.code_revision, date.today().isoformat(), stats_today().isoformat(), viewer,
                     list(zip(paths, [number for _, number in databases])),
                     endpoint, arguments, division]
         key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()

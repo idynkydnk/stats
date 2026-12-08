@@ -9,7 +9,7 @@ from datetime import datetime, date
 from functools import lru_cache, wraps
 import re
 import time
-from time_display import format_game_time
+from time_display import format_game_time, stats_today
 from request_cache import request_cached
 
 # Simple in-memory cache with expiration
@@ -361,14 +361,13 @@ def todays_doubles_dashboard_payload():
             'comment': g[9] if len(g) > 9 else '',
         })
     stats_out = [list(row) for row in stats]
-    return {'stats': stats_out, 'games': out_games, 'year': str(date.today().year)}
+    return {'stats': stats_out, 'games': out_games, 'year': str(stats_today().year)}
 
 
 @request_cached
 def todays_games():
-    from datetime import datetime
     cur = set_cur()
-    today = datetime.now().strftime('%Y-%m-%d')
+    today = stats_today().isoformat()
     try:
         cur.execute("SELECT * FROM games WHERE date(game_date) = ?", (today,))
         games = cur.fetchall()

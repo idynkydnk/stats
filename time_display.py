@@ -1,5 +1,20 @@
 """Format game date/time for display, optionally with timezone abbreviation."""
 from datetime import datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from flask import has_request_context, session
+
+
+def stats_today():
+    """Use the viewer's calendar day for games stored with local dates."""
+    name = session.get('timezone') if has_request_context() else None
+    if name:
+        try:
+            return datetime.now(ZoneInfo(name)).date()
+        except (ZoneInfoNotFoundError, ValueError, TypeError):
+            pass
+    return datetime.now().date()
+
 
 def format_game_time(datetime_str, timezone_name=None):
     """Format a stored game_date string for display.

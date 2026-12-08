@@ -3,6 +3,7 @@ from create_other_database import *
 from datetime import datetime, date
 import sqlite3
 from request_cache import request_cached
+from time_display import stats_today
 from other_game_outcomes import is_tied_game, parse_is_tie, validate_tie_scores, validate_tie_game_type
 
 def get_other_dashboard_data(year):
@@ -168,11 +169,12 @@ def _build_other_game_display(game, include_time=False):
     return data
 
 def todays_other_games():
-    from datetime import datetime
     cur = set_cur()
-    today = datetime.now().strftime('%Y-%m-%d')
-    cur.execute("SELECT * FROM other_games WHERE date(game_date) = ? ORDER BY game_date DESC, id DESC", (today,))
-    games = cur.fetchall()
+    try:
+        cur.execute("SELECT * FROM other_games WHERE date(game_date) = ? ORDER BY game_date DESC, id DESC", (stats_today().isoformat(),))
+        games = cur.fetchall()
+    finally:
+        cur.connection.close()
     readable_games = readable_games_data(games)
     return readable_games
 

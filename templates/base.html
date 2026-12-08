@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="stats-timezone" content="{{ session.get('timezone', '') }}">
+    {% if stats_today_date %}<meta name="stats-today-date" content="{{ stats_today_date }}">{% endif %}
     <title>{% block title %}Stats{% endblock %}</title>
     {% if og_image_url %}
     <meta property="og:type" content="{{ og_type or 'profile' }}">

@@ -2,6 +2,7 @@ from request_cache import request_cached
 from stats_location_filter import active_location_filter, filter_stats_connection
 from create_vollis_database import *
 from datetime import datetime, date
+from time_display import stats_today
 
 def get_vollis_dashboard_data(year):
     """Get dashboard data for vollis games"""
@@ -248,8 +249,11 @@ def all_vollis_players(games):
 
 def todays_vollis_games():
     cur = set_cur()
-    cur.execute("SELECT * FROM vollis_games WHERE game_date > date('now','-15 hours')")
-    games = cur.fetchall()
+    try:
+        cur.execute("SELECT * FROM vollis_games WHERE date(game_date) = ?", (stats_today().isoformat(),))
+        games = cur.fetchall()
+    finally:
+        cur.connection.close()
     games.sort(reverse=True)
     row = convert_vollis_ampm(games)
     return row
