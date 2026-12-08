@@ -37,6 +37,9 @@ def local_cache_directory(site_path, secret):
 
 
 def _database_revision(path, tables=None, fresh=False):
+    # Linking existing games can change combined totals without changing scores.
+    if tables:
+        tables = set(tables) | {'shared_game_links'}
     memo = g.setdefault('database_revision_reads', {}) if has_request_context() and request.method == 'GET' else {}
     key = str(path)
     if fresh:
@@ -58,7 +61,7 @@ def _database_revision(path, tables=None, fresh=False):
                 conn.execute('INSERT OR IGNORE INTO stats_cache_revision VALUES (1, lower(hex(randomblob(16))))')
                 conn.execute('CREATE TABLE IF NOT EXISTS stats_table_revision (name TEXT PRIMARY KEY, revision TEXT NOT NULL)')
                 existing_tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-                for table in ('games', 'vollis_games', 'other_games', 'players'):
+                for table in ('games', 'vollis_games', 'other_games', 'players', 'shared_game_links'):
                     if table not in existing_tables:
                         continue
                     conn.execute('INSERT OR IGNORE INTO stats_table_revision VALUES (?, lower(hex(randomblob(16))))', (table,))
@@ -117,7 +120,7 @@ class StatsResponseCache:
         # A deployment must not reuse answers produced by old calculation code.
         root = Path(__file__).resolve().parent
         self.code_revision = [(name, (root / name).stat().st_mtime_ns) for name in (
-            'stats_response_cache.py', 'account_stats_views.py', 'ios_api.py', 'mobile_game_sync.py',
+            'stats_response_cache.py', 'account_stats_views.py', 'shared_game_copies.py', 'ios_api.py', 'mobile_game_sync.py',
             'stats.py', 'stat_functions.py', 'vollis_functions.py',
             'other_functions.py', 'one_on_one.py', 'game_ratings.py', 'doubles_skill.py', 'doubles_division.py',
             'stats_location_filter.py', 'time_display.py', 'prepared_calculations.py',

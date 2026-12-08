@@ -11,6 +11,7 @@ from datetime import date
 from flask import abort, current_app, flash, g, has_request_context, jsonify, redirect, render_template, request, session, url_for
 from itsdangerous import BadSignature, URLSafeSerializer
 from account_names import database_display_names
+from shared_game_copies import shared_game_links
 
 GAME_TABLES = ('games', 'vollis_games', 'other_games')
 SOURCE_ID_STRIDE = 1 << 32
@@ -169,12 +170,14 @@ def build_stats_view(site_path, own_path, sources):
             # Owner first: their player metadata wins when names overlap.
             databases = _selected_databases(site_path, own_path, sources)
             names = set()
+            shared_games = set()
             for path, namespace in databases:
                 if not Path(path).is_file():
                     continue
                 with closing(sqlite3.connect('file:' + str(path) + '?mode=ro', uri=True)) as source:
                     source.row_factory = sqlite3.Row
                     source.execute('BEGIN')
+                    game_links = shared_game_links(source)
                     if namespace == 0 and source.execute("SELECT 1 FROM sqlite_master WHERE name='mobile_game_receipts'").fetchone():
                         target.executemany('INSERT INTO mobile_game_receipts VALUES (?, ?, ?, ?, ?)',
                                            source.execute('SELECT owner, client_id, kind, payload_hash, game_id FROM mobile_game_receipts'))
@@ -193,6 +196,13 @@ def build_stats_view(site_path, own_path, sources):
                         batch = []
                         for row in source.execute('SELECT ' + quoted + ' FROM "' + table + '"'):
                             values = dict(row)
+                            if table in GAME_TABLES:
+                                shared_id = game_links.get((table, values.get('id')))
+                                if shared_id:
+                                    identity = (table, shared_id)
+                                    if identity in shared_games:
+                                        continue
+                                    shared_games.add(identity)
                             if table == 'players':
                                 name = (values.get('full_name') or '').strip().casefold()
                                 if name in names:

@@ -14,7 +14,8 @@ from stats_response_cache import database_revisions
 # Deployment reloads workers; these files do not need network filesystem stats
 # for every calculation in every request.
 _CODE_REVISION = [Path(__file__).stat().st_mtime_ns,
-                  Path(__file__).with_name('account_stats_views.py').stat().st_mtime_ns]
+                  Path(__file__).with_name('account_stats_views.py').stat().st_mtime_ns,
+                  Path(__file__).with_name('shared_game_copies.py').stat().st_mtime_ns]
 
 
 def source_revision(databases, tables=None, fresh=False):

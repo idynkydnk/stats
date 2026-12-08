@@ -21,6 +21,14 @@ The group is captured before personal-database separation when needed; separatio
 also applies the group's sharing default to newly created personal databases.
 
 Combined views recalculate stats and ratings from the selected game histories.
+Games deliberately copied into another account can carry a shared game link.
+Each account retains its own copy, while a combined view counts that linked game
+once, preferring the viewer's own copy. Equal scores, names and dates alone never
+merge games, so separate rematches still count. Edits remain local to each copy;
+deleting one copy leaves the other account's game intact. The original entrant
+credit is preserved. Operator copies use `migrations/copy_tyler_session.py`, which
+defaults to a read-only count and requires a verified count before applying a
+backed-up, atomic copy. It does not change selected stats sources.
 A request-local, data-only snapshot keeps authentication tables out of the view.
 External game IDs are namespaced above 2^32 so overlapping personal IDs cannot
 collide; external games are read-only in that view, including for Kyle. Saves,

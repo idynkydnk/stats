@@ -61,6 +61,27 @@ class StatsResponseCacheTests(unittest.TestCase):
         self.get()
         self.assertEqual(len(self.calls), 2)
 
+    def test_linked_copies_count_once_and_link_changes_refresh_combined_responses(self):
+        from shared_game_copies import ensure_shared_game_links
+        from private_accounts import provision_database
+        own = self.register(self.a, 'alice')
+        self.a.post('/api/games', headers=own, json={'name': 'Shared player'})
+        account = account_for_user(self.path, 'alice')
+        personal = provision_database(self.path, account['id'])
+        headers = {**own, 'X-Stats-Combined': '1'}
+        self.assertEqual(len(self.get(headers=headers)['rows']), 2)
+        for path, game_id in [(self.path, 1), (personal, 2)]:
+            with sqlite3.connect(path) as conn:
+                ensure_shared_game_links(conn)
+                conn.execute('INSERT INTO shared_game_links VALUES (?,?,?)', ('games', game_id, 'same-game'))
+        self.assertEqual(self.get(headers=headers)['rows'], [['Shared player']])
+        self.assertEqual(self.get(headers=headers)['rows'], [['Shared player']])
+        self.assertEqual(len(self.calls), 2)
+        with sqlite3.connect(personal) as conn:
+            conn.execute('DELETE FROM shared_game_links')
+        self.assertEqual(len(self.get(headers=headers)['rows']), 2)
+        self.assertEqual(len(self.calls), 3)
+
     def test_combined_hit_skips_snapshot_and_edits_deletes_additions_invalidate(self):
         own = self.register(self.a, 'alice')
         headers = {**own, 'X-Stats-Combined': '1'}
