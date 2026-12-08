@@ -106,6 +106,38 @@ class FlyerSeasonTests(unittest.TestCase):
             response = self.a.post('/api/flyer_prompts/', json=dict(payload, season_id=shared['id']))
             self.assertEqual(response.status_code, 400, response.text)
 
+    def test_custom_event_name_uses_selected_season_stats(self):
+        with patch('email_content._flyer_current_year_stats_block') as yearly:
+            response = self.preview(game_type='other', game_name='Beat up on Brad night!')
+        self.assertEqual(response.status_code, 200, response.json)
+        prompt = response.json['scene_prompt']
+        self.assertIn('Event: Beat Up On Brad Night!', prompt)
+        self.assertIn('Winter league STATS · 2025-12-31 – 2026-01-02', prompt)
+        self.assertIn('Game format: Men’s Doubles', prompt)
+        self.assertNotIn('Game format: Beat up on Brad night!', prompt)
+        self.assertIn('Wins: 1\nLosses: 1\nWin %: 50%', prompt)
+        self.assertNotIn('Alex (display name: Alex):\nRating: —', prompt)
+        yearly.assert_not_called()
+
+    def test_custom_event_keeps_season_formats_separate_and_exact_matches_scoped(self):
+        with sqlite3.connect(self.own_path) as conn:
+            conn.execute("INSERT INTO vollis_games VALUES (1,'2026-01-01','Alex',21,'Cam',15,'alice')")
+            conn.execute("INSERT INTO other_games VALUES (1,'2026-01-01','Sequence','Board games','Alex','Cam',0,0,'alice',1)")
+        prompt = self.preview(game_type='other', game_name='Game night!').json['scene_prompt']
+        self.assertIn('Game format: Men’s Doubles', prompt)
+        self.assertIn('Game format: Vollis', prompt)
+        self.assertIn('Game format: Sequence', prompt)
+        self.assertIn('Wins: 1\nLosses: 1\nWin %: 50%', prompt)
+        self.assertIn('Wins: 1\nLosses: 0\nWin %: 100%', prompt)
+        self.assertIn('Wins: 0\nLosses: 0\nTies: 1\nWin %: 0%', prompt)
+        for game_type, game_name, expected in (
+            ('doubles', '', 'Men’s Doubles'), ('vollis', '', 'Vollis'), ('other', ' sequence ', 'Sequence'),
+        ):
+            with self.subTest(game_type=game_type):
+                prompt = self.preview(game_type=game_type, game_name=game_name).json['scene_prompt']
+                self.assertEqual(prompt.count('Game format:'), 1)
+                self.assertIn('Game format: ' + expected, prompt)
+
     def test_real_form_renders_selected_and_unavailable_seasons_without_defaulting(self):
         self.app.jinja_loader = ChoiceLoader([
             DictLoader({'test-base.html': '{% block content %}{% endblock %}{% block extra_js %}{% endblock %}',
@@ -129,12 +161,19 @@ class FlyerSeasonTests(unittest.TestCase):
         self.service.ai_jobs.enqueue_flyer_job.assert_not_called()
 
     def test_worker_refreshes_stale_custom_prompt_and_persists_season(self):
+        self.check_worker_refreshes_season('doubles')
+
+    def test_worker_replaces_zero_stats_for_custom_event_name(self):
+        self.check_worker_refreshes_season('other', 'Beat up on Brad night!')
+
+    def check_worker_refreshes_season(self, game_type, game_name=''):
         tree = ast.parse((ROOT / 'stats.py').read_text())
         nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef)
                  and node.name in {'_generate_and_publish_flyer', '_publish_flyer_page'}]
         self.namespace['secrets'] = secrets
         exec(compile(ast.Module(body=nodes, type_ignores=[]), 'stats.py', 'exec'), self.namespace)
-        payload = dict(self.payload, season_id=self.season['id'], scene_prompt=(
+        payload = dict(self.payload, game_type=game_type, game_name=game_name,
+                       season_id=self.season['id'], scene_prompt=(
             'Sunny beach poster.\n[CURRENT-YEAR DOUBLES STATS]Old year stats[/CURRENT-YEAR DOUBLES STATS]\n'
             '[SEASON STATS]Old season stats[/SEASON STATS]'))
         with patch('email_content.require_ai_api_key', return_value='test-key'), \
@@ -153,6 +192,7 @@ class FlyerSeasonTests(unittest.TestCase):
         self.assertNotIn('Old season stats', prompt)
         self.assertNotIn('[CURRENT-YEAR DOUBLES STATS]', prompt)
         self.assertEqual(prompt.count('[SEASON STATS]'), 1)
+        self.assertIn('Game format: Men’s Doubles', prompt)
         saved = flyers.get_flyer_page(result['share_id'])
         self.assertEqual(saved['season_id'], self.season['id'])
 

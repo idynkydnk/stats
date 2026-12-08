@@ -1415,6 +1415,11 @@ def _flyer_season_stats_block(players, game_type, season_id, game_name=None, lab
                        and group['title'].casefold() == (game_name or '').strip().casefold())
         if matches:
             groups.append(group)
+    if not groups and game_type == 'other':
+        # Other's free-text name can be an event theme rather than a saved game.
+        # Keep the selected season's real formats instead of inventing an empty
+        # standings group under the event title.
+        groups = results['groups']
     if not groups:
         groups = [dict(title=game_name or ('Vollis' if game_type == 'vollis' else 'Doubles'),
                        stats=[], rare_stats=[])]
@@ -1427,7 +1432,8 @@ def _flyer_season_stats_block(players, game_type, season_id, game_name=None, lab
         'requested elsewhere in this prompt. Do not invent statistics or rankings. '
         'Put each record beneath its own player portrait and name, with readable, '
         'stacked, left-aligned lines in this order: Rating, Wins, Losses, Ties (if supplied), Win %. '
-        'Keep game formats separate and label each format. Do not show games played.',
+        'Keep game formats separate and label each format with its exact name below, '
+        'not the event title. Do not show games played.',
     ]
     for group in groups:
         records = {row['name'].strip().casefold(): row for row in group['stats'] + group['rare_stats']}
