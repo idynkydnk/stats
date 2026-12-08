@@ -27,6 +27,16 @@ or adding games involving entirely different players cannot change a player's
 rating. Published ratings are rounded to two decimals; equal published ratings
 share the recap crown.
 
+Recap generation identifies winners beside their own character or face-photo
+references. The finished-picture review checks crown ownership against those
+references as well as character likeness, even when no custom scene details were
+requested. A wrong crown can trigger one correction; the correction must improve
+the checks without worsening likeness or losing previously satisfied details.
+Remakes recompute the award checks from the selected games. If the winner is not
+pictured, another player does not inherit the crown. These checks request the
+correct result but do not guarantee it; a failed review or correction keeps the
+original image. The prompt log includes the checklist and review results.
+
 Regression examples:
 
 - September 23, 2026: Chow, Goshow and Ben each went 4–2 in the six-game

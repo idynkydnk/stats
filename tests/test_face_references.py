@@ -97,6 +97,10 @@ class FaceReferenceTests(unittest.TestCase):
                     'players': [{'image': i + 1, 'matches': True, 'evidence': 'Matches reference.'}
                                 for i in range(6)],
                 }) as review,
+                patch('recap_visuals.check_visual_checklist', return_value=[
+                    {'item': 1, 'present': True, 'evidence': 'Ian wears the crown.'},
+                    {'item': 2, 'present': True, 'evidence': 'Other players have no new crown.'},
+                ]),
                 patch('email_content._generate_image_bytes', return_value=(photo, 'image/png')) as generate,
                 patch('email_content._normalize_image_bytes_to_aspect', return_value=(photo, 'image/png')),
                 patch('email_content._save_email_image', return_value=('url', 'path')),

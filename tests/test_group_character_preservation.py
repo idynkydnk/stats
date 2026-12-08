@@ -154,6 +154,10 @@ class GroupCharacterPreservationTests(unittest.TestCase):
                 patch('recap_visuals.check_character_likenesses', return_value={
                     'players': [{'image': 1, 'matches': True, 'evidence': 'Same saved character.'}],
                 }),
+                patch('recap_visuals.check_visual_checklist', return_value=[
+                    {'item': 1, 'present': True, 'evidence': 'Winner wears the crown.'},
+                    {'item': 2, 'present': True, 'evidence': 'Other player has no crown.'},
+                ]),
                 patch('email_content._generate_image_bytes',
                       return_value=(b'result', 'image/png')) as generate,
                 patch('email_content._normalize_image_bytes_to_aspect',

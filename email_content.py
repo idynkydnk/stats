@@ -1576,18 +1576,42 @@ def _without_recap_winner(prompt):
                   '', (prompt or '').strip(), flags=re.MULTILINE).strip()
 
 
-def _append_recap_winner(prompt, players, player_stats, game_type):
-    """Identify the selected-game winner without prescribing other players' poses."""
+def _recap_winner_names(player_stats, game_type):
+    """Use the same standings for the scene, reference captions and visual review."""
     if game_type == 'other':
         from other_functions import other_session_rank
-        leaders = _session_beach_royalty_names(player_stats, rank_key=other_session_rank)
-    elif game_type == 'doubles':
+        return _session_beach_royalty_names(player_stats, rank_key=other_session_rank)
+    if game_type == 'doubles':
         rated_rows = [row for row in player_stats or [] if row and len(row) > 5]
-        leaders = _session_beach_royalty_names(rated_rows)
-    else:
-        leaders = []
+        return _session_beach_royalty_names(rated_rows)
+    return []
+
+
+def _recap_crown_checklist(players, player_stats, game_type):
+    """Check award ownership even when there were no custom picture requests."""
+    leaders = set(_recap_winner_names(player_stats, game_type))
+    if not leaders:
+        return []
+    players = _dedupe_players_preserve_order(players)
+    checks = [
+        f'{name} wears the session winner’s crown on their own head, matching '
+        'their named player reference, not another player or companion.'
+        for name in players if name in leaders
+    ]
+    nonleaders = [name for name in players if name not in leaders]
+    if nonleaders:
+        checks.append(
+            f'No new session winner’s crown or royal award is given to {", ".join(nonleaders)}. '
+            'Royal props already present in their saved references may remain, '
+            'but do not designate them as the session winner.'
+        )
+    return checks
+
+
+def _append_recap_winner(prompt, players, player_stats, game_type):
+    """Identify the selected-game winner without prescribing other players' poses."""
     visible = set(players)
-    leaders = [name for name in leaders if name in visible]
+    leaders = [name for name in _recap_winner_names(player_stats, game_type) if name in visible]
     if leaders:
         names = ', '.join(leaders)
         rule = f'{"Winner" if len(leaders) == 1 else "Winners (tied)"}: {names}.'
@@ -2061,6 +2085,7 @@ def _image_labels_for_players(players, player_stats=None):
 
 def _reference_parts_from_uploaded_photos(
     players, labels_by_name=None, player_stats=None, prefer_saved_characters=False,
+    winner_names=None,
 ):
     """Bind every face and character reference to its player, without truncating.
 
@@ -2096,6 +2121,11 @@ def _reference_parts_from_uploaded_photos(
                 )
             if not refs:
                 continue
+            if winner_names is not None:
+                caption += (
+                    ' Session winner: put the winner’s crown on this player.'
+                    if name in winner_names else ' Not the session winner: do not add a crown.'
+                )
             included.append(name)
             for ref in refs:
                 image_index += 1
@@ -4185,6 +4215,7 @@ def generate_email_hero_image(
     scene_refs, scene_players = _reference_parts_from_uploaded_photos(
         all_players, labels_by_name=labels_by_name, player_stats=player_stats,
         prefer_saved_characters=True,
+        winner_names=_recap_winner_names(player_stats, game_type),
     )
     if illustration_meta is not None:
         illustration_meta.update(
@@ -4253,6 +4284,12 @@ def generate_email_hero_image(
         )
     from recap_weather import append_recap_weather
     scene_prompt = safe_names(append_recap_weather(scene_prompt, weather_games or []))
+    # Computed award checks stay separate from editable scene requests. Always
+    # rebuild them on remakes, including when checklist extraction fails.
+    checklist = list(checklist) + [
+        safe_names(item)
+        for item in _recap_crown_checklist(scene_players, player_stats, game_type)
+    ]
     api_prompt = _prompt_with_identity_lock(scene_prompt, scene_refs)
     image_prompt = _image_prompt_bundle(scene_refs, api_prompt, add_body_side_convention=False)
     try:
