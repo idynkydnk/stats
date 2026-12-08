@@ -1,51 +1,17 @@
-name: Preview recap character likeness
+name: Replace approved Brad flyer picture
 on:
   workflow_dispatch:
-    inputs:
-      share_id:
-        description: Existing recap to preview or repair
-        required: true
-        type: string
-      mode:
-        description: Preview only, or fill a missing recap picture
-        type: choice
-        options:
-          - preview
-          - repair
-        default: preview
-      picture_details:
-        description: Optional explicit picture instructions for this run
-        type: string
-        default: ''
-      model:
-        description: Image model to evaluate
-        type: choice
-        options:
-          - gpt-image-2.6-sunburst
-          - gpt-image-2.5-sunburst
-          - gpt-image-2
-        default: gpt-image-2.6-sunburst
 permissions:
   contents: read
 jobs:
-  preview:
+  replace:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
-      - name: Generate a detached preview on the website server
+      - name: Publish the approved correction at the existing flyer link
         env:
           PA_USERNAME: ${{ secrets.PA_USERNAME }}
           PA_API_TOKEN: ${{ secrets.PA_API_TOKEN }}
           PA_DOMAIN: ${{ secrets.PA_DOMAIN }}
-          RECAP_SHARE_ID: ${{ inputs.share_id }}
-          RECAP_TEST_MODEL: ${{ inputs.model }}
-          RECAP_TEST_MODE: ${{ inputs.mode }}
-          RECAP_TEST_DETAILS: ${{ inputs.picture_details }}
-        run: python3 scripts/check_recap_likeness.py
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: recap-likeness-preview
-          path: output/recap-likeness-preview/
-          retention-days: 3
+        run: python3 repairs/brad-flyer/replace.py
