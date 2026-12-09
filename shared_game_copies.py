@@ -1,33 +1,28 @@
 """Shared game identities and conservative matching for combined browsing.
 
 Explicit links identify copied history. Independent entries can also match
-across accounts by their complete result and nearby times. Matching never
+across accounts by their complete result and saved calendar day. Matching never
 changes an account's saved history or combines two entries from one account.
 """
-from collections import defaultdict, deque
-from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from collections import defaultdict
+from datetime import datetime
 
 from player_identity import player_name_identity_key
 
 GAME_TABLES = ('games', 'vollis_games', 'other_games')
-ENTRY_TIME_TOLERANCE = timedelta(minutes=5)
 
 
 def _match_details(table, game):
-    """Require a timed, scored result with every participant identified."""
+    """Require a dated, scored result with every participant identified."""
     value = game.get('game_date')
-    if not isinstance(value, str) or len(value.strip()) <= 10:
+    if not isinstance(value, str):
         return None
     try:
-        played = datetime.fromisoformat(value.strip())
-        if played.tzinfo is None and game.get('entered_timezone'):
-            played = played.replace(tzinfo=ZoneInfo(game['entered_timezone']))
-    except (ValueError, TypeError, ZoneInfoNotFoundError):
+        # Games and date filters use the saved local calendar date. Converting
+        # to UTC would split one evening or combine games across local midnight.
+        played = datetime.fromisoformat(value.strip()).replace(tzinfo=None)
+    except ValueError:
         return None
-    aware = played.tzinfo is not None
-    if aware:
-        played = played.astimezone(timezone.utc).replace(tzinfo=None)
 
     if table == 'games':
         fields = [('winner1', 'winner2'), ('loser1', 'loser2')]
@@ -60,7 +55,7 @@ def _match_details(table, game):
     tied = game.get('is_tie') == 1
     if tied:
         sides.sort()
-    return (aware, category, tied, tuple(sides)), played, player_name_identity_key(game.get('location') or '')
+    return (category, tied, tuple(sides)), played, player_name_identity_key(game.get('location') or '')
 
 
 def independently_entered_duplicates(table, records):
@@ -69,31 +64,29 @@ def independently_entered_duplicates(table, records):
     Each record is (source priority, game with a namespaced ID). Explicitly
     linked rows are excluded by the caller: their identities take precedence.
     Group chronologically so reversing the viewer does not change the matching.
-    A group has at most one entry per account and spans at most five minutes;
-    similar results cannot form a chain that swallows later rematches.
+    A group has at most one entry per account on the same saved calendar day,
+    so repeated games within an account remain separate even with equal scores.
     Location is account metadata, not game identity: different saved defaults
-    must not split an otherwise identical match played at the same time.
+    must not split an otherwise identical match recorded on the same day.
     """
     buckets = defaultdict(list)
     for source, game in records:
         details = _match_details(table, game)
         if details is not None:
             key, played, _location = details
-            buckets[key].append((played, source, game['id']))
+            buckets[(played.date(), key)].append((played, source, game['id']))
 
     def duplicates(group):
         members = sorted(group['members'])
         return [game_id for _, game_id in members[1:]]
 
     for entries in buckets.values():
-        groups = deque()
+        groups = []
         for played, source, game_id in sorted(entries):
-            while groups and played - groups[0]['start'] > ENTRY_TIME_TOLERANCE:
-                yield from duplicates(groups.popleft())
             match = next((group for group in groups
                           if source not in group['sources']), None)
             if match is None:
-                match = dict(start=played, sources=set(), members=[])
+                match = dict(sources=set(), members=[])
                 groups.append(match)
             match['sources'].add(source)
             match['members'].append((source, game_id))

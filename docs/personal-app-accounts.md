@@ -24,11 +24,13 @@ Combined views recalculate stats and ratings from the selected game histories.
 Games deliberately copied into another account can carry a shared game link.
 Each account retains its own copy, while a combined view counts that linked game
 once, preferring the viewer's own copy. Independently entered games also count
-once when selected accounts record the same teams, scores and game format within
-five minutes. Player order, capitalization and personal comments do not affect
-matching. Different saved locations do not split an otherwise matching game;
-the retained copy keeps its account's location. Timestamps with timezones are
-compared in UTC. Date-only entries, unknown players and mismatched results remain separate.
+once when selected accounts record the same teams, scores and game format on
+the same calendar day, regardless of the time. Player order, capitalization and
+personal comments do not affect matching. Different saved locations do not split an otherwise matching game;
+the retained copy keeps its account's location. Matching uses the saved local
+game date, including entries with only a date; timezone metadata does not shift
+it to another day. Different calendar days, invalid dates, unknown players and
+mismatched results remain separate.
 Each match includes at most one entry per account, preserving repeated games in
 each history. Explicitly linked history uses only its recorded shared identity.
 These rules apply to the temporary combined view, including existing games and

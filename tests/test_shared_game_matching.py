@@ -98,20 +98,19 @@ class SharedGameMatchingTests(unittest.TestCase):
         self.assertEqual(len(self.view(self.tyler, [dict(enabled=True, number=1, account_id=None), self.sources[1]])), 3)
 
     def test_chronological_matching_is_independent_of_selected_source_order(self):
-        for path, times in ((self.site, ['17:20:00', '17:25:00']),
-                            (self.tyler, ['17:24:00', '17:29:00'])):
+        for path, times in ((self.site, ['09:20:00', '10:25:00']),
+                            (self.tyler, ['19:24:00', '23:29:00'])):
             for game_id, time in enumerate(times, 1):
                 self.insert(path, game_id, game_date='2026-12-09 ' + time)
         self.assertEqual(len(self.view()), 2)
         self.assertEqual(len(self.view(self.tyler, [dict(enabled=True, number=1, account_id=None)])), 2)
 
-    def test_different_results_formats_or_later_games_stay_separate(self):
+    def test_different_results_formats_or_calendar_days_stay_separate(self):
         self.insert(self.site)
         variants = [dict(loser_score=15), dict(winner2='Another player'),
                     dict(division='womens'),
-                    dict(game_date='2026-12-09 17:33:00'),
                     dict(game_date='2026-12-10 17:27:23'),
-                    dict(game_date='2026-12-09'), dict(game_date='invalid')]
+                    dict(game_date='invalid')]
         for game_id, changes in enumerate(variants, 1):
             self.insert(self.tyler, game_id, **changes)
         self.assertEqual(len(self.view()), 1 + len(variants))
@@ -139,16 +138,32 @@ class SharedGameMatchingTests(unittest.TestCase):
         self.assertEqual(len(self.view(self.site, [])), 3)
         self.assertEqual(len(self.view(self.tyler, [])), 4)
 
-    def test_nearby_entries_do_not_chain_into_a_later_rematch(self):
-        for path, time in ((self.site, '17:20:00'), (self.tyler, '17:24:00'),
-                           (self.third, '17:28:00')):
+    def test_same_day_entries_count_once_across_three_accounts(self):
+        for path, time in ((self.site, '00:00:00'), (self.tyler, '12:24:00'),
+                           (self.third, '23:59:59')):
             self.insert(path, game_date='2026-12-09 ' + time)
+        self.assertEqual(len(self.view()), 1)
+
+    def test_midnight_starts_a_new_day_even_when_entries_are_one_second_apart(self):
+        self.insert(self.site, game_date='2026-12-09 23:59:59')
+        self.insert(self.tyler, game_date='2026-12-10 00:00:00')
         self.assertEqual(len(self.view()), 2)
+
+    def test_date_only_entries_and_timezone_metadata_use_the_saved_calendar_day(self):
+        self.insert(self.site, game_date='2026-12-09 00:01:00')
+        self.insert(self.tyler, game_date='2026-12-09', entered_timezone=None)
+        self.insert(self.third, game_date='2026-12-09 23:59:59', entered_timezone='Invalid/Zone')
+        self.assertEqual(len(self.view()), 1)
+
+    def test_timezone_offsets_do_not_shift_the_saved_game_to_another_day(self):
+        self.insert(self.site, game_date='2026-12-09T00:00:00+14:00')
+        self.insert(self.tyler, game_date='2026-12-09T23:59:59-05:00')
+        self.assertEqual(len(self.view()), 1)
 
     def test_incomplete_timestamps_and_invalid_rosters_stay_separate(self):
         self.insert(self.site)
         for game_id, changes in enumerate([
-                dict(entered_timezone=None), dict(entered_timezone='Invalid/Zone'),
+                dict(game_date=None), dict(game_date='2026-02-30'),
                 dict(winner1='Tyler Weston'), dict(winner2=''),
                 dict(winner_score=None)], 1):
             self.insert(self.tyler, game_id, **changes)
@@ -193,10 +208,11 @@ class SharedGameMatchingTests(unittest.TestCase):
             self.assertEqual(conn.execute('SELECT client_id FROM mobile_game_receipts').fetchall(), [('local-id',)])
 
     def test_vollis_and_other_games_match_with_full_player_scores(self):
-        for path in (self.site, self.tyler):
-            self.insert(path, table='vollis_games', winner='Kyle', loser='Tyler')
+        for path, time in ((self.site, '00:01:00'), (self.tyler, '23:59:59')):
+            self.insert(path, table='vollis_games', winner='Kyle', loser='Tyler',
+                        game_date='2026-12-09 ' + time)
             self.insert(path, table='other_games', game_type='Board game', game_name='Sequence',
-                        winner1_score=10, winner2_score=11)
+                        winner1_score=10, winner2_score=11, game_date='2026-12-09 ' + time)
         self.assertEqual(len(self.view(table='vollis_games')), 1)
         self.assertEqual(len(self.view(table='other_games')), 1)
         self.insert(self.tyler, 2, table='other_games', game_type='Board game', game_name='Sequence',
@@ -246,7 +262,7 @@ class SharedGameMatchingAPITests(unittest.TestCase):
         self.assertEqual(counts(), (1, 1))
         self.a.get('/stats/2026/', follow_redirects=True)
         self.a.get('/stats/2026/', follow_redirects=True)
-        self.insert(self.tyler_path, 1, '17:28:02')
+        self.insert(self.tyler_path, 1, '23:59:59')
         self.assertEqual(counts(), (1, 1))
         rows = self.a.get('/api/games').json['rows']
         self.assertEqual(len(rows), 1)
