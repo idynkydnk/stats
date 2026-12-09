@@ -65,13 +65,14 @@ class SharedGameMatchingTests(unittest.TestCase):
 
     def test_reported_game_counts_once_with_correct_stats_and_owned_copy(self):
         self.insert(self.site)
-        self.insert(self.tyler, game_date='2026-12-09 17:28:02',
+        self.insert(self.tyler, game_date='2026-12-09 17:27:07', location='The Oasis',
                     winner1=' tyler weston ', winner2='CHRISTIAN VINCENT',
                     loser1='Eddie Molina', loser2='Kyle Thomson', comments='Tyler notes')
         rows = self.view()
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]['id'], 1)
         self.assertEqual(rows[0]['comments'], 'My notes')
+        self.assertEqual(rows[0]['location'], 'Clearwater Beach, Florida')
         from stat_functions import calculate_stats_from_games
         columns = ('id', 'game_date', 'winner1', 'winner2', 'winner_score',
                    'loser1', 'loser2', 'loser_score')
@@ -83,6 +84,7 @@ class SharedGameMatchingTests(unittest.TestCase):
         reverse = self.view(self.tyler, [dict(enabled=True, number=1, account_id=None)])
         self.assertEqual(len(reverse), 1)
         self.assertEqual(reverse[0]['comments'], 'Tyler notes')
+        self.assertEqual(reverse[0]['location'], 'The Oasis')
         for path in (self.site, self.tyler):
             self.assertEqual(len(self.view(path, [])), 1)
             with sqlite3.connect(path) as conn:
@@ -103,10 +105,10 @@ class SharedGameMatchingTests(unittest.TestCase):
         self.assertEqual(len(self.view()), 2)
         self.assertEqual(len(self.view(self.tyler, [dict(enabled=True, number=1, account_id=None)])), 2)
 
-    def test_different_results_formats_places_or_later_games_stay_separate(self):
+    def test_different_results_formats_or_later_games_stay_separate(self):
         self.insert(self.site)
         variants = [dict(loser_score=15), dict(winner2='Another player'),
-                    dict(division='womens'), dict(location='Another beach'),
+                    dict(division='womens'),
                     dict(game_date='2026-12-09 17:33:00'),
                     dict(game_date='2026-12-10 17:27:23'),
                     dict(game_date='2026-12-09'), dict(game_date='invalid')]
@@ -124,6 +126,18 @@ class SharedGameMatchingTests(unittest.TestCase):
         self.insert(self.tyler, game_date='2026-12-09 14:28:00',
                     entered_timezone='America/Los_Angeles', location='')
         self.assertEqual(len(self.view()), 1)
+
+    def test_live_session_keeps_unmatched_game_and_collapses_three_shared_results(self):
+        for game_id, time, score in ((1, '17:27:23', 16), (2, '18:06:46', 15), (3, '18:30:17', 19)):
+            self.insert(self.site, game_id, game_date='2026-12-09 ' + time, loser_score=score)
+        for game_id, time, score in ((1, '17:27:07', 16), (2, '17:48:44', 11),
+                                     (3, '18:07:48', 15), (4, '18:30:43', 19)):
+            self.insert(self.tyler, game_id, game_date='2026-12-09 ' + time,
+                        loser_score=score, location='The Oasis')
+        self.assertEqual(len(self.view()), 4)
+        self.assertEqual(len(self.view(self.tyler, [dict(enabled=True, number=1, account_id=None)])), 4)
+        self.assertEqual(len(self.view(self.site, [])), 3)
+        self.assertEqual(len(self.view(self.tyler, [])), 4)
 
     def test_nearby_entries_do_not_chain_into_a_later_rematch(self):
         for path, time in ((self.site, '17:20:00'), (self.tyler, '17:24:00'),
@@ -218,8 +232,9 @@ class SharedGameMatchingAPITests(unittest.TestCase):
             conn.execute('''INSERT INTO games (id, game_date, winner1, winner2, winner_score,
                 loser1, loser2, loser_score, entered_timezone, division, location)
                 VALUES (?, ?, 'Christian Vincent', 'Tyler Weston', 21,
-                'Kyle Thomson', 'Eddie Molina', 16, 'America/New_York', 'open', 'Beach')''',
-                         (game_id, '2026-12-07 ' + time))
+                'Kyle Thomson', 'Eddie Molina', 16, 'America/New_York', 'open', ?)''',
+                         (game_id, '2026-12-07 ' + time,
+                          'The Oasis' if path == self.tyler_path else 'Clearwater Beach, Florida'))
 
     def test_second_import_refreshes_cached_stats_pages_and_shared_links(self):
         def counts():

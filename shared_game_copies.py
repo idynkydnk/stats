@@ -71,13 +71,15 @@ def independently_entered_duplicates(table, records):
     Group chronologically so reversing the viewer does not change the matching.
     A group has at most one entry per account and spans at most five minutes;
     similar results cannot form a chain that swallows later rematches.
+    Location is account metadata, not game identity: different saved defaults
+    must not split an otherwise identical match played at the same time.
     """
     buckets = defaultdict(list)
     for source, game in records:
         details = _match_details(table, game)
         if details is not None:
-            key, played, location = details
-            buckets[key].append((played, source, game['id'], location))
+            key, played, _location = details
+            buckets[key].append((played, source, game['id']))
 
     def duplicates(group):
         members = sorted(group['members'])
@@ -85,18 +87,16 @@ def independently_entered_duplicates(table, records):
 
     for entries in buckets.values():
         groups = deque()
-        for played, source, game_id, location in sorted(entries):
+        for played, source, game_id in sorted(entries):
             while groups and played - groups[0]['start'] > ENTRY_TIME_TOLERANCE:
                 yield from duplicates(groups.popleft())
             match = next((group for group in groups
-                          if source not in group['sources']
-                          and (not location or not group['location'] or location == group['location'])), None)
+                          if source not in group['sources']), None)
             if match is None:
-                match = dict(start=played, location=location, sources=set(), members=[])
+                match = dict(start=played, sources=set(), members=[])
                 groups.append(match)
             match['sources'].add(source)
             match['members'].append((source, game_id))
-            match['location'] = match['location'] or location
         for group in groups:
             yield from duplicates(group)
 
