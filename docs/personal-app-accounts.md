@@ -23,9 +23,16 @@ also applies the group's sharing default to newly created personal databases.
 Combined views recalculate stats and ratings from the selected game histories.
 Games deliberately copied into another account can carry a shared game link.
 Each account retains its own copy, while a combined view counts that linked game
-once, preferring the viewer's own copy. Equal scores, names and dates alone never
-merge games, so separate rematches still count. Edits remain local to each copy;
-deleting one copy leaves the other account's game intact. The original entrant
+once, preferring the viewer's own copy. Independently entered games also count
+once when selected accounts record the same teams, scores and game format within
+five minutes. Player order, capitalization and personal comments do not affect
+matching. Known locations must agree; timestamps with timezones are compared in
+UTC. Date-only entries, unknown players and mismatched results remain separate.
+Each match includes at most one entry per account, preserving repeated games in
+each history. Explicitly linked history uses only its recorded shared identity.
+These rules apply to the temporary combined view, including existing games and
+older iPhone builds; no records are deleted from either account. Edits remain
+local to each copy; deleting one copy leaves the other account's game intact. The original entrant
 credit is preserved. Operator copies use `migrations/copy_tyler_session.py`, which
 defaults to a read-only count and requires a verified count before applying a
 backed-up, atomic copy. It does not change selected stats sources.

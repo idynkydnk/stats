@@ -11,7 +11,7 @@ from datetime import date
 from flask import abort, current_app, flash, g, has_request_context, jsonify, redirect, render_template, request, session, url_for
 from itsdangerous import BadSignature, URLSafeSerializer
 from account_names import database_display_names
-from shared_game_copies import shared_game_links
+from shared_game_copies import independently_entered_duplicates, shared_game_links
 
 GAME_TABLES = ('games', 'vollis_games', 'other_games')
 SOURCE_ID_STRIDE = 1 << 32
@@ -171,7 +171,8 @@ def build_stats_view(site_path, own_path, sources):
             databases = _selected_databases(site_path, own_path, sources)
             names = set()
             shared_games = set()
-            for path, namespace in databases:
+            unlinked_games = {table: [] for table in GAME_TABLES}
+            for priority, (path, namespace) in enumerate(databases):
                 if not Path(path).is_file():
                     continue
                 with closing(sqlite3.connect('file:' + str(path) + '?mode=ro', uri=True)) as source:
@@ -218,12 +219,20 @@ def build_stats_view(site_path, own_path, sources):
                                 if not 0 < values['id'] < SOURCE_ID_STRIDE:
                                     raise ValueError('Game ID outside supported range')
                                 values['id'] += namespace * SOURCE_ID_STRIDE
+                            if table in GAME_TABLES and not shared_id and len(databases) > 1:
+                                unlinked_games[table].append((priority, values))
                             batch.append([values[c] for c in cols])
                             if len(batch) == 500:
                                 target.executemany(insert, batch)
                                 batch.clear()
                         if batch:
                             target.executemany(insert, batch)
+            # Collapse only the disposable browse view. Owned IDs and mobile
+            # receipts survive, so each account can still edit/sync its copy.
+            for table, records in unlinked_games.items():
+                if records:
+                    target.executemany(f'DELETE FROM {table} WHERE id=?',
+                                       ((game_id,) for game_id in independently_entered_duplicates(table, records)))
         return snapshot
     except BaseException:
         os.unlink(snapshot)
