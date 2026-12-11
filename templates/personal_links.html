@@ -56,7 +56,7 @@
 
   <main class="links-page">
     <header class="profile">
-      <div class="profile-top"><span class="monogram" aria-hidden="true">{{ profile.initials }}</span><span class="eyebrow">A little bit of everything</span></div>
+      <div class="profile-top"><img class="profile-logo" src="{{ url_for('static', filename=profile.logo) }}" alt="Kyle Thomson hat-and-glasses logo" width="72" height="72"><span class="eyebrow">A little bit of everything</span></div>
       <h1>{{ profile.name }}<span class="period">.</span></h1>
       <p class="bio">{{ profile.bio }}</p>
     </header>

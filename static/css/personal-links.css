@@ -17,7 +17,7 @@ svg { display: block; flex-shrink: 0; }
 .links-page { width: min(100% - 48px, 720px); margin: 0 auto; padding: 58px 0 28px; }
 .profile { padding-bottom: 42px; }
 .profile-top { display: flex; align-items: center; gap: 16px; }
-.monogram { display: grid; place-items: center; width: 46px; height: 46px; border: 1px solid var(--ink); border-radius: 50%; font: italic 23px Georgia, serif; letter-spacing: -2px; padding-right: 3px; }
+.profile-logo { display: block; width: 72px; height: 72px; flex-shrink: 0; object-fit: contain; }
 .eyebrow { font-size: 10px; font-weight: 650; text-transform: uppercase; letter-spacing: 1.7px; line-height: 1.6; }
 h1 { margin: 24px 0 12px; font-size: clamp(42px, 7.4vw, 68px); font-weight: 600; line-height: 1.08; letter-spacing: -3.5px; }
 .period { color: #b16a38; }
