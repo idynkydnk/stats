@@ -13,6 +13,7 @@ from stat_functions import *
 from stat_functions import clear_stats_cache
 from datetime import datetime, date, timedelta
 from zoneinfo import ZoneInfo
+from time_display import stats_today
 from vollis_functions import *
 from other_functions import *
 from game_ratings import attach_other_ratings, vollis_ratings
@@ -1809,7 +1810,7 @@ def _save_ai_prompt_log(payload, prompt_style, custom_prompt, game_ids, username
 @app.before_request
 def reject_removed_user_session():
     """Expire existing browser sessions for removed or deactivated accounts."""
-    if request.endpoint in {'static', 'image_preview'}:
+    if request.endpoint in {'static', 'image_preview', 'personal_links'}:
         return
     if session.get('logged_in'):
         username = session.get('username')
@@ -1924,7 +1925,7 @@ def _api_game_row_to_dict(row):
 @app.route('/')
 def index():
     """Redirect to the main stats page."""
-    return redirect(url_for('stats', year=str(date.today().year)))
+    return redirect(url_for('stats', year=str(stats_today().year)))
 
 @app.route('/stats/<year>/<date>/')
 def stats_by_date(year, date):
@@ -1938,13 +1939,12 @@ def stats_by_date(year, date):
 
 @app.route('/stats/')
 def stats_default():
-    return redirect(url_for('stats', year=str(date.today().year)))
+    return redirect(url_for('stats', year=str(stats_today().year)))
 
 
 @app.route('/stats/<year>/')
 def stats(year):
     """Doubles stats page."""
-    current_year = str(date.today().year)
     showing_previous_year = False
     display_year = year
     
@@ -1954,17 +1954,8 @@ def stats(year):
     all_years = grab_all_years()
     stats = stats_per_year(year, minimum_games)
     
-    # If no stats for current year, fall back to previous year
-    if not stats and year == current_year and all_years and not any(active_location_filter()):
-        previous_year = str(int(current_year) - 1)
-        if previous_year in all_years:
-            previous_game_count = year_games_count(previous_year)
-            if previous_game_count:
-                minimum_games = max(1, previous_game_count // 30)
-                stats = stats_per_year(previous_year, minimum_games)
-                display_year = previous_year
-                showing_previous_year = True
-    
+    # Keep the selected year even before its first game; older years remain
+    # available in the year picker instead of replacing the current standings.
     rare_stats = rare_stats_per_year(display_year, minimum_games)
     
     # Get today's stats
@@ -7666,6 +7657,8 @@ from seasons import register_seasons
 register_seasons(app, __import__(__name__))
 from policy_pages import register_policy_pages
 register_policy_pages(app, __import__(__name__))
+from personal_links import register_personal_links
+register_personal_links(app)
 from template_delivery import register_template_delivery
 register_template_delivery(app)
 

@@ -53,6 +53,21 @@ Pushing to `main` triggers `.github/workflows/deploy-to-pythonanywhere.yml`, whi
 - `GEMINI_SETUP.md` — AI summary setup (OpenAI preferred; Gemini fallback)
 - `GITHUB_ACTIONS_SETUP.md` — deploy pipeline
 
+## Personal links
+
+Kyle's standalone page is at `/links` (also accepts `/links/`). Edit
+`data/personal_links.json` to update the profile and destinations. Social entries
+use `id`, `name`, `handle`, and `url`; the built-in icons cover `instagram`,
+`facebook`, `x`, and `tiktok`, with a link icon for other services.
+The `logo` field names the PNG in `static/` used for shared-link previews and
+browser icons; keep the image dimensions in the page metadata in sync when replacing it.
+Keep this page out of the Stats homepage, menus, footer, and update announcements.
+It is public to anyone with the URL and does not require a Stats account.
+Its Stats card uses the main page with Kyle's shared view, without a fixed year.
+The main page and `/stats/` open the viewer's current year (server date when no
+timezone is known), including before that year's first game. Older years remain
+available through the year picker.
+
 ## AI recap and flyer retention
 
 After a successful new publication, each account keeps a target of 100 recaps

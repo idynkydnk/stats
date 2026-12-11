@@ -37,11 +37,11 @@ class StatsYearFallbackTests(unittest.TestCase):
         self.assertFalse(context['showing_previous_year'])
         self.assertEqual(context['stats'], [])
 
-    def test_previous_year_with_games_still_used(self):
-        context, _, previous = self.render_stats(previous_games=['game'])
-        self.assertEqual(context['display_year'], previous)
-        self.assertTrue(context['showing_previous_year'])
-        self.assertEqual(context['stats'], ['ranking'])
+    def test_previous_year_with_games_never_replaces_empty_current_year(self):
+        context, current, _ = self.render_stats(previous_games=['game'])
+        self.assertEqual(context['display_year'], current)
+        self.assertFalse(context['showing_previous_year'])
+        self.assertEqual(context['stats'], [])
 
     def test_current_games_do_not_fall_back(self):
         context, current, _ = self.render_stats(current_games=['game'], previous_games=['game'])

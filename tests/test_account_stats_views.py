@@ -388,6 +388,65 @@ class SharedStatsLinkTests(unittest.TestCase):
         client.put('/api/account/stats-sources', headers=headers, json={'owner': 'kyle', 'enabled': False})
         return headers
 
+    def test_main_page_rolls_years_without_losing_shared_view_or_filters(self):
+        import ast
+        from datetime import datetime, timezone
+        from urllib.parse import parse_qs, urlsplit
+        from flask import redirect
+        from doubles_division import active_doubles_division, STATS_ENDPOINTS as DOUBLES_ENDPOINTS
+        from stats_location_filter import active_location_filter, STATS_ENDPOINTS
+        from time_display import stats_today
+
+        # Exercise the real aliases and URL defaults with the sharing middleware.
+        tree = ast.parse((Path(__file__).resolve().parents[1] / 'stats.py').read_text())
+        nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef)
+                 and node.name in {'index', 'stats_default', 'preserve_stats_location'}]
+        exec(compile(ast.Module(body=nodes, type_ignores=[]), 'stats.py', 'exec'), dict(
+            app=self.app, redirect=redirect, url_for=url_for, stats_today=stats_today,
+            DOUBLES_STATS_ENDPOINTS=DOUBLES_ENDPOINTS, STATS_ENDPOINTS=STATS_ENDPOINTS,
+            active_doubles_division=active_doubles_division,
+            active_location_filter=active_location_filter,
+        ))
+        self.own_game(self.a, 'alice')
+        self.own_game(self.b, 'bob')
+        guest = self.app.test_client()
+        public_link = guest.get('/stats/2026/').location
+        token = parse_qs(urlsplit(public_link).query)['view'][0]
+
+        class Clock(datetime):
+            instant = datetime(2027, 1, 1, tzinfo=timezone.utc)
+
+            @classmethod
+            def now(cls, tz=None):
+                return cls.instant.astimezone(tz) if tz else cls.instant.replace(tzinfo=None)
+
+        with patch('time_display.datetime', Clock):
+            for instant, year in [('2027-01-01T02:00:00', '2026'),
+                                  ('2027-01-01T05:00:00', '2027'),
+                                  ('2028-01-01T05:00:00', '2028')]:
+                Clock.instant = datetime.fromisoformat(instant).replace(tzinfo=timezone.utc)
+                for client in (guest, self.a, self.b):
+                    with client.session_transaction() as state:
+                        state['timezone'] = 'America/New_York'
+                    for path in ('/', '/stats/'):
+                        for shared in (False, True):
+                            with self.subTest(instant=instant, path=path, shared=shared):
+                                args = dict(division='open', location='Beach')
+                                if shared:
+                                    args['view'] = token
+                                response = client.get(path, query_string=args)
+                                self.assertEqual(response.status_code, 302)
+                                destination = urlsplit(response.location)
+                                self.assertEqual(destination.path, f'/stats/{year}/')
+                                query = parse_qs(destination.query)
+                                self.assertEqual(query['division'], ['open'])
+                                self.assertEqual(query['location'], ['Beach'])
+                                if shared:
+                                    self.assertEqual(query['view'], [token])
+                                    page = client.get(response.location)
+                                    self.assertEqual(page.status_code, 200)
+                                    self.assertEqual(page.json['rows'], [[1, 'Shared player']])
+
     def test_personal_url_works_for_guests_and_other_accounts(self):
         self.own_game(self.a, 'dan')
         self.own_game(self.b, 'bob')

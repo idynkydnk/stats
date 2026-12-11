@@ -1,0 +1,53 @@
+{
+  "name": "Kyle Thomson",
+  "initials": "KT",
+  "logo": "links-logo-kt-v3.png",
+  "bio": "Beach volleyball, videos & everything else.",
+  "email": "idynkydnk@gmail.com",
+  "featured": [
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "eyebrow": "Watch the channel",
+      "description": "Matches, moments & more.",
+      "url": "https://www.youtube.com/@kt______",
+      "action": "Watch on YouTube"
+    },
+    {
+      "id": "stats",
+      "name": "Stats",
+      "eyebrow": "Follow the games",
+      "description": "The games. The scores. The bragging rights.",
+      "url": "https://idynkydnk.pythonanywhere.com/?view=eyJiYXNlIjpudWxsLCJzb3VyY2VzIjpbXX0.qVSl06wWMv6XGjJhdmCbt7WkM5w&division=open",
+      "action": "Explore the stats"
+    },
+    {
+      "id": "recaps",
+      "name": "AI Recaps",
+      "eyebrow": "Relive the games",
+      "description": "Game-day stories, highlights & illustrations.",
+      "url": "https://idynkydnk.pythonanywhere.com/ai-recaps/",
+      "action": "Read the recaps"
+    }
+  ],
+  "social": [
+    {
+      "id": "instagram",
+      "name": "Instagram",
+      "handle": "@idynkydnk · Reels",
+      "url": "https://www.instagram.com/idynkydnk/reels/"
+    },
+    {
+      "id": "facebook",
+      "name": "Facebook",
+      "handle": "@idynkydnk",
+      "url": "https://www.facebook.com/idynkydnk/"
+    },
+    {
+      "id": "x",
+      "name": "X / Twitter",
+      "handle": "@idynkydnk",
+      "url": "https://x.com/idynkydnk"
+    }
+  ]
+}

@@ -206,7 +206,7 @@ def register_private_accounts(app, service):
         # Static files are already public; asset downloads need no account
         # lookup, personal database provisioning, or session-cookie refresh.
         if request.endpoint in {'static', 'image_preview', 'privacy_policy',
-                                'support_page', 'community_guidelines'}:
+                                'support_page', 'community_guidelines', 'personal_links'}:
             return None
         if (Path(site_path).resolve().parent / '.personal-migration-maintenance').exists() and request.endpoint != 'static':
             return jsonify(error='Stats are being updated. Please try again in a few minutes.'), 503

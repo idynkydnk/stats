@@ -155,7 +155,7 @@ def register_web_sign_in(app, service, site_path):
         # native app/API requests or asset downloads. Login itself stays public.
         if (request.method == 'GET' and request.endpoint and
                 request.endpoint not in {'login', 'logout', 'static', 'privacy_policy',
-                                         'support_page', 'community_guidelines',
+                                         'support_page', 'community_guidelines', 'personal_links',
                                          'privacy_settings', 'report_content_page'} and
                 not request.path.startswith('/api/') and
                 'text/html' in request.headers.get('Accept', '') and enrollment_user()):

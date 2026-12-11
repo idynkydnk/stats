@@ -6,7 +6,7 @@ import secrets
 import sqlite3
 import tempfile
 from urllib.parse import urlencode, urlsplit, parse_qsl
-from datetime import date
+from time_display import stats_today
 
 from flask import abort, current_app, flash, g, has_request_context, jsonify, redirect, render_template, request, session, url_for
 from itsdangerous import BadSignature, URLSafeSerializer
@@ -476,7 +476,7 @@ def register_stats_views(app, service, site_path):
                 if request.endpoint in {'index', 'stats_default', 'stats_by_date'}:
                     # Resolve the landing destination together with its share
                     # selection, instead of redirecting through the alias first.
-                    year = (request.view_args or {}).get('year', str(date.today().year))
+                    year = (request.view_args or {}).get('year', str(stats_today().year))
                     destination = url_for('stats', year=year)
                     parts = urlsplit(destination)
                     existing = {key for key, _ in args}
