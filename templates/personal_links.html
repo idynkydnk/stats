@@ -4,10 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffe4ac">
-  <meta name="description" content="{{ profile.bio }}">
   <meta property="og:type" content="website">
   <meta property="og:title" content="{{ profile.name }}">
-  <meta property="og:description" content="{{ profile.bio }}">
   <meta property="og:url" content="{{ page_url }}">
   <meta property="og:image" content="{{ logo_url }}">
   <meta property="og:image:secure_url" content="{{ logo_url }}">
@@ -17,7 +15,6 @@
   <meta property="og:image:alt" content="KT patterned bucket hat and gold sunglasses with a white top frame">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="{{ profile.name }}">
-  <meta name="twitter:description" content="{{ profile.bio }}">
   <meta name="twitter:image" content="{{ logo_url }}">
   <meta name="twitter:image:alt" content="KT patterned bucket hat and gold sunglasses with a white top frame">
   <link rel="canonical" href="{{ page_url }}">
@@ -67,7 +64,6 @@
         <img src="{{ url_for('static', filename=profile.header_logo or profile.logo) }}" alt="KT bucket hat and gold sunglasses" width="180" height="180" fetchpriority="high">
       </div>
       <h1>{{ profile.name }}</h1>
-      <p>{{ profile.bio }}</p>
     </header>
 
     <nav class="featured" aria-label="Featured links">
