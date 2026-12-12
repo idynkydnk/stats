@@ -14,7 +14,7 @@ def register_personal_links(app):
         response = make_response(app.jinja_env.get_template('personal_links.html').render(
             profile=profile,
             page_url=site_url + url_for('personal_links'),
-            logo_url=site_url + url_for('static', filename=profile['logo']),
+            share_image_url=site_url + url_for('static', filename=profile['share_image']),
         ))
         response.headers['Cache-Control'] = 'no-cache'
         response.headers['X-Content-Type-Options'] = 'nosniff'
