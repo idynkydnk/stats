@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
+from bs4 import BeautifulSoup
 from flask import Flask, abort, flash, redirect, request, session, url_for
 from jinja2 import ChoiceLoader, DictLoader
 import admin_functions as adminfx
@@ -199,6 +200,41 @@ class RecapSubscriptionTests(unittest.TestCase):
             self.assertEqual(self.ns['log_activity'].call_args.args[0],
                              'AI recap subscriber email failed')
             self.admin.insert_ai_recap_page.reset_mock()
+
+    def test_recap_galleries_link_full_art_and_caption_to_the_story(self):
+        env = self.app.jinja_env
+        env.globals.update(url_for=lambda endpoint, **kw: '/' + endpoint,
+                           recap_subscription_token=lambda: 'token',
+                           ai_library_limits={'recap': 100})
+        env.loader = ChoiceLoader([
+            DictLoader({'test_base.html': '{% block content %}{% endblock %}'}),
+            env.loader,
+        ])
+        entries = [
+            dict(share_id='a', share_url='/recap/a/', subject='A Sunset Rally',
+                 created_at_fmt='Dec 12, 2026 at 01:30 PM', username='author',
+                 game_type='doubles', prompt_style='Combined',
+                 hero_image_url='/art.gif', thumbnail_url='/preview.jpg'),
+            dict(share_id='b', share_url='/recap/b/', subject='Extra Points'),
+        ]
+        for directory in ('my_ai_recaps', 'admin_ai_recaps'):
+            admin = directory == 'admin_ai_recaps'
+            template = env.get_template('admin_ai_recaps.html' if admin else 'ai_recaps.html')
+            html = template.render(base_template='test_base.html', session={'logged_in': admin},
+                                   entries=entries, page=2, total_pages=3, total_entries=60)
+            page = BeautifulSoup(html, 'html.parser')
+            link = page.select_one('a[href="/recap/a/"]')
+            self.assertEqual(link.img['src'], '/art.gif')
+            self.assertEqual(link.h2.text, 'A Sunset Rally')
+            self.assertIn('Dec 12, 2026', link.text)
+            for removed in ('01:30 PM', 'Doubles', 'Combined', 'Thumbnail', 'Open', 'Copy link', '/recap/a/'):
+                self.assertNotIn(removed, page.get_text())
+            text_link = page.select_one('a[href="/recap/b/"]')
+            self.assertIsNone(text_link.img)
+            self.assertIn('Extra Points', text_link.text)
+            self.assertEqual(page.select_one('nav a')['href'], '/' + directory)
+            self.assertEqual(bool(page.select('form[action="/admin_ai_recaps_delete"]')), admin)
+            self.assertEqual(bool(page.select('#recap-subscription-heading')), not admin)
 
     def test_public_menu_and_subscription_templates(self):
         with self.app.test_request_context('/'):

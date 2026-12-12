@@ -1,236 +1,192 @@
 {% extends base_template %}
-{% block title %}AI Recaps - Stats{% endblock %}
+{% block title %}AI Recaps - {{ 'Admin' if admin_gallery else 'Stats' }}{% endblock %}
 {% block extra_css %}
 <style>
-.adm-recap-list { display: flex; flex-direction: column; gap: 12px; }
-.adm-recap-card {
-    display: flex;
-    gap: 14px;
-    align-items: stretch;
-    background: var(--sr-panel);
-    border: 1px solid var(--sr-line);
-    border-radius: 10px;
-    padding: 12px;
+.recap-gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: 32px 24px;
+    margin: 8px 0 32px;
 }
-.adm-recap-thumb {
-    flex: 0 0 96px;
-    width: 96px;
-    height: 96px;
-    border-radius: 8px;
-    border: 1px solid var(--sr-line);
-    background: rgba(0, 0, 0, 0.25);
-    overflow: hidden;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--sr-muted);
-    font-size: 22px;
-}
-.adm-recap-thumb img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
-.adm-recap-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-.adm-recap-meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
-}
-.adm-recap-user { font-weight: 600; color: var(--sr-accent); font-size: 13px; }
-.adm-recap-badge {
-    display: inline-block;
-    padding: 2px 8px;
-    border-radius: 10px;
-    font-size: 11px;
-    font-weight: 600;
-    background: var(--sr-accent-dim);
-    color: var(--sr-accent);
-}
-.adm-recap-badge-missing {
-    background: rgba(239, 68, 68, 0.15);
-    color: #ef4444;
-}
-.adm-recap-subject {
-    font-size: 15px;
-    font-weight: 600;
+.adm-recap-card { min-width: 0; }
+.recap-link {
+    display: block;
     color: var(--sr-text);
-    line-height: 1.35;
-}
-.adm-recap-time { font-size: 12px; color: var(--sr-muted); }
-.adm-recap-url {
-    font-size: 12px;
-    color: var(--sr-muted);
-    word-break: break-all;
-}
-.adm-recap-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: auto;
-}
-.adm-recap-actions .adm-btn {
-    background: var(--sr-accent-dim);
-    border: 1px solid var(--sr-accent);
-    color: var(--sr-accent);
-    border-radius: 6px;
-    padding: 7px 11px;
-    font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
     text-decoration: none;
+    border-radius: 16px;
+}
+.recap-art {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: auto 4 / 5;
+    border-radius: 16px;
+    background: var(--sr-panel);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, .12);
+}
+.recap-caption {
+    padding: 14px 2px 0;
+    overflow-wrap: anywhere;
+}
+.recap-manageable .recap-caption { padding-right: 48px; }
+.recap-date {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--sr-muted);
+    font-size: 13px;
+    font-weight: 500;
+}
+.recap-date::before {
+    content: "";
+    flex: 0 0 24px;
+    height: 2px;
+    background: var(--sr-accent);
+}
+.recap-date .fa-thumbtack { color: var(--sr-gold); }
+.recap-caption h2 {
+    margin: 5px 0 0;
+    font-size: 20px;
+    line-height: 1.26;
+    letter-spacing: -.025em;
+}
+.recap-link:hover h2, .recap-link:focus-visible h2 {
+    text-decoration: underline;
+    text-decoration-color: var(--sr-accent);
+    text-underline-offset: .18em;
+}
+.recap-text-only {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 20px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, var(--sr-accent-dim), transparent), var(--sr-panel);
+}
+.recap-text-only .recap-caption { padding-top: 0; }
+.recap-text-only h2 { font-size: 24px; text-wrap: balance; }
+.recap-tools { position: relative; }
+.recap-tools summary {
+    position: absolute;
+    bottom: 100%;
+    right: 0;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    list-style: none;
+    font-size: 20px;
+    cursor: pointer;
+    color: var(--sr-muted);
+}
+.recap-tools summary::-webkit-details-marker { display: none; }
+.recap-tools summary:hover, .recap-tools[open] summary { background: var(--sr-accent-dim); }
+.recap-actions, .recap-pagination {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 12px;
+}
+.recap-actions form { margin: 0; }
+.recap-actions a, .recap-actions button, .recap-pagination a {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-}
-.adm-recap-actions .adm-btn:hover { background: rgba(110, 231, 255, 0.25); }
-.adm-recap-actions .adm-btn-danger {
-    background: rgba(239, 68, 68, 0.12);
-    border-color: #ef4444;
-    color: #ef4444;
-}
-.adm-recap-actions .adm-btn-danger:hover { background: rgba(239, 68, 68, 0.25); }
-.adm-pagination {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    justify-content: center;
-    padding: 18px 0 4px;
-    font-size: 13px;
-    color: var(--sr-muted);
-}
-.adm-pagination a {
-    color: var(--sr-accent);
-    text-decoration: none;
-    padding: 4px 10px;
+    padding: 10px;
     border: 1px solid var(--sr-line);
-    border-radius: 6px;
+    border-radius: 8px;
+    background: var(--sr-panel);
+    color: var(--sr-text);
+    text-decoration: none;
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
 }
-.adm-pagination a:hover { border-color: var(--sr-accent); }
-@media (max-width: 600px) {
-    .adm-recap-card { flex-direction: column; }
-    .adm-recap-thumb { width: 100%; height: 180px; flex-basis: auto; }
+.recap-actions .recap-delete { color: var(--sr-loss); }
+.recap-actions a:hover, .recap-actions button:hover, .recap-pagination a:hover {
+    background: var(--sr-panel-hover);
 }
+.recap-pagination { justify-content: center; color: var(--sr-muted); font-size: 13px; }
 </style>
 {% endblock %}
 {% block content %}
 <header class="sr-header sr-header-compact">
     <h1 class="sr-title">AI Recaps</h1>
     <div class="sr-header-actions">
-        {% if session.logged_in %}
+        {% if admin_gallery %}
+        <a href="{{ url_for('admin_dashboard') }}" class="sr-link-btn"><i class="fas fa-arrow-left"></i> Admin</a>
+        {% elif session.logged_in %}
         <a href="{{ url_for('ai_summary') }}" class="sr-link-btn"><i class="fas fa-robot"></i> Create recap</a>
         {% endif %}
         {% set header_custom_nav = true %}
         {% include 'partials/page_header_actions.html' %}
     </div>
 </header>
-<div class="adm-section">
-    <p style="color: var(--sr-muted); font-size: 14px; margin: 0 0 16px;">
-        Browse published AI recaps and share your favorites.
-    </p>
-    {% if entries %}
-    <div class="adm-recap-list">
-        {% for e in entries %}
-        <div class="adm-recap-card">
-            <div class="adm-recap-thumb">
-                {% if e.hero_image_url %}
-                <img src="{{ e.thumbnail_url or e.hero_image_url }}" alt="" loading="lazy" decoding="async">
-                {% else %}
-                <i class="fas fa-file-alt"></i>
-                {% endif %}
-            </div>
-            <div class="adm-recap-main">
-                <div class="adm-recap-meta">
-                    {% if is_admin_user %}
-                    <span class="adm-recap-user">{{ e.username or 'unknown' }}</span>
-                    {% endif %}
-                    <span class="adm-recap-badge">{{ (e.game_type or 'game')|capitalize }}</span>
-                    {% if e.prompt_style %}
-                    <span class="adm-recap-badge">{{ e.prompt_style }}</span>
-                    {% endif %}
-                    {% if e.hero_image_url %}
-                    <span class="adm-recap-badge"><i class="fas fa-image"></i> Thumbnail</span>
-                    {% elif e.hero_image_error %}
-                    <span class="adm-recap-badge adm-recap-badge-missing">No image</span>
-                    {% else %}
-                    <span class="adm-recap-badge adm-recap-badge-missing">Text only</span>
-                    {% endif %}
+{% if entries %}
+<div class="recap-gallery">
+    {% for e in entries %}
+    {% set manageable = admin_gallery or e.can_manage %}
+    {% set title = e.subject or 'Game Recap' %}
+    {% set date = (e.created_at_fmt or e.created_at or '').split(' at ')[0] %}
+    <article class="adm-recap-card{% if manageable %} recap-manageable{% endif %}{% if not e.hero_image_url %} recap-text-only{% endif %}">
+        <a class="recap-link" href="{{ e.share_url }}">
+            {% if e.hero_image_url %}
+            <img class="recap-art" src="{{ e.hero_image_url }}" alt=""
+                 loading="{{ 'eager' if loop.first else 'lazy' }}" decoding="async"
+                 onerror="this.closest('article').classList.add('recap-text-only'); this.remove()">
+            {% endif %}
+            <div class="recap-caption">
+                <div class="recap-date">
+                    {% if manageable and e.pinned %}<i class="fas fa-thumbtack" aria-label="Pinned favorite"></i>{% endif %}
+                    {{ date }}{% if admin_gallery and e.username %} · {{ e.username }}{% endif %}
                 </div>
-                <div class="adm-recap-subject">{{ e.subject or 'Game Recap' }}</div>
-                <div class="adm-recap-time">{{ e.created_at_fmt or e.created_at or '—' }}</div>
-                <div class="adm-recap-url">{{ e.share_url }}</div>
-                <div class="adm-recap-actions">
-                    <a class="adm-btn" href="{{ e.share_url }}" target="_blank" rel="noopener">
-                        <i class="fas fa-external-link-alt"></i> Open
-                    </a>
-                    {% if e.can_manage %}
-                    <a class="adm-btn" href="{{ url_for('view_ai_recap', share_id=e.share_id, published=1) }}">
-                        <i class="fas fa-pen"></i> Edit
-                    </a>
-                    {% endif %}
-                    <button type="button" class="adm-btn" data-copy-url="{{ e.share_url }}">
-                        <i class="fas fa-copy"></i> Copy link
+                <h2>{{ title }}</h2>
+            </div>
+        </a>
+        {% if manageable %}
+        <details class="recap-tools">
+            <summary aria-label="Manage {{ title }}" title="Manage recap">•••</summary>
+            <div class="recap-actions">
+                <a href="{{ url_for('view_ai_recap', share_id=e.share_id, published=1) }}">
+                    <i class="fas fa-pen"></i> Edit
+                </a>
+                <form method="POST" action="{{ url_for('pin_ai_library_item', kind='recap', share_id=e.share_id) }}">
+                    <input type="hidden" name="subscription_token" value="{{ recap_subscription_token() }}">
+                    <input type="hidden" name="pinned" value="{{ '0' if e.pinned else '1' }}">
+                    <input type="hidden" name="page" value="{{ page }}">
+                    <button type="submit"><i class="fas fa-thumbtack"></i> {{ 'Unpin favorite' if e.pinned else 'Pin favorite' }}</button>
+                </form>
+                <form method="POST" action="{{ url_for('admin_ai_recaps_delete' if admin_gallery else 'my_ai_recaps_delete') }}">
+                    <input type="hidden" name="share_id" value="{{ e.share_id }}">
+                    <input type="hidden" name="page" value="{{ page }}">
+                    <button type="submit" class="recap-delete"
+                            onclick="return confirm('Delete this AI recap permanently? The share link will stop working.');">
+                        <i class="fas fa-trash"></i> Delete
                     </button>
-                    {% if e.can_manage %}
-                    <form method="POST" action="{{ url_for('pin_ai_library_item', kind='recap', share_id=e.share_id) }}" style="display:inline;margin:0;">
-                        <input type="hidden" name="subscription_token" value="{{ recap_subscription_token() }}">
-                        <input type="hidden" name="pinned" value="{{ '0' if e.pinned else '1' }}">
-                        <input type="hidden" name="page" value="{{ page }}">
-                        <button type="submit" class="adm-btn"><i class="fas fa-thumbtack"></i> {{ 'Unpin favorite' if e.pinned else 'Pin favorite' }}</button>
-                    </form>
-                    <form method="POST" action="{{ url_for('my_ai_recaps_delete') }}" style="display:inline;margin:0;">
-                        <input type="hidden" name="share_id" value="{{ e.share_id }}">
-                        <input type="hidden" name="page" value="{{ page }}">
-                        <button type="submit" class="adm-btn adm-btn-danger"
-                                onclick="return confirm('Delete this AI recap permanently? The share link will stop working.');">
-                            <i class="fas fa-trash"></i> Delete
-                        </button>
-                    </form>
-                    {% endif %}
-                </div>
+                </form>
             </div>
-        </div>
-        {% endfor %}
-    </div>
-    {% if total_pages > 1 %}
-    <div class="adm-pagination">
-        {% if page > 1 %}<a href="{{ url_for('my_ai_recaps', page=page-1) }}">&larr; Newer</a>{% endif %}
-        <span>Page {{ page }} of {{ total_pages }} ({{ total_entries }} total)</span>
-        {% if page < total_pages %}<a href="{{ url_for('my_ai_recaps', page=page+1) }}">Older &rarr;</a>{% endif %}
-    </div>
-    {% endif %}
-    {% else %}
-    <div class="sr-card sr-card-compact">
-        <p style="color: var(--sr-muted); text-align: center; padding: 32px 16px; margin: 0;">
-            No AI recaps have been published yet. Subscribe below to receive future recap emails.
-        </p>
-    </div>
-    {% endif %}
+        </details>
+        {% endif %}
+    </article>
+    {% endfor %}
 </div>
+{% if total_pages > 1 %}
+{% set directory = 'admin_ai_recaps' if admin_gallery else 'my_ai_recaps' %}
+<nav class="recap-pagination" aria-label="Recap pages">
+    {% if page > 1 %}<a href="{{ url_for(directory, page=page-1) }}">&larr; Newer</a>{% endif %}
+    <span>Page {{ page }} of {{ total_pages }} ({{ total_entries }} total)</span>
+    {% if page < total_pages %}<a href="{{ url_for(directory, page=page+1) }}">Older &rarr;</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<p class="sr-empty">No AI recaps have been published yet.</p>
+{% endif %}
+{% if not admin_gallery %}
 {% include 'partials/recap_subscription.html' %}
+{% endif %}
 {% if session.logged_in %}
 <details class="sr-card sr-card-compact" style="margin-top:16px;"><summary>Keeping your recaps</summary><p style="color:var(--sr-muted);">Keeps the latest {{ ai_library_limits.recap }} recaps per account after successful creation. Pinned favorites are protected. Protected items may exceed the limit. Removed items and their links expire.</p></details>
 {% endif %}
-{% endblock %}
-{% block extra_js %}
-<script>
-document.querySelectorAll('[data-copy-url]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-        var url = btn.getAttribute('data-copy-url') || '';
-        var original = btn.innerHTML;
-        function done() {
-            btn.innerHTML = '<i class="fas fa-check"></i> Copied';
-            setTimeout(function () { btn.innerHTML = original; }, 1600);
-        }
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(url).then(done).catch(function () {
-                window.prompt('Copy this link:', url);
-            });
-        } else {
-            window.prompt('Copy this link:', url);
-        }
-    });
-});
-</script>
 {% endblock %}
