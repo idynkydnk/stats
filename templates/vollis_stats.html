@@ -2,55 +2,6 @@
 {% import 'partials/game_rating.html' as game_rating %}
 {% block active_tab %}vollis{% endblock %}
 {% block title %}{{ display_year|default(year) }} 1v1 Stats{% endblock %}
-{% block extra_css %}
-<style>
-    /* Search dropdown stacking is in stats.css (.sr-card:has(#sr-search)). */
-    
-    .sr-search-dropdown-header {
-        padding: 8px 12px;
-        font-size: 13px;
-        font-weight: 600;
-        text-transform: none;
-        letter-spacing: 0.5px;
-        color: var(--sr-muted);
-        border-bottom: 1px solid var(--sr-line);
-    }
-    
-    .sr-search-dropdown-item {
-        display: block;
-        padding: 10px 12px;
-        border-bottom: 1px solid var(--sr-line);
-        cursor: pointer;
-        transition: background-color 0.15s ease;
-        text-decoration: none;
-        color: inherit;
-    }
-    
-    .sr-search-dropdown-item:hover {
-        background-color: var(--sr-accent-dim);
-    }
-    
-    .sr-search-dropdown-item:last-child {
-        border-bottom: none;
-    }
-    
-    .sr-search-player-name {
-        font-weight: 600;
-        font-size: 14px;
-        color: var(--sr-text);
-        margin-bottom: 2px;
-    }
-    
-    .sr-search-player-info {
-        font-size: 12px;
-        color: var(--sr-muted);
-    }
-    
-    .sr-search-wrap {
-        position: relative;
-    }
-</style>
-{% endblock %}
 {% block content %}
         <header class="sr-header sr-header-compact">
             <h1 class="sr-title">{{ display_year|default(year) }} 1v1 Stats</h1>
@@ -70,13 +21,11 @@
         {% endif %}
 
         {% if today_stats %}
-        <section class="sr-table-section sr-hide-while-searching">
+        <section class="sr-table-section sr-leaderboard">
             <div class="sr-card sr-card-compact">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                    <p class="sr-section-label" style="margin: 0;">
-                        <i class="fas fa-calendar-day" style="margin-right: 6px;"></i>Today's Stats
-                    </p>
-                    <span style="font-size: 12px; color: var(--sr-muted);">{{ today_games|length }} game{{ 's' if today_games|length != 1 else '' }}</span>
+                <div class="sr-standings-header">
+                    <h2 class="sr-card-title">Today's Stats</h2>
+                    <span class="sr-standings-meta">{{ today_games|length }} game{{ 's' if today_games|length != 1 else '' }}</span>
                 </div>
                 <div class="sr-table-wrap">
                     <table class="sr-table sr-today-table" data-default-sort="winpct" data-default-dir="desc">
@@ -112,23 +61,11 @@
         </section>
         {% endif %}
 
-        <section class="sr-table-section">
+        <section class="sr-table-section sr-leaderboard">
             <div class="sr-card sr-card-compact">
-                <div class="sr-search-wrap">
-                    <i class="fas fa-search sr-search-icon"></i>
-                    <input type="text" id="sr-search" class="sr-search" placeholder="Search players...">
-                    <div id="sr-search-dropdown"></div>
-                </div>
-                
-                <div id="sr-filter-active" class="sr-filter-active">
-                    <div id="sr-filter-chip" class="sr-filter-chip">
-                        <span class="sr-filter-text"></span>
-                        <span id="sr-filter-chip-close" class="sr-filter-chip-close">✕</span>
-                    </div>
-                </div>
-                
+                {% include 'partials/standings_header.html' %}
                 {% if stats %}
-                {{ game_rating.note(rating_info) }}
+                <div class="sr-hide-while-searching">{{ game_rating.note(rating_info) }}</div>
                 <div class="sr-table-wrap sr-hide-while-searching">
                     <table class="sr-table sr-standings-table" id="sr-table" data-default-sort="{{ 'rating' if rating_info.rating_sort else 'winpct' }}" data-default-dir="desc">
                         <thead>
@@ -157,13 +94,8 @@
                         </tbody>
                     </table>
                 </div>
-                
-                <div id="sr-no-results" class="sr-no-results sr-hide-while-searching">
-                    <i class="fas fa-search" style="font-size: 24px; margin-bottom: 8px; opacity: 0.5;"></i>
-                    <p>No players found matching your search.</p>
-                </div>
                 {% else %}
-                <div class="sr-empty">
+                <div class="sr-empty sr-hide-while-searching">
                     <div class="sr-empty-icon"><i class="fas fa-volleyball-ball"></i></div>
                     <p class="sr-empty-text">No 1v1 volleyball games recorded for {{ year }} yet.</p>
                 </div>

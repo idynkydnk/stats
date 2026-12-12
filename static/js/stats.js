@@ -4,7 +4,7 @@ document.addEventListener('DOMContentLoaded', function() {
     document.querySelectorAll('table[data-standings-rows]').forEach(materializeStandings);
     try { initSearch(); } catch (e) { console.error(e); }
     try { initSorting(); } catch (e) { console.error(e); }
-    try { initRatingInfoPopover(); } catch (e) { console.error(e); }
+    try { initRatingDialog(); } catch (e) { console.error(e); }
     try { initPlayerPageSticky(); } catch (e) { console.error(e); }
 });
 
@@ -44,198 +44,121 @@ function materializeStandings(table) {
     delete table.dataset.standingsRows;
 }
 
-// ============================================
-// RATING INFO POPOVER
-// ============================================
-function initRatingInfoPopover() {
-    const buttons = document.querySelectorAll('.sr-rating-info-btn');
-    if (!buttons.length) return;
+function initRatingDialog() {
+    const dialog = document.getElementById('sr-rating-dialog');
+    if (!dialog) return;
 
-    function closeAllPopovers() {
-        document.querySelectorAll('.sr-rating-popover').forEach(function(pop) {
-            pop.hidden = true;
-        });
-    }
-
-    function openPopover(popover) {
-        closeAllPopovers();
-        // Move to body so table/layout cannot constrain width; force 80% viewport
-        if (popover.parentNode !== document.body) {
-            document.body.appendChild(popover);
-        }
-        popover.style.position = 'fixed';
-        popover.style.left = '10vw';
-        popover.style.width = '80vw';
-        popover.style.maxWidth = '80vw';
-        popover.style.top = '50%';
-        popover.style.transform = 'translateY(-50%)';
-        popover.style.boxSizing = 'border-box';
-        popover.style.whiteSpace = 'normal';
-        popover.hidden = false;
-    }
-
-    buttons.forEach(function(btn) {
-        btn.addEventListener('click', function(e) {
-            e.stopPropagation();
-            const popover = this.parentElement.querySelector('.sr-rating-popover');
-            if (!popover) return;
-            const isOpen = !popover.hidden;
-            if (isOpen) {
-                closeAllPopovers();
-            } else {
-                openPopover(popover);
-            }
-        });
+    document.querySelectorAll('.sr-rating-info-btn').forEach(button => {
+        button.addEventListener('click', () => dialog.showModal());
     });
-
-    document.addEventListener('click', closeAllPopovers);
+    dialog.querySelector('button').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', event => {
+        if (event.target !== dialog) return;
+        const rect = dialog.getBoundingClientRect();
+        if (event.clientX < rect.left || event.clientX > rect.right ||
+            event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+    });
 }
-
-// ============================================
-// SEARCH FILTERING
-// ============================================
-let searchTimeout = null;
-let currentSearchQuery = '';
-let searchAbort = null;
 
 function initSearch() {
-    const searchInput = document.getElementById('sr-search');
-    if (!searchInput) return;
-    
-    const filterActive = document.getElementById('sr-filter-active');
-    const filterChip = document.getElementById('sr-filter-chip');
-    const noResults = document.getElementById('sr-no-results');
-    const searchDropdown = document.getElementById('sr-search-dropdown');
-    
-    // Get all sr-table elements on the page
-    const tables = document.querySelectorAll('.sr-table');
-    
-    searchInput.addEventListener('input', function() {
-        const query = this.value.toLowerCase().trim();
-        currentSearchQuery = query;
-        document.body.classList.toggle('sr-searching', Boolean(query));
-        
-        // First, filter the existing tables
-        filterAllTables(query, tables, filterActive, filterChip, noResults);
-        
-        clearTimeout(searchTimeout);
-        if (searchAbort) {
-            searchAbort.abort();
-            searchAbort = null;
-        }
-        if (query.length >= 2) {
-            searchTimeout = setTimeout(() => {
-                searchAllPlayers(query, searchDropdown);
-            }, 300);
-        } else if (searchDropdown) {
-            searchDropdown.style.display = 'none';
-            searchDropdown.innerHTML = '';
-        }
-    });
-    
-    // Clear filter on chip close click
-    const chipClose = document.getElementById('sr-filter-chip-close');
-    if (chipClose) {
-        chipClose.addEventListener('click', function() {
-            searchInput.value = '';
-            currentSearchQuery = '';
-            document.body.classList.remove('sr-searching');
-            filterAllTables('', tables, filterActive, filterChip, noResults);
-            if (searchAbort) {
-                searchAbort.abort();
-                searchAbort = null;
-            }
-            if (searchDropdown) {
-                searchDropdown.style.display = 'none';
-                searchDropdown.innerHTML = '';
-            }
-        });
-    }
-    
-    // Keep the all-players list open while searching so it is not
-    // covered or dismissed in favor of the year ranking tables.
-    document.addEventListener('click', function(e) {
-        if (document.body.classList.contains('sr-searching')) return;
-        if (searchDropdown && !searchInput.contains(e.target) && !searchDropdown.contains(e.target)) {
-            searchDropdown.style.display = 'none';
-        }
-    });
-}
+    const input = document.getElementById('sr-search');
+    if (!input) return;
 
-function searchAllPlayers(query, dropdown) {
-    if (!dropdown || !query || query !== currentSearchQuery) return;
-
-    if (searchAbort) searchAbort.abort();
-    searchAbort = new AbortController();
-    const requested = query;
-
-    fetch(statsViewURL(`/api/search_all_players?q=${encodeURIComponent(query)}`), {
-        signal: searchAbort.signal,
-    })
-        .then(response => response.json())
-        .then(players => {
-            if (requested !== currentSearchQuery) return;
-            const needle = requested.toLowerCase();
-            const rows = (Array.isArray(players) ? players : []).filter(function(player) {
-                return String(player && player.name || '').toLowerCase().indexOf(needle) !== -1;
-            });
-            renderPlayerSearchDropdown(dropdown, rows);
-        })
-        .catch(error => {
-            if (error && error.name === 'AbortError') return;
-            console.error('Search error:', error);
-            if (requested === currentSearchQuery) {
-                dropdown.style.display = 'none';
-            }
-        });
-}
-
-function renderPlayerSearchDropdown(dropdown, players) {
-    if (!players.length) {
-        dropdown.innerHTML = '<div class="sr-search-dropdown-header">No players found</div>';
-        dropdown.style.display = 'block';
+    const results = document.getElementById('sr-player-results');
+    if (!results) {
+        // Category pages only filter the players already on the page.
+        const tables = document.querySelectorAll('.sr-table');
+        const noResults = document.getElementById('sr-no-results');
+        input.addEventListener('input', () => filterAllTables(input.value.toLowerCase().trim(), tables, noResults));
         return;
     }
 
-    const isVollisPage = window.location.pathname.includes('/vollis');
-    const isOtherPage = window.location.pathname.includes('/other');
-    let html = '<div class="sr-search-dropdown-header">All Players</div>';
-    players.forEach(player => {
-        const yearText = player.most_recent_year ? ` (Last played: ${player.most_recent_year})` : '';
-        const gameTypes = [];
-        if (player.has_doubles) gameTypes.push('Doubles');
-        if (player.has_vollis) gameTypes.push('1v1');
-        if (player.has_other) gameTypes.push('Other');
-        const gamesText = gameTypes.length > 0 ? ` - ${gameTypes.join(', ')}` : '';
-        const linkYear = player.most_recent_year || (player.years.length > 0 ? player.years[0] : new Date().getFullYear());
-        let linkPath;
-        if (isVollisPage && player.has_vollis) {
-            linkPath = `/vollis_player/${linkYear}/${encodeURIComponent(player.name)}/`;
-        } else if (isOtherPage && player.has_other) {
-            linkPath = `/other_player/${linkYear}/${encodeURIComponent(player.name)}/`;
-        } else if (player.has_doubles) {
-            linkPath = `/player/${linkYear}/${encodeURIComponent(player.name)}/`;
-        } else if (player.has_vollis) {
-            linkPath = `/vollis_player/${linkYear}/${encodeURIComponent(player.name)}/`;
-        } else if (player.has_other) {
-            linkPath = `/other_player/${linkYear}/${encodeURIComponent(player.name)}/`;
-        } else {
-            linkPath = `/player/${linkYear}/${encodeURIComponent(player.name)}/`;
+    const clear = document.getElementById('sr-search-clear');
+    const status = document.getElementById('sr-search-status');
+    let timer;
+    let controller;
+
+    function update() {
+        clearTimeout(timer);
+        if (controller) controller.abort();
+        const query = input.value.trim().toLowerCase();
+        clear.hidden = !input.value;
+        results.replaceChildren();
+        document.body.classList.toggle('sr-searching', query.length >= 2);
+        if (query.length < 2) {
+            status.textContent = query ? 'Type one more character to search all years.' : '';
+            return;
         }
-        if (isVollisPage && linkPath.startsWith('/vollis_player/')) {
-            const format = new URLSearchParams(window.location.search).get('format');
-            if (format) linkPath += '?format=' + encodeURIComponent(format);
+
+        status.textContent = 'Searching all years…';
+        controller = new AbortController();
+        const { signal } = controller;
+        timer = setTimeout(async () => {
+            try {
+                const url = statsViewURL(`/api/search_all_players?q=${encodeURIComponent(query)}`);
+                const response = await fetch(url, { signal });
+                if (!response.ok) throw new Error('Search unavailable');
+                const players = await response.json();
+                if (signal.aborted) return;
+                const matches = players.filter(player => player.name.toLowerCase().includes(query));
+                status.textContent = matches.length
+                    ? `${matches.length === 50 ? 'First 50' : matches.length} ${matches.length === 1 ? 'match' : 'matches'} across all years`
+                    : 'No players found. Try a different name.';
+                results.replaceChildren(...matches.map(playerSearchLink));
+            } catch (error) {
+                if (signal.aborted) return;
+                status.textContent = 'Couldn’t load players. Check your connection and try again.';
+                document.body.classList.remove('sr-searching');
+            }
+        }, 300);
+    }
+
+    function reset() {
+        input.value = '';
+        update();
+        input.focus();
+    }
+
+    input.addEventListener('input', update);
+    clear.addEventListener('click', reset);
+    input.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && input.value && !event.isComposing) {
+            event.preventDefault();
+            reset();
         }
-        html += `<a href="${statsViewURL(linkPath)}" class="sr-search-dropdown-item">
-            <div class="sr-search-player-name">${player.name}</div>
-            <div class="sr-search-player-info">${yearText}${gamesText}</div>
-        </a>`;
     });
-    dropdown.innerHTML = html;
-    dropdown.style.display = 'block';
+    if (input.value) update();
 }
 
-function filterAllTables(query, tables, filterActive, filterChip, noResults) {
+function playerSearchLink(player) {
+    const year = player.most_recent_year || player.years[0] || new Date().getFullYear();
+    const preferSingles = window.location.pathname.includes('/vollis') && player.has_vollis;
+    let route = 'player';
+    if (preferSingles || (!player.has_doubles && player.has_vollis)) route = 'vollis_player';
+    else if (!player.has_doubles && player.has_other) route = 'other_player';
+    let path = `/${route}/${year}/${encodeURIComponent(player.name)}/`;
+    if (preferSingles) {
+        const format = new URLSearchParams(window.location.search).get('format');
+        if (format) path += '?format=' + encodeURIComponent(format);
+    }
+
+    const link = document.createElement('a');
+    link.className = 'sr-player-result';
+    link.href = statsViewURL(path);
+    const name = document.createElement('strong');
+    name.textContent = player.name;
+    const info = document.createElement('span');
+    const details = [];
+    if (player.has_doubles) details.push('Doubles');
+    if (player.has_vollis) details.push('1v1');
+    if (player.has_other) details.push('Other');
+    if (player.most_recent_year) details.push('Last played ' + player.most_recent_year);
+    info.textContent = details.join(' · ');
+    link.append(name, info);
+    return link;
+}
+
+function filterAllTables(query, tables, noResults) {
     let totalVisibleCount = 0;
     
     tables.forEach(table => {
@@ -257,16 +180,6 @@ function filterAllTables(query, tables, filterActive, filterChip, noResults) {
             if (matches) totalVisibleCount++;
         });
     });
-    
-    // Update filter chip visibility
-    if (filterActive && filterChip) {
-        if (query) {
-            filterActive.classList.add('visible');
-            filterChip.querySelector('.sr-filter-text').textContent = `"${query}"`;
-        } else {
-            filterActive.classList.remove('visible');
-        }
-    }
     
     // Show/hide no results message
     if (noResults) {

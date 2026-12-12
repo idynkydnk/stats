@@ -198,29 +198,9 @@ html.sr-light .sr-form-dot {
     box-sizing: border-box;
 }
 
-/* Cards all use z-index: 1, so a later card (e.g. “Fewer than N games”)
-   would paint over this dropdown unless the search card sits higher. */
-.sr-card:has(#sr-search),
-.sr-card:has(#sr-search-dropdown) {
+.sr-card:has(#sr-search) {
     z-index: 20;
     overflow: visible;
-}
-
-#sr-search-dropdown {
-    position: relative;
-    margin-top: 8px;
-    background: var(--sr-panel);
-    border: 1px solid var(--sr-line);
-    border-radius: 8px;
-    max-height: min(70vh, 480px);
-    overflow-y: auto;
-    z-index: 40;
-    box-shadow: none;
-    display: none;
-}
-
-body.sr-searching .sr-hide-while-searching {
-    display: none !important;
 }
 
 .sr-search {
@@ -667,7 +647,7 @@ input[type=number] {
     font-weight: 600;
 }
 
-/* Rating header info button & popover */
+/* Rating help */
 .sr-rating-header {
     display: inline-flex;
     align-items: center;
@@ -676,97 +656,40 @@ input[type=number] {
 }
 
 .sr-rating-info-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 14px;
-    height: 14px;
-    min-width: 14px;
-    min-height: 14px;
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
     padding: 0;
-    margin: 0 0 0 1px;
     border: none;
     background: transparent;
     color: var(--sr-muted);
     cursor: pointer;
     border-radius: 50%;
-    font-size: 10px;
-    opacity: 0.7;
-    position: relative;
-    z-index: 2;
-    -webkit-appearance: none;
-    appearance: none;
-    transition: opacity 0.2s, color 0.2s;
+    font-size: 13px;
 }
 
-.sr-rating-info-btn:hover {
-    opacity: 1;
+.sr-rating-info-btn:is(:hover, :focus-visible) {
     color: var(--sr-accent);
+    background: var(--sr-accent-dim);
 }
 
-.sr-rating-info-btn:focus {
-    outline: none;
-    opacity: 1;
-    color: var(--sr-accent);
-}
-
-.sr-rating-info-btn i {
-    font-size: 10px;
-}
-
-/* Always fixed so it's never clipped by table; 80% viewport, text wraps */
-.sr-rating-popover {
-    position: fixed !important;
-    left: 10vw !important;
-    top: 50% !important;
-    transform: translateY(-50%) !important;
-    width: 80vw !important;
-    max-width: 80vw !important;
-    margin: 0 !important;
-    padding: 14px 18px;
-    background: var(--sr-panel);
-    border: 1px solid var(--sr-line);
-    border-radius: 10px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-    font-size: 14px;
-    line-height: 1.5;
-    color: var(--sr-text);
-    text-align: left;
-    box-sizing: border-box;
-    z-index: 10000;
+#sr-rating-dialog {
+    width: min(32rem, 92vw);
     max-height: 80vh;
-    overflow-y: auto;
-    overflow-x: hidden;
-    overflow-wrap: break-word;
-    word-wrap: break-word;
-    word-break: break-word;
-    white-space: normal !important;
+    box-sizing: border-box;
+    padding: 20px;
+    border-radius: var(--sr-surface-radius, 16px);
+    border: 1px solid var(--sr-line);
+    background: var(--sr-panel);
+    color: var(--sr-text);
+    line-height: 1.55;
 }
 
-.sr-rating-popover * {
-    max-width: 100%;
-    min-width: 0;
-    white-space: normal !important;
-}
-
-.sr-rating-popover-rare {
-    left: 10vw !important;
-    right: auto !important;
-}
-
-.sr-rating-popover-title {
-    font-weight: 600;
-    margin-bottom: 8px;
-    color: var(--sr-accent);
-}
-
-.sr-rating-popover p {
-    margin: 0 0 8px 0;
-}
-
-.sr-rating-popover p:last-child {
-    margin-bottom: 0;
-}
+#sr-rating-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+#sr-rating-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#sr-rating-dialog button { cursor: pointer; color: var(--sr-text); }
+#sr-rating-dialog p { margin: 12px 0 0; }
 
 .sr-table .sr-win,
 .sr-table .sr-loss {
@@ -792,40 +715,6 @@ input[type=number] {
 
 .sr-empty-text {
     font-size: 16px;
-}
-
-/* Filter Active State */
-.sr-filter-active {
-    display: none;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 12px;
-}
-
-.sr-filter-active.visible {
-    display: flex;
-}
-
-.sr-filter-chip {
-    background: var(--sr-accent-dim);
-    border: 1px solid var(--sr-accent);
-    border-radius: 16px;
-    padding: 4px 12px;
-    font-size: 12px;
-    color: var(--sr-accent);
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.sr-filter-chip-close {
-    cursor: pointer;
-    opacity: 0.7;
-    transition: opacity 0.2s;
-}
-
-.sr-filter-chip-close:hover {
-    opacity: 1;
 }
 
 /* Responsive */
@@ -1721,8 +1610,6 @@ html.sr-player-pinned .sr-player-section .sr-mini-table thead th {
     outline: 2px solid var(--sr-accent);
     outline-offset: 3px;
 }
-.sr-rating-info-btn { width: 24px; height: 24px; min-width: 24px; min-height: 24px; opacity: 1; }
-.sr-rating-info-btn i { font-size: 13px; }
 .sr-player-section .sr-mini-table { font-variant-numeric: tabular-nums; }
 .sr-player-section .sr-mini-table th { font-size: 13px; text-transform: none; }
 .sr-player-section .sr-mini-table td { font-size: 15px; }
@@ -1855,6 +1742,95 @@ html.sr-player-pinned .sr-player-section .sr-mini-table thead th {
 .sr-navigation-status { position: fixed; bottom: calc(18px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 10000; padding: 10px 18px; border-radius: 24px; background: var(--sr-panel, #182130); color: var(--sr-text, #fff); box-shadow: 0 3px 18px #0004; pointer-events: none; }
 .sr-navigation-status[hidden] { display: none; }
 .sr-page button:active, .sr-page a:active { opacity: .72; }
+
+/* Keep the search field in place when switching from standings to results. */
+.sr-standings-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    margin-bottom: 12px;
+}
+
+.sr-standings-meta,
+#sr-search-status,
+.sr-player-result span {
+    font-size: 13px;
+    color: var(--sr-muted);
+}
+
+.sr-standings-header .sr-search-wrap {
+    flex: 0 1 min(50%, 340px);
+    min-width: 0;
+}
+
+.sr-standings-header .sr-search {
+    height: 44px;
+    padding-right: 44px;
+    background: var(--sr-bg);
+    border-radius: var(--sr-control-radius, 10px);
+    font-family: inherit;
+}
+
+.sr-standings-header .sr-search-icon {
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.sr-search-clear {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 44px;
+    border: 0;
+    border-radius: var(--sr-control-radius, 10px);
+    background: transparent;
+    color: var(--sr-muted);
+    cursor: pointer;
+}
+
+.sr-search-clear:hover { color: var(--sr-accent); }
+.sr-search-title, .sr-searching .sr-hide-while-searching { display: none; }
+.sr-searching .sr-search-title { display: block; }
+#sr-search-status:not(:empty) { padding: 0 0 8px; }
+
+.sr-player-result {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 12px;
+    padding: 12px;
+    border-top: 1px solid var(--sr-line);
+    color: var(--sr-text);
+    overflow-wrap: anywhere;
+    text-decoration: none;
+}
+
+.sr-player-result strong { font-weight: 600; }
+.sr-player-result::after {
+    content: '›';
+    grid-area: 1 / 2 / 3 / 3;
+    color: var(--sr-accent);
+    font-size: 20px;
+}
+
+.sr-player-result:is(:hover, :focus-visible) { background: var(--sr-accent-dim); }
+.sr-leaderboard .sr-table th.sr-sorted { box-shadow: inset 0 -2px var(--sr-accent); }
+.sr-leaderboard .sr-table th:focus-visible,
+.sr-standings-header .sr-search-clear:focus-visible { outline-offset: -3px; }
+
+@media (max-width: 600px) {
+    .sr-standings-header, #sr-search-status, .sr-leaderboard .sr-rating-help {
+        margin-inline: 8px;
+    }
+    .sr-standings-header .sr-search-wrap { flex-basis: 100%; }
+    .sr-standings-header > div:first-child {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 2px 10px;
+    }
+}
 
 /* Keep standings numbers compact instead of distributing spare width to them. */
 .sr-table:is(.sr-today-table, .sr-standings-table) :is(th, td):nth-child(n+3) {

@@ -1,74 +1,6 @@
 {% extends base_template %}
 {% block active_tab %}doubles{% endblock %}
 {% block title %}{{ display_year|default(year) }} {{ doubles_label }} Stats{% endblock %}
-{% block extra_css %}
-<style>
-    /* Rating popover: fixed overlay 80% width, text must wrap (override table nowrap) */
-    .sr-rating-popover {
-        position: fixed !important;
-        left: 10vw !important;
-        width: 80vw !important;
-        max-width: 80vw !important;
-        box-sizing: border-box !important;
-        overflow-x: hidden !important;
-        overflow-wrap: break-word !important;
-        word-wrap: break-word !important;
-        word-break: break-word !important;
-        white-space: normal !important;
-    }
-    .sr-rating-popover * {
-        max-width: 100% !important;
-        min-width: 0 !important;
-        white-space: normal !important;
-    }
-    
-    /* Search dropdown stacking is in stats.css (.sr-card:has(#sr-search)). */
-    
-    .sr-search-dropdown-header {
-        padding: 8px 12px;
-        font-size: 13px;
-        font-weight: 600;
-        text-transform: none;
-        letter-spacing: 0.5px;
-        color: var(--sr-muted);
-        border-bottom: 1px solid var(--sr-line);
-    }
-    
-    .sr-search-dropdown-item {
-        display: block;
-        padding: 10px 12px;
-        border-bottom: 1px solid var(--sr-line);
-        cursor: pointer;
-        transition: background-color 0.15s ease;
-        text-decoration: none;
-        color: inherit;
-    }
-    
-    .sr-search-dropdown-item:hover {
-        background-color: var(--sr-accent-dim);
-    }
-    
-    .sr-search-dropdown-item:last-child {
-        border-bottom: none;
-    }
-    
-    .sr-search-player-name {
-        font-weight: 600;
-        font-size: 14px;
-        color: var(--sr-text);
-        margin-bottom: 2px;
-    }
-    
-    .sr-search-player-info {
-        font-size: 12px;
-        color: var(--sr-muted);
-    }
-    
-    .sr-search-wrap {
-        position: relative;
-    }
-</style>
-{% endblock %}
 {% block content %}
         <header class="sr-header sr-header-compact">
             <h1 class="sr-title">{{ display_year|default(year) }} {{ doubles_label }} Stats</h1>
@@ -87,15 +19,13 @@
         {% endif %}
 
         {% if today_stats %}
-        <section class="sr-table-section sr-hide-while-searching">
+        <section class="sr-table-section sr-leaderboard">
             <div class="sr-card sr-card-compact">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                    <p class="sr-section-label" style="margin: 0;">
-                        <i class="fas fa-calendar-day" style="margin-right: 6px;"></i>Today's Stats
-                    </p>
-                    <span style="font-size: 12px; color: var(--sr-muted);">{{ today_games|length }} game{{ 's' if today_games|length != 1 else '' }}</span>
+                <div class="sr-standings-header">
+                    <h2 class="sr-card-title">Today's Stats</h2>
+                    <span class="sr-standings-meta">{{ today_games|length }} game{{ 's' if today_games|length != 1 else '' }}</span>
                 </div>
-                <details style="margin-bottom: 12px; font-size: 12px; color: var(--sr-muted);">
+                <details class="sr-rating-help">
                     <summary>How daily ratings work</summary>
                     <p>Daily ratings combine wins and losses (80%) with the share of points scored in each game (20%). A small-sample adjustment keeps a short appearance from counting as strongly as a full session. Ratings run from 0 to 100, use only today's games, and do not depend on game order.</p>
                 </details>
@@ -135,19 +65,9 @@
         </section>
         {% endif %}
 
-        <section class="sr-table-section">
+        <section class="sr-table-section sr-leaderboard">
             <div class="sr-card sr-card-compact">
-                <div class="sr-search-wrap">
-                    <i class="fas fa-search sr-search-icon"></i>
-                    <input type="text" id="sr-search" class="sr-search" placeholder="Search players...">
-                    <div id="sr-search-dropdown"></div>
-                </div>
-                <div id="sr-filter-active" class="sr-filter-active">
-                    <div id="sr-filter-chip" class="sr-filter-chip">
-                        <span class="sr-filter-text"></span>
-                        <span id="sr-filter-chip-close" class="sr-filter-chip-close">✕</span>
-                    </div>
-                </div>
+                {% include 'partials/standings_header.html' %}
                 {% if stats %}
                 <div class="sr-table-wrap sr-hide-while-searching">
                     <table class="sr-table sr-standings-table" id="sr-table" data-default-sort="rating" data-default-dir="desc" data-standings-rows="ranked-standings" data-player-url="{{ player_stats_url(display_year|default(year), '__PLAYER__') }}">
@@ -155,18 +75,10 @@
                             <tr>
                                 <th class="sr-numeric">#</th>
                                 <th data-column="player">Player</th>
-                                <th data-sort="rating" class="sr-numeric">
-                                    <span class="sr-rating-header">
-                                        Rating <span class="sr-sort-arrow">▼</span>
-                                        <button type="button" class="sr-rating-info-btn" id="sr-rating-info-btn" aria-label="What is Rating?"><i class="fas fa-info-circle"></i></button>
-                                        <div class="sr-rating-popover" id="sr-rating-popover" role="tooltip" hidden>
-                                            <div class="sr-rating-popover-title">Score-aware rating</div>
-                                            <p><strong>What it is:</strong> A skill estimate that reflects how strong a player is based on who they beat and lose to. Higher = stronger.</p>
-                                            <p><strong>How it works:</strong> Everyone starts from the same baseline. Wins and losses drive the rating, accounting for your partner and opponents. The score makes a small adjustment: a stronger-than-expected win earns more credit, and a closer-than-expected loss costs less. This adjustment is capped at 20% of each game's skill change. We subtract uncertainty from estimated skill so a short appearance does not count as strongly as an established record.</p>
-                                            <p>The table is sorted by this rating by default.</p>
-                                        </div>
-                                    </span>
-                                </th>
+                                <th data-sort="rating" class="sr-numeric"><span class="sr-rating-header">
+                                    Rating <span class="sr-sort-arrow">▼</span>
+                                    <button type="button" class="sr-rating-info-btn" aria-label="How ratings work" aria-haspopup="dialog" aria-controls="sr-rating-dialog"><i class="fas fa-info-circle" aria-hidden="true"></i></button>
+                                </span></th>
                                 <th data-sort="wins" class="sr-numeric">W <span class="sr-sort-arrow">▼</span></th>
                                 <th data-sort="losses" class="sr-numeric">L <span class="sr-sort-arrow">▼</span></th>
                                 <th data-sort="winpct" class="sr-numeric">Win% <span class="sr-sort-arrow">▼</span></th>
@@ -189,13 +101,11 @@
                     </table>
                     {% if request.args.get('full') != '1' %}<script type="application/json" id="ranked-standings">{{ stats[20:]|standings_records|tojson }}</script>{% endif %}
                 </div>
-                <div id="sr-no-results" class="sr-no-results sr-hide-while-searching">
-                    <i class="fas fa-search" style="font-size: 24px; margin-bottom: 8px; opacity: 0.5;"></i>
-                    <p>No players found matching your search.</p>
-                </div>
+                {% elif rare_stats %}
+                <p class="sr-standings-meta sr-hide-while-searching">No players have qualified yet. See all players below.</p>
                 {% else %}
-                <div class="sr-empty">
-                    <div class="sr-empty-icon"><i class="fas fa-table-tennis"></i></div>
+                <div class="sr-empty sr-hide-while-searching">
+                    <div class="sr-empty-icon"><i class="fas fa-volleyball-ball"></i></div>
                     <p class="sr-empty-text">No games recorded for {{ year }} yet.</p>
                 </div>
                 {% endif %}
@@ -203,28 +113,22 @@
         </section>
 
         {% if rare_stats %}
-        <section class="sr-table-section sr-hide-while-searching">
+        <section class="sr-table-section sr-leaderboard sr-hide-while-searching">
             <div class="sr-card sr-card-compact">
-                <p class="sr-section-label" style="margin-bottom: 2px;">Fewer than {{ minimum_games }} games</p>
-                <p style="font-size: 12px; color: var(--sr-muted); margin: 0 0 10px;">These players haven't played enough games this year to be ranked in the main table yet ({{ minimum_games }} game{{ 's' if minimum_games != 1 else '' }} needed{{ ', based on total games played this year' if minimum_games > 1 else '' }}).</p>
+                <div class="sr-standings-header">
+                    <h2 class="sr-card-title">Fewer than {{ minimum_games }} games</h2>
+                    <span class="sr-standings-meta">{{ rare_stats|length }} player{{ 's' if rare_stats|length != 1 else '' }}</span>
+                </div>
                 <div class="sr-table-wrap">
                     <table class="sr-table sr-standings-table" data-default-sort="rating" data-default-dir="desc" data-standings-rows="rare-standings" data-player-url="{{ player_stats_url(display_year|default(year), '__PLAYER__') }}">
                         <thead>
                             <tr>
                                 <th class="sr-numeric">#</th>
                                 <th data-column="player">Player</th>
-                                <th data-sort="rating" class="sr-numeric">
-                                <span class="sr-rating-header">
+                                <th data-sort="rating" class="sr-numeric"><span class="sr-rating-header">
                                     Rating <span class="sr-sort-arrow">▼</span>
-                                    <button type="button" class="sr-rating-info-btn sr-rating-info-btn-rare" aria-label="What is Rating?"><i class="fas fa-info-circle"></i></button>
-                                    <div class="sr-rating-popover sr-rating-popover-rare" role="tooltip" hidden>
-                                        <div class="sr-rating-popover-title">Score-aware rating</div>
-                                        <p><strong>What it is:</strong> A skill estimate that reflects how strong a player is based on who they beat and lose to. Higher = stronger.</p>
-                                        <p><strong>How it works:</strong> Everyone starts from the same baseline. Wins and losses drive the rating, accounting for your partner and opponents. The score makes a small adjustment: a stronger-than-expected win earns more credit, and a closer-than-expected loss costs less. This adjustment is capped at 20% of each game's skill change. We subtract uncertainty from estimated skill so a short appearance does not count as strongly as an established record.</p>
-                                        <p>The table is sorted by this rating by default.</p>
-                                    </div>
-                                </span>
-                            </th>
+                                    <button type="button" class="sr-rating-info-btn" aria-label="How ratings work" aria-haspopup="dialog" aria-controls="sr-rating-dialog"><i class="fas fa-info-circle" aria-hidden="true"></i></button>
+                                </span></th>
                                 <th data-sort="wins" class="sr-numeric">W <span class="sr-sort-arrow">▼</span></th>
                                 <th data-sort="losses" class="sr-numeric">L <span class="sr-sort-arrow">▼</span></th>
                                 <th data-sort="winpct" class="sr-numeric">Win% <span class="sr-sort-arrow">▼</span></th>
@@ -249,6 +153,18 @@
                 </div>
             </div>
         </section>
+        {% endif %}
+        {% if stats or rare_stats %}
+        <dialog id="sr-rating-dialog" aria-labelledby="sr-rating-title">
+            <header>
+                <h2 class="sr-card-title" id="sr-rating-title">Score-aware rating</h2>
+                <button type="button" class="sr-link-btn" autofocus>Close</button>
+            </header>
+            <p>A higher rating means a stronger player. The standings start in rating order.</p>
+            <p><strong>Results.</strong> Everyone starts at the same level. Each win or loss changes your rating based on the strength of your partner and opponents.</p>
+            <p><strong>Score.</strong> A bigger win than expected earns more credit. A closer loss costs less. The score can adjust each game’s skill change by up to 20%.</p>
+            <p><strong>Experience.</strong> We subtract uncertainty from estimated skill, so a few games carry less weight than an established record.</p>
+        </dialog>
         {% endif %}
         <noscript><p><a href="{{ request.full_path }}{{ '&' if request.query_string else '' }}full=1">Show all players without JavaScript</a></p></noscript>
 {% endblock %}

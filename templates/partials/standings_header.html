@@ -1,0 +1,22 @@
+<div class="sr-standings-header">
+    <div>
+        <h2 class="sr-card-title sr-hide-while-searching">Standings</h2>
+        <div class="sr-standings-meta sr-hide-while-searching">
+            {% if rare_stats %}
+            {{ stats|length }} ranked · {{ minimum_games }} games to qualify
+            {% else %}
+            {{ stats|length }} player{{ 's' if stats|length != 1 else '' }}
+            {% endif %}
+        </div>
+        <h2 class="sr-card-title sr-search-title">Player search</h2>
+    </div>
+    <div class="sr-search-wrap">
+        <i class="fas fa-search sr-search-icon" aria-hidden="true"></i>
+        <input type="text" id="sr-search" class="sr-search" placeholder="Search players…"
+               aria-label="Search players across all years" aria-controls="sr-player-results"
+               autocomplete="off" autocapitalize="none" spellcheck="false">
+        <button type="button" class="sr-search-clear" id="sr-search-clear" aria-label="Clear player search" hidden>✕</button>
+    </div>
+</div>
+<div id="sr-search-status" role="status"></div>
+<div id="sr-player-results"></div>
