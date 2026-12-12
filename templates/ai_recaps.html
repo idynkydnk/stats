@@ -5,34 +5,44 @@
 .recap-gallery {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-    gap: 32px 24px;
+    align-items: start;
+    gap: 36px 24px;
     margin: 8px 0 32px;
 }
-.adm-recap-card { min-width: 0; }
+.adm-recap-card {
+    min-width: 0;
+    background: var(--sr-panel);
+    border: 1px solid var(--sr-line);
+    border-color: color-mix(in srgb, var(--sr-text) 18%, transparent);
+    border-radius: var(--sr-surface-radius, 16px);
+    box-shadow: var(--sr-surface-shadow, 0 6px 18px rgba(0, 0, 0, .14));
+}
+.adm-recap-card:hover, .adm-recap-card:focus-within {
+    border-color: var(--sr-accent);
+}
 .recap-link {
     display: block;
     color: var(--sr-text);
     text-decoration: none;
-    border-radius: 16px;
+    border-radius: inherit;
 }
 .recap-art {
     display: block;
     width: 100%;
     height: auto;
     aspect-ratio: auto 4 / 5;
-    border-radius: 16px;
-    background: var(--sr-panel);
-    box-shadow: 0 8px 20px rgba(0, 0, 0, .12);
+    border-radius: var(--sr-surface-radius, 16px) var(--sr-surface-radius, 16px) 0 0;
 }
 .recap-caption {
-    padding: 14px 2px 0;
+    padding: 12px 18px 16px;
     overflow-wrap: anywhere;
 }
-.recap-manageable .recap-caption { padding-right: 48px; }
+.recap-manageable .recap-caption { padding-right: 58px; }
 .recap-date {
     display: flex;
     align-items: center;
     gap: 9px;
+    margin-top: 7px;
     color: var(--sr-muted);
     font-size: 13px;
     font-weight: 500;
@@ -45,7 +55,7 @@
 }
 .recap-date .fa-thumbtack { color: var(--sr-gold); }
 .recap-caption h2 {
-    margin: 5px 0 0;
+    margin: 0;
     font-size: 20px;
     line-height: 1.26;
     letter-spacing: -.025em;
@@ -56,20 +66,15 @@
     text-underline-offset: .18em;
 }
 .recap-text-only {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding: 20px;
-    border-radius: 16px;
     background: linear-gradient(135deg, var(--sr-accent-dim), transparent), var(--sr-panel);
 }
-.recap-text-only .recap-caption { padding-top: 0; }
+.recap-text-only .recap-caption { padding-top: 18px; }
 .recap-text-only h2 { font-size: 24px; text-wrap: balance; }
 .recap-tools { position: relative; }
 .recap-tools summary {
     position: absolute;
-    bottom: 100%;
-    right: 0;
+    bottom: calc(100% + 8px);
+    right: 8px;
     display: grid;
     place-items: center;
     width: 44px;
@@ -87,8 +92,8 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 6px;
-    padding-top: 12px;
 }
+.recap-actions { padding: 0 12px 12px; }
 .recap-actions form { margin: 0; }
 .recap-actions a, .recap-actions button, .recap-pagination a {
     display: inline-flex;
@@ -138,11 +143,11 @@
                  onerror="this.closest('article').classList.add('recap-text-only'); this.remove()">
             {% endif %}
             <div class="recap-caption">
+                <h2>{{ title }}</h2>
                 <div class="recap-date">
                     {% if manageable and e.pinned %}<i class="fas fa-thumbtack" aria-label="Pinned favorite"></i>{% endif %}
                     {{ date }}{% if admin_gallery and e.username %} · {{ e.username }}{% endif %}
                 </div>
-                <h2>{{ title }}</h2>
             </div>
         </a>
         {% if manageable %}
