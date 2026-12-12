@@ -1,33 +1,24 @@
 {
   "name": "Kyle Thomson",
-  "initials": "KT",
   "logo": "links-logo-kt-side-v4.png",
+  "header_logo": "images/links/kt-side-v4.webp",
   "bio": "Beach volleyball, videos & everything else.",
   "email": "idynkydnk@gmail.com",
   "featured": [
     {
       "id": "youtube",
       "name": "YouTube",
-      "eyebrow": "Watch the channel",
-      "description": "Matches, moments & more.",
-      "url": "https://www.youtube.com/@kt______",
-      "action": "Watch on YouTube"
+      "url": "https://www.youtube.com/@kt______"
     },
     {
       "id": "stats",
-      "name": "Stats",
-      "eyebrow": "Follow the games",
-      "description": "The games. The scores. The bragging rights.",
-      "url": "https://idynkydnk.pythonanywhere.com/?view=eyJiYXNlIjpudWxsLCJzb3VyY2VzIjpbXX0.qVSl06wWMv6XGjJhdmCbt7WkM5w&division=open",
-      "action": "Explore the stats"
+      "name": "Volleyball Stats",
+      "url": "https://idynkydnk.pythonanywhere.com/?view=eyJiYXNlIjpudWxsLCJzb3VyY2VzIjpbXX0.qVSl06wWMv6XGjJhdmCbt7WkM5w&division=open"
     },
     {
       "id": "recaps",
       "name": "AI Recaps",
-      "eyebrow": "Relive the games",
-      "description": "Game-day stories, highlights & illustrations.",
-      "url": "https://idynkydnk.pythonanywhere.com/ai-recaps/",
-      "action": "Read the recaps"
+      "url": "https://idynkydnk.pythonanywhere.com/ai-recaps/"
     }
   ],
   "social": [
@@ -36,6 +27,12 @@
       "name": "Instagram",
       "handle": "@idynkydnk · Reels",
       "url": "https://www.instagram.com/idynkydnk/reels/"
+    },
+    {
+      "id": "tiktok",
+      "name": "TikTok",
+      "handle": "@kt_vball",
+      "url": "https://www.tiktok.com/@kt_vball"
     },
     {
       "id": "facebook",

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f3ec">
+  <meta name="theme-color" content="#ffe4ac">
   <meta name="description" content="{{ profile.name }} — {{ profile.bio }} Find all my links in one place.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="{{ profile.name }} · All my links">
@@ -24,73 +24,68 @@
   <title>{{ profile.name }} · All my links</title>
   <link rel="icon" href="{{ url_for('static', filename=profile.logo) }}" type="image/png">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename=profile.logo) }}">
+  <link rel="preload" href="{{ url_for('static', filename='vendor/shrikhand/shrikhand-latin-400-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/personal-links.css') }}">
 </head>
 <body>
-  {% macro icon(name, class_name='icon') -%}
-  <svg class="{{ class_name }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+  {% macro icon(name) -%}
+  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
     {% if name == 'youtube' %}
-    <rect x="2" y="5" width="20" height="14" rx="4"></rect><path d="m10 9 5 3-5 3Z" fill="currentColor" stroke="none"></path>
+    <rect x="1" y="4" width="22" height="16" rx="5" fill="#ed4a32" stroke="none"/>
+    <path d="M10 8 16.5 12 10 16Z" fill="#fffaf0" stroke="none"/>
     {% elif name == 'stats' %}
-    <path d="M4 20V12M12 20V4M20 20V8" stroke-width="3"></path>
+    <g fill="#45bca7" stroke-width="1.5">
+      <rect x="2" y="12" width="4.5" height="9" rx="1"/>
+      <rect x="9.75" y="7.5" width="4.5" height="13.5" rx="1"/>
+      <rect x="17.5" y="3" width="4.5" height="18" rx="1"/>
+    </g>
     {% elif name == 'recaps' %}
-    <rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M8 8h8M8 12h8M8 16h5"></path>
+    <g fill="#ffb735" stroke-width="1.4">
+      <path d="M9 3c.9 6.2 2.7 8.1 8 9-5.3.9-7.1 2.8-8 9-.9-6.2-2.7-8.1-8-9 5.3-.9 7.1-2.8 8-9Z"/>
+      <path d="M18.5 1q.6 4 4.5 4.5Q19 6 18.5 10 18 6 14 5.5 18 5 18.5 1Z"/>
+    </g>
+    <path d="M19 16v5m-2.5-2.5h5" stroke-width="1.7"/>
     {% elif name == 'instagram' %}
-    <rect x="3" y="3" width="18" height="18" rx="5"></rect><circle cx="12" cy="12" r="4"></circle><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"></circle>
+    <rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="18" cy="6.2" r="1.25" fill="currentColor" stroke="none"/>
     {% elif name == 'facebook' %}
-    <path d="M14 21v-8h3l.5-4H14V7c0-1 .5-2 2-2h2V1.5c-.7-.2-2-.5-3-.5-3.5 0-5 2-5 5v3H7v4h3v8" fill="currentColor" stroke="none"></path>
+    <path fill="currentColor" stroke="none" d="M22.5 12a10.5 10.5 0 1 0-12.3 10.35v-7.3H7.5V12h2.7V9.65c0-2.66 1.58-4.14 4-4.14 1.15 0 2.35.21 2.35.21v2.6h-1.33c-1.31 0-1.72.81-1.72 1.65V12h2.93l-.47 3.05H13.5v7.34A10.5 10.5 0 0 0 22.5 12Z"/>
     {% elif name == 'x' %}
-    <path d="m4 3 12 18h4L8 3ZM20 3l-7 8M4 21l7-8"></path>
+    <path d="M2 2h6.1l5 6.72L18.94 2H21l-6.95 8L22.5 22h-6.16l-5.5-7.56L4.24 22H2.12l7.73-8.87ZM5.12 3.6l12.04 16.8h2.26L7.28 3.6Z" fill="currentColor" fill-rule="evenodd" stroke="none"/>
     {% elif name == 'tiktok' %}
-    <path d="M14 3v12.5a4.5 4.5 0 1 1-4-4.47M14 3c0 3 3 6 6 6" stroke-width="3"></path>
+    <path fill="currentColor" stroke="none" d="M13.2 2h3.45c.22 2.85 1.94 4.93 5.1 5.14v3.55a9.4 9.4 0 0 1-5.1-1.6v6.47A6.78 6.78 0 1 1 9.87 8.8c.43 0 .84.03 1.25.1v3.63a3.22 3.22 0 1 0 2.08 3.03Z"/>
     {% elif name == 'email' %}
-    <rect x="2" y="4" width="20" height="16" rx="3"></rect><path d="m3 6 9 7 9-7"></path>
+    <rect x="2" y="4.5" width="20" height="15" rx="3"/><path d="m3 6 9 7 9-7"/>
     {% else %}
-    <path d="M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2M14 11a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2"></path>
+    <path d="M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2M14 11a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2"/>
     {% endif %}
   </svg>
-  {%- endmacro %}
-  {% macro arrow() -%}
-  <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 18 18 6M6 6h12v12"></path></svg>
   {%- endmacro %}
 
   <main class="links-page">
     <header class="profile">
-      <div class="profile-top"><img class="profile-logo" src="{{ url_for('static', filename=profile.logo) }}" alt="Kyle Thomson hat-and-glasses logo" width="72" height="72"><span class="eyebrow">A little bit of everything</span></div>
-      <h1>{{ profile.name }}<span class="period">.</span></h1>
-      <p class="bio">{{ profile.bio }}</p>
+      <div class="brand">
+        <img src="{{ url_for('static', filename=profile.header_logo or profile.logo) }}" alt="KT bucket hat and gold sunglasses" width="180" height="180" fetchpriority="high">
+      </div>
+      <h1>{{ profile.name }}</h1>
+      <p>{{ profile.bio }}</p>
     </header>
 
-    <section aria-labelledby="featured-heading">
-      <div class="section-heading"><h2 id="featured-heading">Start here</h2><span>01 / THE MAIN THINGS</span></div>
-      <div class="featured-grid">
-        {% for link in profile.featured %}
-        <a class="feature feature-{{ link.id }}" href="{{ link.url }}">
-          <div class="feature-top">{{ icon(link.id, 'feature-icon') }}{{ arrow() }}</div>
-          <div class="feature-copy"><p class="eyebrow">{{ link.eyebrow }}</p><h3>{{ link.name }}</h3><p>{{ link.description }}</p></div>
-          <span class="feature-action">{{ link.action }}<span aria-hidden="true">↗</span></span>
-        </a>
-        {% endfor %}
-      </div>
-    </section>
+    <nav class="featured" aria-label="Featured links">
+      {% for link in profile.featured %}
+      <a href="{{ link.url }}">
+        {{ icon(link.id) }}
+        {{ link.name }}
+        <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 19 19 5M5 5h14v14"/></svg>
+      </a>
+      {% endfor %}
+    </nav>
 
-    {% if profile.social %}
-    <section class="social-section" aria-labelledby="social-heading">
-      <div class="section-heading"><h2 id="social-heading">Around the internet</h2><span>02 / KEEP IN TOUCH</span></div>
-      <div class="social-grid">
-        {% for link in profile.social %}
-        <a class="social-link" href="{{ link.url }}">
-          <span class="social-icon social-icon-{{ link.id }}">{{ icon(link.id) }}</span>
-          <span class="social-copy"><span class="social-name">{{ link.name }}</span><span class="social-handle">{{ link.handle }}</span></span>
-          {{ arrow() }}
-        </a>
-        {% endfor %}
-      </div>
-    </section>
-    {% endif %}
-
-    <a class="email-link" href="mailto:{{ profile.email }}"><span>{{ icon('email') }}<span>Say hello<span class="email-address">{{ profile.email }}</span></span></span>{{ arrow() }}</a>
-    <footer><span>{{ profile.initials }} / All my links</span><span>See you on the sand.</span></footer>
+    <nav class="social" aria-label="Social profiles and email">
+      {% for link in profile.social %}
+      <a href="{{ link.url }}" aria-label="{{ link.name }}" title="{{ link.name }} {{ link.handle }}">{{ icon(link.id) }}</a>
+      {% endfor %}
+      <a href="mailto:{{ profile.email }}" aria-label="Email {{ profile.name }}" title="{{ profile.email }}">{{ icon('email') }}</a>
+    </nav>
   </main>
 </body>
 </html>

@@ -60,7 +60,8 @@ Kyle's standalone page is at `/links` (also accepts `/links/`). Edit
 use `id`, `name`, `handle`, and `url`; the built-in icons cover `instagram`,
 `facebook`, `x`, and `tiktok`, with a link icon for other services.
 The `logo` field names the PNG in `static/` used for shared-link previews and
-browser icons; keep the image dimensions in the page metadata in sync when replacing it.
+browser icons. The optional `header_logo` is a smaller copy for the page itself.
+When replacing the logo, update both files and the dimensions in the page metadata.
 Keep this page out of the Stats homepage, menus, footer, and update announcements.
 It is public to anyone with the URL and does not require a Stats account.
 Its Stats card uses the main page with Kyle's shared view, without a fixed year.

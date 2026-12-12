@@ -1,89 +1,198 @@
+@font-face {
+  font-family: "Shrikhand";
+  src: url("../vendor/shrikhand/shrikhand-latin-400-normal.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("../vendor/dm-sans/dm-sans-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 1000;
+  font-display: swap;
+}
+
 :root {
-  color-scheme: light;
-  --paper: #f5f3ec;
-  --ink: #223a30;
-  --muted: #62685f;
-  --line: #d9dbd0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color-scheme: only light;
+  --ink: #153c3a;
+  --paper: #fff9e9;
+  --logo: clamp(82px, min(46vw, 22svh), 210px);
+  --gap: clamp(10px, 2svh, 18px);
+  --social: clamp(44px, min(14vw, 7.8svh), 58px);
+  font-family: "DM Sans", system-ui, sans-serif;
   color: var(--ink);
-  background: var(--paper);
+  background: #ffe4ac;
   -webkit-text-size-adjust: 100%;
 }
+
 * { box-sizing: border-box; }
-body { margin: 0; }
-a { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
-a:focus-visible { outline: 3px solid #96601e; outline-offset: 5px; }
-svg { display: block; flex-shrink: 0; }
-.links-page { width: min(100% - 48px, 720px); margin: 0 auto; padding: 58px 0 28px; }
-.profile { padding-bottom: 42px; }
-.profile-top { display: flex; align-items: center; gap: 16px; }
-.profile-logo { display: block; width: 72px; height: 72px; flex-shrink: 0; object-fit: contain; }
-.eyebrow { font-size: 10px; font-weight: 650; text-transform: uppercase; letter-spacing: 1.7px; line-height: 1.6; }
-h1 { margin: 24px 0 12px; font-size: clamp(42px, 7.4vw, 68px); font-weight: 600; line-height: 1.08; letter-spacing: -3.5px; }
-.period { color: #b16a38; }
-.bio { margin: 0; font-size: 17px; line-height: 1.6; color: var(--muted); }
-.section-heading { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 15px; }
-h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.2px; }
-.section-heading > span { color: var(--muted); font-size: 9px; letter-spacing: 1.2px; line-height: 1.6; }
-.featured-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.feature { min-width: 0; display: flex; flex-direction: column; padding: 24px; border-radius: 16px; transition: transform 160ms ease, box-shadow 160ms ease; }
-.feature-youtube { color: #442d27; background: #ecddd0; }
-.feature-stats { color: #f8f4e9; background: #234d3c; }
-.feature-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 30px; }
-.feature-icon { width: 34px; height: 34px; }
-.feature-youtube .feature-icon { color: #a63b2e; }
-.arrow { width: 20px; height: 20px; }
-.feature-copy { flex: 1; }
-.feature-copy .eyebrow { margin: 0 0 6px; font-size: 9px; }
-h3 { margin: 0; font-size: 32px; font-weight: 550; letter-spacing: -1.2px; }
-.feature-copy > p:last-child { margin: 10px 0 26px; max-width: 220px; font-size: 14px; line-height: 1.6; }
-.feature-action { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid currentColor; padding-top: 15px; font-size: 12px; font-weight: 600; }
-.feature-action > span { font-size: 17px; }
-.feature-recaps { grid-column: 1 / -1; display: grid; grid-template-columns: 34px 1fr; gap: 14px 20px; background: #e7e9e0; }
-.feature-recaps .feature-top { margin: 0; padding-top: 3px; }
-.feature-recaps .feature-top > .arrow { display: none; }
-.feature-recaps h3 { font-size: 26px; }
-.feature-recaps .feature-copy > p:last-child { max-width: none; margin: 8px 0 0; }
-.feature-recaps .feature-action { grid-column: 2; padding-top: 0; border: 0; }
-.social-section { margin-top: 32px; }
-.social-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
-.social-link { display: flex; align-items: center; gap: 13px; min-width: 0; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: #fcfbf7; transition: background 160ms ease, border-color 160ms ease; }
-.social-icon { display: grid; place-items: center; width: 38px; height: 38px; flex-shrink: 0; border-radius: 10px; background: #eeeee6; }
-.icon { width: 21px; height: 21px; }
-.social-icon-instagram { color: #963c61; background: #f2e7e8; }
-.social-icon-facebook { color: #2e6095; background: #e6edf2; }
-.social-copy { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 4px; }
-.social-name { font-size: 14px; font-weight: 600; }
-.social-handle { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
-.social-link > .arrow { width: 16px; height: 16px; }
-.email-link { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 24px 0; margin-top: 28px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 600; }
-.email-link > span { display: flex; align-items: center; gap: 16px; min-width: 0; }
-.email-address { display: block; color: var(--muted); margin-top: 5px; font-size: 12px; font-weight: 400; overflow-wrap: anywhere; }
-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 24px; color: var(--muted); font-size: 10px; line-height: 1.6; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  padding: 12px 5vw 12svh;
+  background: url("../images/links/beach-tall.webp") center bottom / max(100%, 51svh) max(100%, 155vw) no-repeat;
+}
+
+.links-page {
+  width: min(100%, 468px);
+  display: grid;
+  gap: clamp(17px, 3.8svh, 36px);
+  text-align: center;
+}
+
+.brand {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: calc(var(--logo) * .74);
+  margin-bottom: clamp(6px, 1.2svh, 14px);
+}
+
+.brand img {
+  width: var(--logo);
+  height: auto;
+  filter: drop-shadow(0 4px 0 #a4562c40);
+}
+
+/* Little sun rays on either side of the hat. */
+.brand::before, .brand::after {
+  content: "";
+  width: calc(var(--logo) * .17);
+  aspect-ratio: 1;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cpath fill='%23cd562a' d='M15 4Q15 0 19 2L32 15Q33 18 29 16ZM4 16Q0 13 2 10T8 9L25 19Q27 22 23 22ZM8 31Q5 27 10 26L25 26Q28 27 25 29L12 33Q10 34 8 31Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.brand::after { transform: scaleX(-1); }
+
+h1, p { margin: 0; }
+
+h1 {
+  font: 400 clamp(32px, min(12vw, 8.4svh), 61px)/1.12 "Shrikhand", Georgia, serif;
+  letter-spacing: -.035em;
+  text-shadow: 0 .055em #f79851;
+}
+
+.profile p {
+  margin-top: .4em;
+  font-size: clamp(13px, min(4vw, 2.8svh), 18px);
+  font-weight: 550;
+  line-height: 1.3;
+  letter-spacing: -.02em;
+  text-wrap: balance;
+}
+
+a {
+  display: grid;
+  align-items: center;
+  text-decoration: none;
+  color: inherit;
+  background: var(--paper);
+  border: 2px solid;
+  box-shadow: 0 4px var(--ink);
+  transition: transform .16s ease, box-shadow .16s ease, background-color .16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.featured {
+  display: grid;
+  gap: var(--gap);
+}
+
+.featured a {
+  grid-template-columns: 1.7em 1fr 1.7em;
+  padding: .4em 5%;
+  min-height: clamp(46px, 8.8svh, 78px);
+  border-radius: clamp(13px, 2svh, 19px);
+  font-size: clamp(17px, min(5.3vw, 3.5svh), 23px);
+  font-weight: 800;
+  letter-spacing: -.035em;
+}
+
+.icon { width: 1.5em; height: 1.5em; }
+.arrow { width: 1em; height: 1em; justify-self: end; }
+
+.social {
+  display: flex;
+  justify-content: space-between;
+  justify-self: center;
+  width: min(100%, calc(5 * var(--social) + min(14vw, 76px)));
+}
+
+.social a {
+  width: var(--social);
+  height: var(--social);
+  place-items: center;
+  border-radius: 50%;
+  box-shadow: 0 3px var(--ink);
+}
+
+.social .icon { width: 49%; height: 49%; }
+
+a:focus-visible { outline: 3px solid #153c3a; outline-offset: 6px; }
+
 @media (hover: hover) {
-  .feature:hover { transform: translateY(-3px); box-shadow: 0 8px 18px #223a3012; }
-  .social-link:hover { background: #eeeee6; border-color: #a7b2a4; }
-  .email-link:hover { color: #96601e; }
+  a:hover {
+    background-color: #fffef8;
+    transform: translateY(-3px);
+    box-shadow: 0 7px var(--ink);
+  }
 }
-@media (max-width: 540px) {
-  .links-page { width: calc(100% - 36px); padding-top: 30px; }
-  .profile { padding-bottom: 30px; }
-  h1 { letter-spacing: -2.2px; }
-  .bio { font-size: 15px; }
-  .featured-grid { gap: 10px; }
-  .feature { padding: 18px 15px; border-radius: 13px; }
-  .feature-top { margin-bottom: 26px; }
-  h3 { font-size: 28px; }
-  .feature-copy > p:last-child { font-size: 12px; }
-  .feature-copy .eyebrow { font-size: 8px; letter-spacing: 1px; }
-  .feature-action { font-size: 10px; }
-  .social-grid { grid-template-columns: 1fr; gap: 9px; }
-  .social-link { padding: 14px 16px; }
+
+a:active { transform: translateY(2px); box-shadow: 0 1px var(--ink); }
+
+@media (min-aspect-ratio: 6/5) {
+  body {
+    background-image: url("../images/links/beach-wide.webp");
+    background-size: max(100%, 138svh) max(100%, 58vw);
+    padding-bottom: 8svh;
+  }
 }
-@media (max-width: 350px) {
-  .featured-grid { grid-template-columns: 1fr; }
+
+/* Keep the links in reach in short in-app browsers and on older phones. */
+@media (max-height: 480px) {
+  body { padding-block: 12px 6svh; }
+  .links-page { gap: 15px; }
+  .profile p { display: none; }
 }
+
+@media (max-width: 479px) and (max-height: 380px) {
+  body { padding-block: 8px; }
+  .links-page { gap: 11px; }
+  .profile { display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .brand { --logo: min(15vw, 50px); margin: 0; }
+  .brand::before, .brand::after { display: none; }
+  h1 { font-size: min(9.5vw, 34px); }
+}
+
+/* Landscape phones have room for the destinations next to the name. */
+@media (min-width: 480px) and (max-height: 540px) {
+  body {
+    padding: 10px 3vw 8svh;
+    background-position: center 87%;
+  }
+  .links-page {
+    width: min(100%, 840px);
+    grid-template-columns: minmax(240px, 1fr) 1fr;
+    align-items: center;
+    gap: 12px 4vw;
+  }
+  .featured { grid-area: 1 / 2 / 3; }
+  .featured a { padding-inline: 5%; font-size: clamp(15px, 3vw, 20px); min-height: clamp(46px, 15svh, 66px); }
+  .brand { display: flex; --logo: min(24vw, 33svh); }
+  h1 {
+    font-size: min(5.7vw, 11svh, 48px);
+    -webkit-text-stroke: .12em #ffe4ac;
+    paint-order: stroke fill;
+  }
+  .profile p { display: none; }
+  .social {
+    --social: clamp(44px, 8vw, 46px);
+    max-width: 286px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .feature, .social-link { transition: none; }
-  .feature:hover { transform: none; }
+  a { transition: none; }
 }
