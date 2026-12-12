@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffe4ac">
-  <meta name="description" content="{{ profile.name }} — {{ profile.bio }} Find all my links in one place.">
+  <meta name="description" content="{{ profile.bio }}">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="{{ profile.name }} · All my links">
-  <meta property="og:description" content="{{ profile.bio }} Find all my links in one place.">
+  <meta property="og:title" content="{{ profile.name }}">
+  <meta property="og:description" content="{{ profile.bio }}">
   <meta property="og:url" content="{{ page_url }}">
   <meta property="og:image" content="{{ logo_url }}">
   <meta property="og:image:secure_url" content="{{ logo_url }}">
@@ -16,12 +16,12 @@
   <meta property="og:image:height" content="1254">
   <meta property="og:image:alt" content="KT patterned bucket hat and gold sunglasses with a white top frame">
   <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="{{ profile.name }} · All my links">
-  <meta name="twitter:description" content="{{ profile.bio }} Find all my links in one place.">
+  <meta name="twitter:title" content="{{ profile.name }}">
+  <meta name="twitter:description" content="{{ profile.bio }}">
   <meta name="twitter:image" content="{{ logo_url }}">
   <meta name="twitter:image:alt" content="KT patterned bucket hat and gold sunglasses with a white top frame">
   <link rel="canonical" href="{{ page_url }}">
-  <title>{{ profile.name }} · All my links</title>
+  <title>{{ profile.name }}</title>
   <link rel="icon" href="{{ url_for('static', filename=profile.logo) }}" type="image/png">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename=profile.logo) }}">
   <link rel="preload" href="{{ url_for('static', filename='vendor/shrikhand/shrikhand-latin-400-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
