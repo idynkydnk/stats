@@ -1,3 +1,10 @@
+# Load local overrides before email_content reads the OpenAI models at import time.
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass  # PythonAnywhere can supply the environment through WSGI.
+
 from mobile_game_sync import idempotent_game, local_game_snapshot
 from flask import Flask, render_template, request, url_for, flash, get_flashed_messages, redirect, session, jsonify, make_response, send_from_directory, abort
 from werkzeug.security import check_password_hash
@@ -56,15 +63,6 @@ import re
 import threading
 import time
 import random
-
-# Load environment variables from .env file if it exists (optional, for local development)
-# Only load if dotenv is available - not required on PythonAnywhere where env vars are set in WSGI file
-try:
-    from dotenv import load_dotenv
-    load_dotenv()
-except (ImportError, ModuleNotFoundError):
-    # dotenv not available (e.g., on PythonAnywhere) - that's fine, use environment variables directly
-    pass
 
 app = Flask(__name__)
 from stats_date_filter import register_stats_date_filter

@@ -1,6 +1,6 @@
 # Stats
 
-A Flask website for tracking games and stats with a friend group — doubles volleyball (the main event), vollis, and other games (gin rummy, coed, etc.). Includes TrueSkill ratings, streaks, AI-generated recap emails (Gemini), and a REST API used by an iPhone app.
+A Flask website for tracking games and stats with a friend group — doubles volleyball (the main event), vollis, and other games (gin rummy, coed, etc.). Includes TrueSkill ratings, streaks, AI-generated recap emails, and a REST API used by an iPhone app.
 
 Live at `idynkydnk.pythonanywhere.com`.
 
@@ -13,7 +13,7 @@ navigation, sharing/downloads, and uploads.
 - **Backend:** Python 3 / Flask, Jinja2 templates
 - **Database:** SQLite (`stats.db`)
 - **Email:** Flask-Mail via Gmail SMTP
-- **AI summaries / illustrations:** OpenAI (preferred, `OPENAI_API_KEY`) or Google Gemini fallback (`GEMINI_API_KEY`)
+- **AI summaries and illustrations** use GPT-6.3 Astra for writing and picture review and GPT Image for artwork (`OPENAI_API_KEY`).
 - **Hosting:** PythonAnywhere, auto-deployed from GitHub Actions on push to `main`
 
 ## Running locally
@@ -22,7 +22,7 @@ navigation, sharing/downloads, and uploads.
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env   # fill in email/OpenAI or Gemini values as needed
+cp .env.example .env   # fill in email and OpenAI values as needed
 python local.py        # serves on http://127.0.0.1:5000
 ```
 
@@ -50,7 +50,7 @@ Pushing to `main` triggers `.github/workflows/deploy-to-pythonanywhere.yml`, whi
 
 - `API_DOUBLES.md` — iPhone app REST API
 - `EMAIL_SETUP.md` / `PYTHONANYWHERE_EMAIL_SETUP.md` — email configuration
-- `GEMINI_SETUP.md` — AI summary setup (OpenAI preferred; Gemini fallback)
+- `GEMINI_SETUP.md` — OpenAI setup and model overrides
 - `GITHUB_ACTIONS_SETUP.md` — deploy pipeline
 
 ## Personal links

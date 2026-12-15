@@ -1,6 +1,7 @@
 import base64
 import io
 import json
+import runpy
 import unittest
 from unittest.mock import Mock, patch
 
@@ -245,6 +246,18 @@ class FaceReferenceTests(unittest.TestCase):
 
 
 class ImageTransportTests(unittest.TestCase):
+    def test_text_and_responses_model_defaults_and_overrides(self):
+        for overrides, text_model, responses_model in (
+            ({}, 'gpt-6.3-astra', 'gpt-6.3-astra'),
+            ({'OPENAI_TEXT_MODEL': 'custom-text'}, 'custom-text', 'custom-text'),
+            ({'OPENAI_RESPONSES_MODEL': 'custom-director'}, 'gpt-6.3-astra', 'custom-director'),
+        ):
+            with self.subTest(overrides=overrides), patch.dict('os.environ', overrides, clear=True):
+                # Read the import-time settings without changing the shared module.
+                settings = runpy.run_path(content.__file__)
+                self.assertEqual(settings['OPENAI_TEXT_MODEL'], text_model)
+                self.assertEqual(settings['OPENAI_RESPONSES_MODEL'], responses_model)
+
     def test_api_error_fallback_keeps_model_and_all_references(self):
         failure = Mock(status_code=400)
         failure.json.return_value = {'error': {'message': 'Tool request rejected'}}
@@ -255,12 +268,14 @@ class ImageTransportTests(unittest.TestCase):
                 for i, (name, value) in enumerate([('Alex', 'YWxleA=='), ('Sam', 'c2Ft')])]
         with (
             patch('requests.post', side_effect=[failure, success]) as post,
+            patch('email_content.OPENAI_RESPONSES_MODEL', 'selected-text-model'),
             patch('email_content.OPENAI_IMAGE_MODEL', 'selected-image-model'),
         ):
             result = content._generate_image_bytes_openai('Scene', 'key', reference_parts=refs)
         self.assertEqual(result, (b'result', 'image/png'))
         self.assertEqual(post.call_count, 2)
         first, fallback = post.call_args_list
+        self.assertEqual(first.kwargs['json']['model'], 'selected-text-model')
         self.assertEqual(first.kwargs['json']['tools'][0]['model'], 'selected-image-model')
         self.assertTrue(fallback.args[0].endswith('/images/edits'))
         self.assertEqual(fallback.kwargs['data']['model'], 'selected-image-model')
@@ -283,6 +298,7 @@ class ImageTransportTests(unittest.TestCase):
                 'inline_data': {'mime_type': 'image/jpeg', 'data': 'ZmFjZQ=='}}]
         with patch('requests.post', return_value=response) as post:
             content._generate_ai_text_openai('Review', 'key', reference_parts=refs)
+        self.assertEqual(post.call_args.kwargs['json']['model'], content.OPENAI_TEXT_MODEL)
         parts = post.call_args.kwargs['json']['messages'][0]['content']
         self.assertEqual(parts[-1]['image_url'], {'url': 'data:image/jpeg;base64,ZmFjZQ==', 'detail': 'high'})
         self.assertIn('reference for Alex', parts[-2]['text'])

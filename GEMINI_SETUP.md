@@ -1,8 +1,10 @@
 # AI Setup Guide (OpenAI + Gemini)
 
-Summaries and illustrations use **OpenAI when `OPENAI_API_KEY` is set** (preferred for higher-quality images via `gpt-image-2`). If that key is unset, the app falls back to **Google Gemini** (`GEMINI_API_KEY`).
+The website and iPhone app require `OPENAI_API_KEY` on the server. GPT-6.3 Astra
+writes recaps, separates writing and illustration instructions, reviews pictures,
+and directs the Responses API image tool. GPT Image models draw and edit the pictures.
 
-## Option A — OpenAI (recommended for image quality)
+## OpenAI setup
 
 ### 1. Get an API key
 
@@ -16,8 +18,10 @@ Summaries and illustrations use **OpenAI when `OPENAI_API_KEY` is set** (preferr
 ```bash
 export OPENAI_API_KEY="sk-..."
 # Optional overrides:
-# export OPENAI_TEXT_MODEL="gpt-4.1"
+# export OPENAI_TEXT_MODEL="gpt-6.3-astra"
+# export OPENAI_RESPONSES_MODEL="gpt-6.3-astra"
 # export OPENAI_IMAGE_MODEL="gpt-image-2"
+# export OPENAI_RECAP_IMAGE_MODEL="gpt-image-2.6-sunburst"
 # export OPENAI_IMAGE_QUALITY="high"
 ```
 
@@ -27,13 +31,18 @@ import os
 os.environ['OPENAI_API_KEY'] = 'sk-...'
 ```
 
-Or put the same values in your local `.env` (see `.env.example`).
+For local development, you can put these values in `.env` (see `.env.example`).
+The web app and AI worker use `gpt-6.3-astra` by default. If you previously
+set `OPENAI_TEXT_MODEL` or `OPENAI_RESPONSES_MODEL`, remove the old overrides
+or update them to `gpt-6.3-astra`. When unset, `OPENAI_RESPONSES_MODEL` follows
+`OPENAI_TEXT_MODEL`. Restart both processes after changing these settings.
 
 ### 3. Cost note
 
-OpenAI is paid (per token / per image). Reference-based pictures use the Responses
-image tool, with the Images **edits** endpoint as a fallback using the same selected
-image model. Neither path retries with an unspecified image model.
+OpenAI charges per token and per image. Recap reference edits use
+`OPENAI_RECAP_IMAGE_MODEL` directly. Other reference-based pictures use the
+Responses image tool with `OPENAI_IMAGE_MODEL`. If generation falls back to
+the Images edits endpoint, it keeps the same image model.
 
 Recaps and flyers use the uploaded face photo for facial likeness and the saved
 AI character for styling, props, and companions. When both exist, they are sent
@@ -49,9 +58,17 @@ correction would otherwise be accepted; it does not generate another image.
 These instructions and reviews improve reference handling but cannot guarantee
 an exact face match. Existing pictures are unchanged until remade.
 
+### 4. Test a recap
+
+Sign in, open `/testing_lab`, and choose a date with games. Select
+**Generate AI Summary** to preview a recap without sending an email.
+
 ---
 
-## Option B — Gemini (free-tier fallback)
+## Gemini for legacy standalone scripts
+
+Only standalone scripts can fall back to Gemini. The website and iPhone app
+only send AI requests to OpenAI.
 
 ### 1. Get Your Free Gemini API Key
 
@@ -77,19 +94,6 @@ Then reload:
 source ~/.zshrc
 ```
 
-**For temporary testing:**
-```bash
-export GEMINI_API_KEY="your_api_key_here"
-GEMINI_API_KEY="your_api_key_here" python stats.py
-```
-
-**For PythonAnywhere:**
-Add to your WSGI file:
-```python
-import os
-os.environ['GEMINI_API_KEY'] = 'your_api_key_here'
-```
-
 ### 3. Install Package
 
 ```bash
@@ -100,14 +104,6 @@ Or:
 ```bash
 pip install -r requirements.txt
 ```
-
-### 4. Test It!
-
-1. Run your Flask app: `stats`
-2. Log in
-3. Go to "Work in Progress"
-4. Click "Open Testing Lab"
-5. Select a date and click "Generate AI Summary"
 
 ## What You Get
 
@@ -130,7 +126,7 @@ The AI will generate fun, engaging summaries like:
 ## Troubleshooting
 
 **"AI API key not configured" error:**
-- Set `OPENAI_API_KEY` and/or `GEMINI_API_KEY`
+- Set `OPENAI_API_KEY` for the website and iPhone app
 - Restart your Flask app after setting the variable
 
 **"API key invalid" error:**

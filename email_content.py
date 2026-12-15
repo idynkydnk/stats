@@ -29,14 +29,14 @@ HERO_IMAGE_CID = 'hero-image'
 GEMINI_IMAGE_MODEL = 'gemini-2.5-flash-image'
 
 # OpenAI models (override via env). gpt-image-2 supports reference-image edits.
-OPENAI_TEXT_MODEL = os.environ.get('OPENAI_TEXT_MODEL', 'gpt-4.1')
+OPENAI_TEXT_MODEL = os.environ.get('OPENAI_TEXT_MODEL') or 'gpt-6.3-astra'
+# The Responses image tool uses the same text model unless configured separately.
+OPENAI_RESPONSES_MODEL = os.environ.get('OPENAI_RESPONSES_MODEL') or OPENAI_TEXT_MODEL
 OPENAI_IMAGE_MODEL = os.environ.get('OPENAI_IMAGE_MODEL', 'gpt-image-2')
 # Recaps need precise multi-character reference edits; tune this independently
 # from standalone portraits and flyers.
 OPENAI_RECAP_IMAGE_MODEL = os.environ.get('OPENAI_RECAP_IMAGE_MODEL', 'gpt-image-2.6-sunburst')
 OPENAI_IMAGE_QUALITY = os.environ.get('OPENAI_IMAGE_QUALITY', 'high')
-# Text model for image flows that use Responses. Recaps use images/edits directly.
-OPENAI_RESPONSES_MODEL = os.environ.get('OPENAI_RESPONSES_MODEL') or OPENAI_TEXT_MODEL
 
 SOLO_BODY_PHOTOS_PER_PLAYER = 1
 
