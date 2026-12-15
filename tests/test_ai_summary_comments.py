@@ -12,13 +12,17 @@ from email_content import (
     RECAP_LENGTH_GUIDANCE,
     RECAP_STORY_GUIDANCE,
     DEFAULT_RECAP_STYLE_INSTRUCTIONS,
+    _PREVIOUS_DEFAULT_RECAP_STYLE,
     _build_recap_style_instructions,
+    _parse_recap_headline_and_summary,
     _resolve_recap_instructions,
     _recap_name_replacer,
     build_doubles_email_payload,
     build_other_email_payload,
     build_vollis_email_payload,
+    recap_writer_notes,
     session_stats_for_illustration,
+    write_game_recap,
 )
 
 
@@ -69,7 +73,8 @@ class RecapCommentTests(unittest.TestCase):
             patch('email_content.require_ai_api_key', return_value='test-key'),
             patch('email_content.set_cur', side_effect=self.conn.cursor),
             patch('database_functions.create_connection', side_effect=connect),
-            patch('stat_functions.get_current_streaks_last_365_days', return_value=[]),
+            patch('stat_functions.get_current_streaks_last_365_days',
+                  side_effect=AssertionError('Current streaks can include unselected games')),
             patch('player_functions.get_player_by_name', return_value=None),
             patch('email_content._phrases_by_player_name', return_value={'Alex': ['Always wears a lucky hat']}),
             patch('email_content.generate_ai_text', self.ai),
@@ -83,6 +88,68 @@ class RecapCommentTests(unittest.TestCase):
         ):
             replacement.start()
             self.addCleanup(replacement.stop)
+
+    def test_sparse_game_keeps_real_margin_and_shared_lead_without_unrelated_history(self):
+        payload = build_doubles_email_payload([66])
+        self.ai.assert_called_once()
+        context = payload['context']
+        self.assertIn('Alex & Pat beat Sam & Jo (21–19)', context)
+        self.assertIn('Shared lead across the selected games: Alex, Pat', context)
+        for unwanted in ('straight appearances', 'Historical', 'session rating', 'Game comment'):
+            self.assertNotIn(unwanted, context)
+        self.assertIn('A final score cannot establish a comeback', payload['ai_prompt'])
+        self.assertNotIn('victory parade', payload['ai_prompt'])
+
+    def test_daily_and_published_recap_use_play_time_then_id_and_the_same_brief(self):
+        from stat_functions import specific_date_stats
+        self.conn.execute("UPDATE games SET game_date='2026-10-10 09:30:00', comments='Last game' WHERE id=1")
+        self.conn.execute("UPDATE games SET game_date='2026-10-10 09:00:00', comments='First game' WHERE id=2")
+        self.conn.execute("UPDATE games SET game_date='2026-10-10 09:00:00', comments='Second game' WHERE id=3")
+        with patch('stat_functions.set_cur', side_effect=self.conn.cursor):
+            stats, games = specific_date_stats('2026-10-10')
+        daily, _ = write_game_recap('doubles', games, stats, '2026-10-10')
+        saved = build_doubles_email_payload([3, 1, 2])
+        self.assertEqual(daily['ai_prompt'], saved['ai_prompt'])
+        context = daily['context']
+        self.assertLess(context.index('First game'), context.index('Second game'))
+        self.assertLess(context.index('Second game'), context.index('Last game'))
+
+    def test_custom_tone_and_stat_request_keep_the_selected_figures(self):
+        note = 'Keep it serious. Include the session ratings.'
+        payload = build_doubles_email_payload([1], prompt_style='custom', custom_prompt=note)
+        self.assertEqual(payload['style_instructions'], note)
+        self.assertIn(note, payload['ai_prompt'])
+        rating = payload['stats'][0][5]
+        self.assertIn(f'Alex: 1-0, +2, session rating: {rating:.2f}', payload['context'])
+
+    def test_remaking_the_previous_default_uses_new_voice_but_preserves_custom_notes(self):
+        self.assertEqual(recap_writer_notes(_PREVIOUS_DEFAULT_RECAP_STYLE), '')
+        self.assertEqual(recap_writer_notes(DEFAULT_RECAP_STYLE_INSTRUCTIONS), '')
+        custom = 'Tell the story from the perspective of the net.'
+        self.assertEqual(recap_writer_notes(custom), custom)
+        payload = build_doubles_email_payload([1], prompt_style='custom',
+                                              custom_prompt=_PREVIOUS_DEFAULT_RECAP_STYLE)
+        self.assertEqual(payload['style_instructions'], DEFAULT_RECAP_STYLE_INSTRUCTIONS)
+        self.assertNotIn(_PREVIOUS_DEFAULT_RECAP_STYLE, payload['ai_prompt'])
+
+    def test_unlabeled_prose_keeps_the_entire_first_paragraph(self):
+        self.ai.return_value = 'Sam requested a rematch.\n\nJo probably preferred the first result.'
+        payload = build_vollis_email_payload([1])
+        self.assertEqual(payload['subject'], 'Vollis Recap – Oct 11')
+        self.assertEqual(payload['summary'], self.ai.return_value)
+
+    def test_bold_and_fenced_labels_are_removed_and_headline_ends_at_a_word(self):
+        title = 'The net has a lot of explaining to do after that last disputed point'
+        raw = f'```text\n**HEADLINE:** “{title}”\n\n**SUMMARY:** It happened again.\n```'
+        headline, body = _parse_recap_headline_and_summary(raw)
+        self.assertEqual(headline, 'The net has a lot of explaining to do after that last')
+        self.assertEqual(body, 'It happened again.')
+
+    def test_headline_only_response_is_never_published_as_a_story(self):
+        self.ai.return_value = 'HEADLINE: What a day\nSUMMARY:'
+        with self.assertRaisesRegex(ValueError, 'empty recap'):
+            build_other_email_payload([1])
+        self.image.assert_not_called()
 
     def test_new_and_remade_other_images_get_the_same_standings_as_the_recap(self):
         self.conn.execute('ALTER TABLE other_games ADD COLUMN is_tie INTEGER DEFAULT 0')
@@ -274,12 +341,14 @@ class DailySummaryCommentTests(unittest.TestCase):
         self.games[0][9] += '\n' + 'A long comment. ' * 200 + 'Keep the ending.'
         # Old rows with no comment field, and empty/null comments, remain valid.
         self.games.extend([self.games[0][:9], self.games[0][:9] + [''], self.games[0][:9] + [None]])
-        self.ai = Mock(return_value=LONG_SUMMARY)
+        self.ai = Mock(return_value='HEADLINE: A day to remember\nSUMMARY:\n' + LONG_SUMMARY)
+        writer = patch('email_content.generate_ai_text', self.ai)
+        writer.start()
+        self.addCleanup(writer.stop)
         self.namespace = dict(
             app=self.app, request=request, session=session, jsonify=jsonify,
             active_ai_provider=lambda: 'openai',
-            specific_date_stats=lambda date: ([], self.games), generate_ai_text=self.ai,
-            RECAP_LENGTH_GUIDANCE=RECAP_LENGTH_GUIDANCE,
+            specific_date_stats=lambda date: ([], self.games), write_game_recap=write_game_recap,
         )
         tree = ast.parse((ROOT / 'stats.py').read_text())
         nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef)

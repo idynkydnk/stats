@@ -138,6 +138,9 @@ class PersonalRecapAccessTests(unittest.TestCase):
         headers = self.register(self.a, 'alice')
         path = '/api/ai-library/recap/alice-own'
         original = admin.get_ai_recap_page('alice-own')['html_body']
+        from email_content import _PREVIOUS_DEFAULT_RECAP_STYLE
+        admin.update_ai_recap_page('alice-own', style_instructions=_PREVIOUS_DEFAULT_RECAP_STYLE)
+        self.assertEqual(self.a.get(path, headers=headers).json['custom_prompt'], '')
         # Long generated picture instructions can be edited and saved too.
         instructions = {'custom_prompt': 'Focus on close games', 'scene_prompt': 'Beach scene. ' * 600}
         response = self.a.put(path, headers=headers, json=instructions)

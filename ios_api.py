@@ -1201,10 +1201,12 @@ def register_ios_api(app):
                 S.log_activity('Deleted AI ' + kind, target=share_id)
                 return jsonify(ok=True)
             if request.method == 'GET':
+                from email_content import recap_writer_notes
+                prompt = row.get('style_instructions') or row.get('custom_prompt') or ''
                 return jsonify(
                     title=row.get('subject', '') if kind == 'recap' else row.get('title', ''),
                     summary=recap_summary(row) if kind == 'recap' else '',
-                    custom_prompt=row.get('style_instructions') or row.get('custom_prompt') or '',
+                    custom_prompt=recap_writer_notes(prompt) if kind == 'recap' else prompt,
                     scene_prompt=row.get('scene_prompt') or '',
                     event_date=row.get('event_date') or '', event_time=row.get('event_time') or '',
                     location=row.get('location') or '', image_details=row.get('image_details') or '',

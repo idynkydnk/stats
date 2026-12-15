@@ -1,5 +1,11 @@
 [
   {
+    "id": "ios-2026-12-15-recap-style-instructions",
+    "date": "2026-12-15",
+    "subject": "iPhone: A clearer way to remake a summary",
+    "body": "Under Remake summary, the Style instructions field shows your own notes or stays blank for the standard recap. You can add a story or change the tone without clearing the default instructions first."
+  },
+  {
     "id": "ios-2026-11-21-dismiss-opened-recap-notice",
     "date": "2026-11-21",
     "subject": "iPhone: Clear the ready message when opening a recap",
