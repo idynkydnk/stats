@@ -185,7 +185,8 @@ class FaceReferenceTests(unittest.TestCase):
             self.assertEqual(img.getpixel((1200, 400)), (0, 0, 20 + i))
         text = '\n'.join(part.get('text', '') for part in parts)
         self.assertIn('LEFT panel (FACE IDENTITY)', text)
-        self.assertIn('RIGHT panel (CHARACTER SCENE)', text)
+        self.assertIn('RIGHT panel (CHARACTER)', text)
+        self.assertNotIn('full scene', text)
         self.assertIn('face photo wins', text)
 
     def test_large_roster_never_silently_loses_players_or_references(self):
@@ -213,8 +214,8 @@ class FaceReferenceTests(unittest.TestCase):
                     patch('email_content._recap_name_replacer', return_value=lambda s: s or ''),
                     patch('player_functions.collect_player_ai_image_traits', return_value=[]),
                     patch('player_functions.collect_illustration_reference_images', return_value=sources),
-                    patch('email_content.build_flyer_scene_prompt', return_value='Play volleyball'),
-                    patch('email_content._refresh_flyer_stats', side_effect=lambda prompt, *args: prompt),
+                    patch('email_content._clean_player_lines_block', return_value=('Alex', 1, ['Alex'])),
+                    patch('email_content._flyer_stats_block', return_value=''),
                     patch('recap_visuals.extract_visual_checklist', return_value=[]),
                     patch('recap_visuals.check_character_likenesses', return_value={
                         'players': [{'image': 1, 'matches': True, 'evidence': 'Same saved character.'}],
@@ -227,7 +228,7 @@ class FaceReferenceTests(unittest.TestCase):
                         content.generate_email_hero_image('key', 'doubles', [], ['Alex'],
                                                          custom_scene_prompt=custom)
                     else:
-                        content.generate_flyer_image('key', ['Alex'], 'doubles',
+                        content.generate_flyer_image('key', ['Alex'], 'doubles', location='The Oasis',
                                                      custom_scene_prompt=custom)
                 prompt = generate.call_args.args[0]
                 parts = generate.call_args.kwargs['reference_parts']
@@ -243,6 +244,12 @@ class FaceReferenceTests(unittest.TestCase):
                     self.assertIn('IDENTITY LOCK', prompt)
                     self.assertIn('FACE LIKENESS', prompt)
                     self.assertEqual(images[0]['reference_kind'], 'face_and_character')
+                    self.assertIn('Discard the background', prompt)
+                    self.assertNotIn('complete cast and scene', prompt)
+                    self.assertIn("Tyler's house in Dunedin, Florida", prompt)
+                    self.assertEqual(prompt.count('[FLYER LOCATION]'), 1)
+                    if custom:
+                        self.assertIn(custom, prompt)
 
 
 class ImageTransportTests(unittest.TestCase):

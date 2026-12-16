@@ -1027,14 +1027,16 @@ FACE_LIKENESS_RULE = (
     'Do not replace them with generic faces, beautify them, or blend features between '
     'people. When a face photo and a saved AI character picture belong to the same '
     'player, they depict ONE player: use the face photo for facial identity and the '
-    'character picture for clothing, body, accessories, companions, and scene details. '
+    'character picture for clothing, body, accessories, companions, and personal props. '
     'If they disagree about the face, the face photo wins. When no face photo is '
     'attached for a player, preserve the face from their saved character picture. '
     'Reference-sheet captions are identification aids, not text to copy into the scene.'
 )
 
 
-CHARACTER_PRESERVATION_RULE = (
+# Older editable flyer prompts embedded this entire paragraph. Replace it on
+# remakes so the image model never receives both sets of instructions.
+_LEGACY_FLYER_CHARACTER_RULE = (
     'FULL CHARACTER PICTURE PRESERVATION — use every attached AI character picture '
     'as the source for character styling and the entire scene, not just the main player. '
     'A separately supplied face photo takes priority for the roster player\'s facial identity. '
@@ -1057,17 +1059,30 @@ CHARACTER_PRESERVATION_RULE = (
 )
 
 
+CHARACTER_PRESERVATION_RULE = (
+    'Use saved character pictures for the players and their companions only. '
+    'Preserve their faces, hair, body shapes, clothing, accessories, tattoos, '
+    'pets, personal props and interactions. Keep each companion and prop with '
+    'its player. The roster count and current name/stats labels apply only to '
+    'players. Ignore separate signature traits when a character picture exists. '
+    'Discard the background of every face photo and character picture, including '
+    'bystanders, scenery, buildings, landmarks, signs, captions and advertising '
+    'on nets or courts. Never turn background text into a business or venue. '
+    'Place everyone together at the game location.'
+)
+
+
 def _group_identity_rules(player_count):
-    """Bind roster identities without excluding people in their character pictures."""
+    """Keep players and their companions together in the new setting."""
     n = int(player_count or 0)
     who = '1 roster player' if n == 1 else f'{n} roster players'
     return (
-        f'Keep identities accurate: exactly {who}, plus everyone in their character pictures. '
+        f'Keep identities accurate: exactly {who}, plus their companions. '
         'Do not swap or blend faces. Do not mix bodies, hair, or signature looks '
         'between people. Do not omit or duplicate roster players or their companions. '
         'Each current name/stats label sits next to the roster player it names. '
         'If a labeled identity sheet is attached, each cell belongs to the named player '
-        'and includes their companions and scene details; never swap cells. '
+        'and includes their companions and personal props. Never swap cells. '
         + CHARACTER_PRESERVATION_RULE
     )
 
@@ -1107,7 +1122,7 @@ def _group_identity_lock_text(player_count, map_lines, has_identity_sheet=False)
     n = int(player_count or 0)
     who = '1 roster player' if n == 1 else f'{n} distinct roster players'
     lines = [
-        f'IDENTITY LOCK — exactly {who}, plus everyone in their character pictures.',
+        f'IDENTITY LOCK — exactly {who}, plus their companions.',
         'Do not swap faces or bodies. Do not blend two people into one. '
         'Do not duplicate or drop any roster player or companion. '
         'Companions belong with the player whose saved picture contains them, '
@@ -1129,11 +1144,6 @@ def _group_identity_lock_text(player_count, map_lines, has_identity_sheet=False)
     lines.extend(map_lines)
     lines.append(CHARACTER_PRESERVATION_RULE)
     lines.append(FACE_LIKENESS_RULE)
-    lines.append(
-        'For an illustrated character picture, bring its complete cast and scene '
-        'into the requested composition, keeping each player identifiable. '
-        'For a face photo, match that player\'s face and invent the body for the scene.'
-    )
     return '\n'.join(lines)
 
 
@@ -1272,7 +1282,7 @@ def _pair_face_and_character(refs, caption):
         return refs
     raw, _ = _build_labeled_identity_sheet([
         {'caption': f'{caption}: FACE IDENTITY', 'raw': base64.b64decode(face['data_b64'])},
-        {'caption': f'{caption}: CHARACTER SCENE', 'raw': base64.b64decode(character['data_b64'])},
+        {'caption': f'{caption}: CHARACTER', 'raw': base64.b64decode(character['data_b64'])},
     ], cell_size=768, strict=True)
     return [{'kind': 'face_and_character', 'mime': 'image/png',
              'data_b64': base64.b64encode(raw).decode('ascii')}]
@@ -1301,7 +1311,7 @@ def _scene_setting_line(game_type, game_name=None):
         activity = f'all players playing {sport} in different poses'
     return (
         f'{activity}. Keep each person\'s signature-look props from their character sheet '
-        '(hats, vehicles, pets, objects). Add sport gear, action, and scenery here.'
+        '(hats, vehicles, pets, objects). Add sport gear and action at the game location.'
     )
 
 
@@ -1517,6 +1527,46 @@ def _refresh_flyer_current_year_stats(prompt, players, labels_by_name=None):
     return _refresh_flyer_stats(prompt, players, 'doubles', labels_by_name)
 
 
+def _flyer_location_block(location):
+    """Keep the printed venue separate from its visual description."""
+    from recap_weather import picture_location
+
+    venue = (location or '').strip()
+    setting = picture_location('The Oasis' if venue.casefold() == 'oasis' else venue)
+    lines = [
+        '[FLYER LOCATION]',
+        f'Where: {venue or "TBD"}',
+        'Draw one shared background based on the game location. Ignore scenery and '
+        'signs in all player photos and character pictures, including ads on nets. '
+        'Keep unknown details generic. Do not invent businesses, venue signs, sponsors '
+        'or landmarks. This location takes priority over conflicting scenery.',
+    ]
+    if not venue:
+        lines.append('Use a neutral setting for this sport.')
+    elif setting != venue:
+        lines.append(f'Print only "{venue}" as the venue. Use these details only for the artwork: {setting}.')
+    lines.append('[/FLYER LOCATION]')
+    return '\n'.join(lines)
+
+
+def _refresh_flyer_location(prompt, location):
+    """Refresh the generated venue instructions while retaining custom artwork edits."""
+    import re
+
+    if _LEGACY_FLYER_CHARACTER_RULE in prompt:
+        prompt = prompt.replace(_LEGACY_FLYER_CHARACTER_RULE, CHARACTER_PRESERVATION_RULE)
+        prompt = prompt.replace('plus everyone in their character pictures.', 'plus their companions.')
+        prompt = prompt.replace('their companions and scene details', 'their companions and personal props')
+
+    # Older previews used a single Where line. Both forms can be stale after
+    # the user edits the design and then changes the venue.
+    prompt = re.sub(
+        r'\[FLYER LOCATION\].*?\[/FLYER LOCATION\]|^Where: [^\r\n]*',
+        '', prompt, flags=re.DOTALL | re.MULTILINE,
+    ).strip()
+    return '\n\n'.join(filter(None, (prompt, _flyer_location_block(location))))
+
+
 def build_flyer_scene_prompt(
     players, game_type, event_date='', event_time='', location='',
     game_name=None, image_details='', labels_by_name=None, season_id='',
@@ -1529,7 +1579,6 @@ def build_flyer_scene_prompt(
     details = (image_details or '').strip()
     when_bits = [bit for bit in [(event_date or '').strip(), (event_time or '').strip()] if bit]
     when_line = ' '.join(when_bits) if when_bits else 'TBD'
-    where_line = (location or '').strip() or 'TBD'
     title = sport_desc.title() if sport_desc else 'Game Night'
     setting = _scene_setting_line(game_type, game_name)
     identity = _group_identity_rules(player_count)
@@ -1539,7 +1588,7 @@ def build_flyer_scene_prompt(
         BODY_SIDE_CONVENTION,
         f'Event: {title}',
         f'When: {when_line}',
-        f'Where: {where_line}',
+        _flyer_location_block(location),
         roster_block,
     ]
     if details:
@@ -1555,7 +1604,7 @@ def build_flyer_scene_prompt(
             'panels beneath each portrait. Adapt the lineup to the actual roster; '
             'use multiple rows when needed to keep every face and stat readable. '
             'Use punchy display lettering for the headline and names, with clean '
-            'type for event details and stats. Add beach-court atmosphere and a '
+            'type for event details and stats. Show the court at the game location and add a '
             'short playful competitive tagline. Colors and lighting are flexible: '
             'bright, sunny, colorful, or dramatic can all work. A dark background '
             'is optional. Leave enough space for stats instead of long player bios. '
@@ -2131,7 +2180,7 @@ def _reference_parts_from_uploaded_photos(
 ):
     """Bind every face and character reference to its player, without truncating.
 
-    Face photos establish identity; saved characters supply styling and scenes.
+    Face photos establish identity. Saved characters supply styling and companions.
     Players with only signature looks are described without borrowing other faces.
     Returns (reference_parts, included_players).
     """
@@ -2289,16 +2338,16 @@ def _reference_parts_from_uploaded_photos(
                         f'{ids} contains TWO references for ONE player, {name}. '
                         'The LEFT panel (FACE IDENTITY) is the real face photo and '
                         'takes priority for facial likeness. The RIGHT panel '
-                        '(CHARACTER SCENE) supplies the body, clothing, companions, '
-                        'props, and full scene. Preserve those details, using the '
+                        '(CHARACTER) supplies the body, clothing, companions, '
+                        'and personal props. Preserve those details, using the '
                         'left face for the roster player. Do not draw the panels '
                         f'or duplicate {name}. Do not use this face on another player.'
                     )
                 elif kind == 'ai_portrait':
                     instruction = (
-                        f'{ids} is the complete AI character picture for {name}. '
+                        f'{ids} is the AI character picture for {name}. '
                         'Keep the clothing, body, accessories, companions, animals, '
-                        'objects, scene details, and text with this player. '
+                        'and personal props with this player. '
                         'If a separate face photo is attached for this player, use '
                         'that photo for facial identity; this is not another player. '
                         f'Do not use {ids} for any other player.'
@@ -4020,7 +4069,7 @@ def generate_flyer_image(
     """Generate Instagram 4:5 flyer from saved AI characters and/or face photos (one API call).
 
     Does not create per-player caricatures. Uses each face photo for identity and
-    the saved AI character for styling and scene details. Signature looks are
+    the saved AI character for styling, props and companions. Signature looks are
     used when no character is saved.
 
     existing_solo_images / reuse_existing_solos / custom_solo_prompts are ignored
@@ -4041,7 +4090,8 @@ def generate_flyer_image(
     )
     if (custom_scene_prompt or '').strip():
         scene_prompt = _refresh_flyer_stats(
-            custom_scene_prompt.strip(), scene_players, game_type, labels_by_name, season_id, game_name,
+            _refresh_flyer_location(custom_scene_prompt.strip(), location),
+            scene_players, game_type, labels_by_name, season_id, game_name,
         )
     else:
         scene_prompt = build_flyer_scene_prompt(

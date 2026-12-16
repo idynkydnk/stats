@@ -4,7 +4,9 @@ from unittest.mock import patch
 from email_content import (
     CHARACTER_PRESERVATION_RULE,
     RECAP_IMAGE_PROMPT,
+    _LEGACY_FLYER_CHARACTER_RULE,
     _append_recap_winner,
+    _refresh_flyer_location,
     _reference_parts_from_uploaded_photos,
     build_flyer_scene_prompt,
     build_scene_image_prompt,
@@ -14,6 +16,39 @@ from email_content import (
 
 
 class GroupCharacterPreservationTests(unittest.TestCase):
+    def test_flyer_uses_venue_for_the_setting_and_keeps_the_short_printed_name(self):
+        for venue in ('The Oasis', 'Oasis'):
+            with self.subTest(venue=venue):
+                prompt = build_flyer_scene_prompt([], 'vollis', location=venue)
+                self.assertIn(f'Where: {venue}\n', prompt)
+                self.assertIn('Dunedin, Florida', prompt)
+                self.assertIn('black volleyball net', prompt)
+                self.assertIn('court lights', prompt)
+                self.assertIn('advertising on nets or courts', prompt)
+                self.assertNotIn('Carry EVERYTHING', prompt)
+                self.assertNotIn('entire scene', prompt)
+
+        moved = _refresh_flyer_location(prompt, 'Hermosa Beach')
+        self.assertIn('Where: Hermosa Beach\n', moved)
+        self.assertNotIn('Dunedin', moved)
+        self.assertNotIn('Oasis', moved)
+        self.assertEqual(moved.count('[FLYER LOCATION]'), 1)
+
+    def test_remake_replaces_legacy_scene_copying_without_losing_custom_edits(self):
+        old = ('Keep identities accurate: exactly 2 roster players, plus everyone in their '
+               'character pictures. Each cell includes their companions and scene details. '
+               + _LEGACY_FLYER_CHARACTER_RULE + '\r\n\r\nWhere: Hermosa Beach\r\n\r\n'
+               'Give both players pirate hats.')
+        prompt = _refresh_flyer_location(old, 'The Oasis')
+        self.assertEqual(prompt, _refresh_flyer_location(prompt, 'The Oasis'))
+        self.assertIn('Give both players pirate hats.', prompt)
+        self.assertIn('Where: The Oasis\n', prompt)
+        self.assertIn(CHARACTER_PRESERVATION_RULE, prompt)
+        self.assertNotIn('Hermosa Beach', prompt)
+        self.assertNotIn('scene details', prompt)
+        self.assertNotIn('everyone in their character pictures', prompt)
+        self.assertNotIn('Carry EVERYTHING', prompt)
+
     def test_group_and_flyer_prompts_only_use_traits_without_a_character(self):
         players = ['Saved Player', 'Photo Player', 'Traits Player']
         with (
@@ -118,6 +153,9 @@ class GroupCharacterPreservationTests(unittest.TestCase):
         self.assertNotIn('obsolete red hat', text)
         self.assertIn('green boots', text)
         self.assertIn(CHARACTER_PRESERVATION_RULE, text)
+        self.assertIn('personal props', text)
+        self.assertNotIn('scene details, and text', text)
+        self.assertNotIn('complete cast and scene', text)
         self.assertTrue(any('inline_data' in part for part in parts))
 
     def test_complete_character_references_and_stats_reach_default_and_custom_generation(self):

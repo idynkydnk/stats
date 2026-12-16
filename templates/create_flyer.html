@@ -584,10 +584,10 @@
             scenePromptEl.value = (data && data.scene_prompt) || '';
             if (force) dirtyScene = false;
         } else {
-            // Keep custom artwork instructions while replacing stale stats.
-            var statsPattern = /\[(CURRENT-YEAR DOUBLES STATS|SEASON STATS)\][\s\S]*?\[\/\1\]/g;
-            var blocks = ((data && data.scene_prompt) || '').match(statsPattern) || [];
-            var design = scenePromptEl.value.replace(statsPattern, '').trim();
+            // Keep custom artwork edits while refreshing the venue and stats.
+            var generated = /\[(FLYER LOCATION|CURRENT-YEAR DOUBLES STATS|SEASON STATS)\][\s\S]*?\[\/\1\]/g;
+            var blocks = ((data && data.scene_prompt) || '').match(generated) || [];
+            var design = scenePromptEl.value.replace(generated, '').replace(/^Where: .*$/gm, '').trim();
             scenePromptEl.value = [design].concat(blocks).filter(Boolean).join('\n\n');
         }
         renderSoloPromptFields();

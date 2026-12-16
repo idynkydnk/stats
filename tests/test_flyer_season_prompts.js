@@ -34,6 +34,16 @@ assert(!prompt.includes('SEASON STATS'));
 assert(prompt.includes('Year: 5 wins'));
 
 assert.equal(refresh(''), 'My sunset design.', 'A sport with no default stats removes stale stats');
+context.scenePromptEl.value += '\nWhere: Old venue';
+refresh('[FLYER LOCATION]\nWhere: Hermosa Beach\n[/FLYER LOCATION]');
+prompt = refresh('[FLYER LOCATION]\nWhere: The Oasis\nDunedin, Florida\n[/FLYER LOCATION]\n' +
+                 '[SEASON STATS]Winter: 2 wins[/SEASON STATS]');
+assert(prompt.includes('My sunset design.'));
+assert(prompt.includes('Dunedin, Florida'));
+assert(!prompt.includes('Old venue'));
+assert(!prompt.includes('Hermosa Beach'));
+assert.equal(prompt.match(/\[FLYER LOCATION\]/g).length, 1);
+assert(prompt.includes('Winter: 2 wins'));
 assert.equal(refresh('[SEASON STATS]Winter[/SEASON STATS]', true),
              'Default design.\n[SEASON STATS]Winter[/SEASON STATS]');
 assert(!context.dirtyScene, 'Reload defaults still replaces the design');
