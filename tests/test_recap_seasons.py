@@ -77,6 +77,8 @@ class RecapSeasonTests(unittest.TestCase):
         self.assertEqual(page.select_one('.hero-image-card img')['src'], 'https://stats.example/hero.png')
         self.assertIsNotNone(page.select_one('.recap-season + .footer'))
         card = page.select_one('.recap-season')
+        self.assertEqual(page.select_one('.recap-jumps a[href="#season-stats"]').text, 'Season stats')
+        self.assertEqual(card['id'], 'season-stats')
         self.assertEqual(card.select_one('.rs-name').text, '<Summer> & Friends')
         self.assertNotIn('<summer>', str(card))
         self.assertIn('Dec 31, 2025 – Jan 2, 2026', card.text)

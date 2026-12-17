@@ -4492,7 +4492,58 @@ def email_html_for_inline_preview(html_body):
     return _email_html_for_embedded_display(html_body, wrapper_class='sr-email-inline')
 
 
-def recap_html_for_page(html_body):
+def _recap_article(soup, container, headline):
+    """Lay out the three standard recap sections without importing the email theme."""
+    import re
+
+    summary = container.select_one('.card > .summary-text')
+    stats = container.select_one('.card > .stats-table')
+    games = container.select_one('.card .games-table')
+    if not (summary and stats and games):
+        return None
+
+    heading = container.find('h1')
+    title = heading.extract().get_text(strip=True) if heading else ''
+    headline = headline.strip() or title or 'Game Recap'
+    label = title if title != headline else ''
+    date = None
+    if ' - ' in label:
+        sport, _, stamp = label.rpartition(' - ')
+        try:
+            date = datetime.strptime(stamp, '%m/%d/%Y').date()
+        except ValueError:
+            pass
+        else:
+            label = sport.removesuffix(' Recap')
+            if sport.startswith('Game Recap (') and sport.endswith(')'):
+                label = sport[len('Game Recap ('):-1]
+
+    hero = container.select_one('.hero-image-card')
+    if hero:
+        hero.extract()
+        for image in hero.select('img'):
+            image.attrs.pop('style', None)
+    for cell in stats.select('tbody td:nth-last-child(2)'):
+        percent = cell.get_text(strip=True)
+        if re.fullmatch(r'(?:100|[0-9]{1,2})%', percent):
+            cell['style'] = f'--win-rate:{percent}'
+
+    # Leave season standings, the year link and any other saved sections intact.
+    for section in (summary, stats, games):
+        section.find_parent(class_='card').extract()
+    season = container.select_one('.recap-season')
+    if season:
+        season['id'] = 'season-stats'
+    season_styles = [tag for tag in soup.find_all('style') if '.recap-season' in tag.get_text()]
+    return current_app.jinja_env.get_template('partials/recap_article.html').render(
+        headline=headline, label=label, date=date, hero=hero, summary=summary,
+        stats=stats, games=games, players=len(stats.select('tbody tr')),
+        game_count=len(games.select('tbody tr')), has_season=bool(season),
+        season_styles=season_styles, remaining=container.decode_contents(),
+    )
+
+
+def recap_html_for_page(html_body, headline=''):
     """Prepare stored email HTML for a public recap page."""
     from bs4 import BeautifulSoup
 
@@ -4502,10 +4553,13 @@ def recap_html_for_page(html_body):
     soup = BeautifulSoup(html_body, 'html.parser')
     for el in soup.select('.opt-in-section'):
         el.decompose()
-    # Title + illustration sit outside the padded column so the picture can
-    # span the page without a 100vw breakout (desktop scrollbars clip that).
     container = soup.select_one('.container')
     if container:
+        if current_app:
+            article = _recap_article(soup, container, headline)
+            if article:
+                return article
+        # Retain the original layout for older, nonstandard recaps.
         heading = container.find('h1')
         if heading:
             container.insert_before(heading.extract())

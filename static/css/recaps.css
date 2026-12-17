@@ -1,0 +1,524 @@
+/* Shared edition for the public, creator and admin recap pages. */
+@font-face {
+    font-family: "DM Sans";
+    src: url("../vendor/dm-sans/dm-sans-latin-wght-normal.woff2") format("woff2");
+    font-weight: 100 1000;
+    font-display: swap;
+}
+@font-face {
+    font-family: Shrikhand;
+    src: url("../vendor/shrikhand/shrikhand-latin-400-normal.woff2") format("woff2");
+    font-display: swap;
+}
+:root {
+    --recap-bg: #faf7ee;
+    --recap-panel: #fffdf7;
+    --recap-text: #112f34;
+    --recap-muted: #536765;
+    --recap-line: #d8ddd3;
+    --recap-accent: #b33c15;
+    --recap-win: #007468;
+    --recap-loss: #b3392f;
+    --recap-orange: #ff7040;
+    --recap-gold: #ffbe46;
+    --recap-stripe: linear-gradient(105deg, var(--recap-orange) 0 33%, var(--recap-gold) 33% 66%, #23a89b 66%);
+    --recap-gutter: clamp(16px, 4vw, 48px);
+    --recap-width: min(1120px, 100% - 2 * var(--recap-gutter));
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+}
+html[data-sr-palette]:not(.sr-light) {
+    --recap-bg: #0b1c22;
+    --recap-panel: #112a31;
+    --recap-text: #fff7e5;
+    --recap-muted: #aec2c3;
+    --recap-line: #30484e;
+    --recap-accent: #ff986d;
+    --recap-win: #67dcc4;
+    --recap-loss: #ff978a;
+    color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body, body.sr-page {
+    margin: 0;
+    background: var(--recap-bg);
+    color: var(--recap-text);
+    font: 16px/1.5 "DM Sans", system-ui, sans-serif;
+}
+[data-recap-gallery] .sr-container, [data-recap-page] .recap-masthead, .recap-page, .recap-creator-tools {
+    width: var(--recap-width);
+    max-width: none;
+    margin-inline: auto;
+    padding-inline: 0;
+}
+.recap-page { padding-bottom: max(32px, env(safe-area-inset-bottom)); }
+.recap-masthead {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    position: relative;
+    padding: 20px 0;
+    margin-bottom: clamp(24px, 3vw, 40px);
+    border-bottom: 2px solid var(--recap-text);
+}
+.recap-masthead::after {
+    content: "";
+    position: absolute;
+    bottom: -2px;
+    left: 0;
+    width: 112px;
+    height: 6px;
+    background: var(--recap-stripe);
+    transform: skewX(-18deg);
+    transform-origin: bottom;
+}
+.recap-logo {
+    display: inline-flex;
+    align-items: center;
+    gap: .2em;
+    margin: 0;
+    color: var(--recap-text);
+    font: 400 clamp(26px, 3.25vw, 40px)/1 Shrikhand, Georgia, serif;
+    letter-spacing: -.045em;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.recap-ball { display: block; width: 1.86em; height: auto; }
+.recap-share-actions, .recap-actions, .recap-pagination {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.recap-creator-tools { justify-content: center; margin-block: -10px 20px; }
+.recap-btn, .recap-masthead :is(.sr-link-btn, .menu-toggle), .recap-actions :is(a, button),
+.recap-pagination a, .recap-article .link-button, .recap-subscription button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 42px;
+    padding: 10px 15px;
+    margin: 0;
+    border: 1px solid var(--recap-line);
+    border-radius: 100px;
+    background: var(--recap-panel);
+    color: var(--recap-text);
+    font: 750 14px/1.2 "DM Sans", system-ui, sans-serif;
+    text-decoration: none;
+    cursor: pointer;
+}
+.recap-btn-primary, .recap-subscription button {
+    border-color: transparent;
+    color: #112f34;
+    background: var(--recap-gold);
+}
+.recap-btn:disabled { opacity: .65; cursor: wait; }
+.recap-btn:not(:disabled):hover, .recap-masthead :is(.sr-link-btn, .menu-toggle):hover,
+.recap-actions :is(a, button):hover, .recap-pagination a:hover, .recap-article .link-button:hover {
+    border-color: var(--recap-text);
+}
+:focus-visible { outline: 3px solid var(--recap-accent); outline-offset: 3px; }
+
+/* Feature story. The artwork keeps its original aspect ratio, including GIFs. */
+.recap-lead {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "art heading" "art story";
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    column-gap: clamp(32px, 5vw, 70px);
+    row-gap: 20px;
+    overflow-wrap: anywhere;
+}
+.recap-lead-text {
+    grid-template-columns: 1fr;
+    grid-template-areas: "heading" "story";
+    max-width: 740px;
+    margin: 0 auto;
+}
+.recap-headline { grid-area: heading; }
+.recap-dateline, .recap-date {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 12px;
+    line-height: 1.4;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: .09em;
+    color: var(--recap-muted);
+}
+.recap-dateline { margin: 4px 0 16px; flex-wrap: wrap; }
+.recap-dateline span {
+    background: var(--recap-orange);
+    color: #15292b;
+    padding: 5px 14px;
+    clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+    font-weight: 900;
+}
+.recap-headline h1 {
+    font-size: clamp(36px, 4.5vw, 58px);
+    margin: 0;
+    line-height: 1.02;
+    font-weight: 950;
+    letter-spacing: -.05em;
+    text-wrap: balance;
+}
+.recap-jumps {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 22px;
+    padding: 10px 0;
+    margin-top: 12px;
+    border-bottom: 1px solid var(--recap-line);
+}
+.recap-jumps a {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--recap-win);
+    font-size: 14px;
+    font-weight: 800;
+    text-decoration: none;
+    padding: 6px 0;
+}
+.recap-jumps a::after { content: "↓"; }
+.recap-jumps a:hover, .recap-browse:hover, .recap-article table a:hover {
+    text-decoration: underline !important;
+    text-underline-offset: .16em;
+}
+.recap-lead .hero-image-card {
+    grid-area: art;
+    margin: 0;
+    padding: 0;
+    background: var(--recap-panel);
+    border-radius: 14px;
+    box-shadow: 0 8px 22px rgba(11, 34, 38, .12);
+}
+.recap-lead .hero-image-card img { display: block; width: 100%; height: auto; border-radius: inherit; }
+.recap-lead .summary-text {
+    grid-area: story;
+    font: clamp(18px, 1.6vw, 20px)/1.58 Georgia, "Times New Roman", serif;
+    text-wrap: pretty;
+}
+.recap-lead .summary-text::first-letter {
+    float: left;
+    margin: .055em .11em 0 0;
+    color: var(--recap-accent);
+    font: 400 3.2em/.91 Shrikhand, Georgia, serif;
+}
+.recap-lead .summary-text p:first-child { margin-top: 0; }
+.recap-lead .summary-text p:last-child { margin-bottom: 0; }
+.recap-body:not(.recap-article) { max-width: 720px; margin: auto; overflow-wrap: anywhere; }
+.recap-body:not(.recap-article) img { max-width: 100%; height: auto; }
+
+/* Results. Keep the original table order and links for assistive technology. */
+.recap-results {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    gap: 36px;
+    margin-block: clamp(36px, 5vw, 64px);
+}
+.recap-results section, .recap-season { scroll-margin-top: 16px; }
+.recap-results h2, .recap-subscription h2 {
+    margin: 0;
+    font-size: clamp(26px, 2.6vw, 32px);
+    font-weight: 900;
+    line-height: 1.12;
+    letter-spacing: -.04em;
+}
+.recap-results h2 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 2px solid var(--recap-text);
+    padding-bottom: 14px;
+}
+.recap-results h2::before {
+    content: "";
+    width: 20px;
+    height: .75em;
+    transform: skewX(-17deg);
+    background: linear-gradient(90deg, var(--recap-orange) 42%, transparent 42% 57%, var(--recap-gold) 57%);
+    margin-left: 4px;
+}
+.recap-results section:target h2 { border-color: var(--recap-orange); }
+.recap-results table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+    color: inherit;
+}
+.recap-results tr { border-bottom: 1px solid var(--recap-line); }
+.recap-results tr:hover { background: var(--recap-panel); }
+.recap-results table a { color: inherit; text-decoration: none; }
+.recap-standings { overflow-x: auto; }
+.recap-standings th, .recap-standings td { text-align: right; padding: 15px 9px; font-weight: 650; }
+.recap-standings th, .recap-results .time-cell {
+    color: var(--recap-muted);
+    font-size: 11px;
+    letter-spacing: .065em;
+    text-transform: uppercase;
+    font-weight: 800;
+    white-space: nowrap;
+}
+.recap-standings tr > :first-child { text-align: center; padding-left: 4px; color: var(--recap-muted); }
+.recap-standings tr > :nth-child(2) { text-align: left; overflow-wrap: anywhere; font-weight: 800; }
+.recap-standings tbody tr:first-child { background: color-mix(in srgb, var(--recap-gold) 19%, transparent); }
+.recap-standings tbody tr:first-child td:first-child { color: var(--recap-accent); font-weight: 950; }
+.recap-standings td[style*="--win-rate"]::after {
+    content: "";
+    display: block;
+    width: 42px;
+    height: 4px;
+    border-radius: 3px;
+    margin: 4px 0 0 auto;
+    background: linear-gradient(to right, var(--recap-win) var(--win-rate), var(--recap-line) var(--win-rate));
+}
+.recap-standings .diff-positive { color: var(--recap-win); }
+.recap-standings .diff-negative { color: var(--recap-loss); }
+.recap-results .games-table, .recap-results .games-table tbody { display: block; }
+.recap-results .games-table colgroup { display: none; }
+.recap-results .games-table thead {
+    position: absolute;
+    height: 1px;
+    width: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+.recap-results .games-table tbody tr {
+    display: grid;
+    grid-template-columns: 1fr minmax(42px, auto) minmax(42px, auto) 1fr;
+    grid-template-areas: "time time time time" "left score1 score2 right";
+    align-items: center;
+    gap: 5px 4px;
+    padding-block: 10px 14px;
+    overflow-wrap: anywhere;
+}
+.recap-results .games-table td { padding: 0; text-align: center; min-width: 0; }
+.recap-results .time-cell { grid-area: time; }
+.recap-results .team-cell { font-size: 14px; font-weight: 700; }
+.recap-results .games-table td:nth-child(2) { grid-area: left; text-align: right; padding-right: 8px; }
+.recap-results .games-table td:nth-child(4) { grid-area: right; text-align: left; padding-left: 8px; }
+.recap-results .team-cell .player-name { display: block; }
+.recap-results .games-table td:is(:nth-child(3), :nth-child(5)) {
+    padding: 6px;
+    background: var(--recap-line);
+    color: var(--recap-text);
+    font-weight: 900;
+    font-size: 21px;
+    border-radius: 6px;
+    max-width: 18vw;
+}
+.recap-results .games-table td:nth-child(3) { grid-area: score1; }
+.recap-results .games-table td:nth-child(5) { grid-area: score2; }
+.recap-results .games-table td.score-winner:nth-child(3) { background: var(--recap-win); color: var(--recap-bg); }
+.recap-article .recap-season { margin: 28px auto; max-width: 850px; }
+.recap-article .recap-season .rs-name { font-size: clamp(24px, 3vw, 36px); letter-spacing: -.04em; }
+.recap-article .recap-season .rs-link:hover { text-decoration: underline; }
+.recap-article .footer { text-align: center; margin: 28px auto; }
+.recap-article .link-button::after { content: "→"; }
+
+/* Gallery */
+.recap-gallery {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 36px 26px;
+    align-items: start;
+    margin-bottom: 40px;
+}
+.adm-recap-card {
+    position: relative;
+    min-width: 0;
+    background: var(--recap-panel);
+    border: 1px solid var(--recap-line);
+    border-radius: 16px;
+    box-shadow: 0 4px 12px rgba(13, 39, 45, .05);
+}
+.recap-link {
+    display: block;
+    padding: 8px;
+    color: var(--recap-text);
+    text-decoration: none;
+    border-radius: inherit;
+}
+.recap-art, .recap-cover {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: auto 4 / 5;
+    border-radius: 10px;
+    background: var(--recap-line);
+}
+.recap-cover {
+    display: none;
+    place-items: center;
+    background: linear-gradient(150deg, #173a40 45%, #24a89a 45% 54%, #ffbd43 54% 63%, #ff7040 63% 72%, #173a40 72%);
+}
+.recap-text-only .recap-cover { display: grid; }
+.recap-cover .recap-ball { width: 60%; transform: rotate(-15deg); }
+.recap-caption { position: relative; padding: 18px 44px 14px 12px; overflow-wrap: anywhere; }
+.recap-date { gap: 8px; font-size: 11px; }
+.recap-date::before { content: ""; width: 28px; height: 4px; flex-shrink: 0; background: var(--recap-stripe); }
+.recap-date .fa-thumbtack { color: var(--recap-accent); }
+.recap-caption h2 {
+    margin: 7px 0 0;
+    font-size: clamp(21px, 2vw, 25px);
+    font-weight: 900;
+    line-height: 1.12;
+    letter-spacing: -.035em;
+    text-wrap: pretty;
+}
+.recap-arrow, .recap-tools summary {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    font-size: 20px;
+    line-height: 1;
+    color: var(--recap-text);
+    border: 1px solid var(--recap-line);
+    border-radius: 50%;
+    width: 34px;
+    height: 34px;
+    top: 20px;
+    right: 6px;
+}
+.recap-manageable .recap-arrow { display: none; }
+.recap-manageable .recap-caption { padding-right: 54px; }
+.recap-tools { position: relative; }
+.recap-tools summary {
+    width: 44px;
+    height: 44px;
+    right: 10px;
+    top: auto;
+    bottom: calc(100% + 14px);
+    list-style: none;
+    cursor: pointer;
+}
+.recap-tools summary::-webkit-details-marker { display: none; }
+.recap-link:is(:hover, :focus-visible) .recap-arrow, .recap-tools summary:hover, .recap-tools[open] summary {
+    background: var(--recap-gold);
+    border-color: transparent;
+    color: #112f34;
+}
+.recap-actions { padding: 0 16px 16px; }
+.recap-actions form { margin: 0; }
+.recap-actions :is(a, button) { font-size: 13px; padding-inline: 12px; }
+.recap-actions .recap-delete { color: var(--recap-loss); }
+.recap-pagination { justify-content: center; gap: 16px; color: var(--recap-muted); font-size: 14px; }
+.recap-retention { margin-top: 24px; color: var(--recap-muted); font-size: 14px; }
+.recap-retention summary { cursor: pointer; font-weight: 700; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .adm-recap-card { transition: transform .2s, box-shadow .2s; }
+    .adm-recap-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 10px 24px rgba(13, 39, 45, .14);
+    }
+}
+
+/* Email signup */
+.recap-subscription {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 24px 48px;
+    margin: 44px auto 0;
+    padding: clamp(22px, 4vw, 44px);
+    border-radius: 16px;
+    background: var(--recap-stripe) top / 100% 6px no-repeat, #12363b;
+    color: #fff9e9;
+}
+.recap-subscription > div { flex: 1 1 350px; }
+.recap-subscription p { margin: 10px 0 0; font-size: 15px; color: #d0e0dc; max-width: 47ch; }
+.recap-subscription form {
+    flex: 1 1 370px;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 10px;
+}
+.recap-subscription label { grid-column: 1 / -1; font-size: 14px; font-weight: 750; }
+.recap-subscription input {
+    min-width: 0;
+    padding: 12px 16px;
+    border: none;
+    border-radius: 8px;
+    background: #fffdf7;
+    color: #112f34;
+    font: inherit;
+    color-scheme: light;
+}
+.recap-subscription button { border-radius: 8px; min-height: 48px; }
+.recap-subscription button:hover { background: #ffcf72; }
+.recap-subscription :focus-visible { outline-color: #fff9e9; }
+.recap-browse {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: fit-content;
+    margin: 28px auto 0;
+    font-weight: 800;
+    color: var(--recap-text);
+    text-decoration: none;
+}
+
+@media (max-width: 959px) {
+    .recap-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+    .recap-results { grid-template-columns: minmax(0, 1fr); margin-inline: auto; max-width: 680px; }
+    .recap-results .games-table td:is(:nth-child(3), :nth-child(5)) { max-width: 15vw; }
+}
+@media (max-width: 799px) {
+    .recap-lead {
+        max-width: 620px;
+        margin: auto;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "heading" "art" "story";
+        grid-template-rows: auto;
+        row-gap: 22px;
+    }
+    .recap-lead-text { grid-template-areas: "heading" "story"; }
+    .recap-headline h1 { font-size: clamp(32px, 8.8vw, 48px); }
+    .recap-jumps { border-bottom: 0; padding: 0; margin-top: 8px; gap: 0 16px; }
+    .recap-dateline { margin: 0 0 12px; font-size: 11px; }
+    .recap-results { max-width: 620px; }
+}
+@media (max-width: 600px) {
+    .recap-gallery { grid-template-columns: minmax(0, 1fr); }
+    .recap-masthead { padding: 16px 0; }
+    .recap-masthead .recap-share-actions { margin-left: auto; gap: 6px; }
+    [data-recap-page] .recap-masthead .menu-toggle { width: 42px; padding: 0; }
+    [data-recap-page] .recap-masthead .menu-toggle span { display: none; }
+    [data-recap-gallery] .recap-share-actions:has(> a) { width: 100%; justify-content: space-between; }
+    .recap-masthead :is(.sr-link-btn, .recap-btn, .menu-toggle),
+    .recap-creator-tools .recap-btn { font-size: 13px; padding-inline: 11px; }
+    .recap-creator-tools .recap-btn { flex: 1 1 44%; }
+    .recap-jumps a { font-size: 13px; gap: 4px; }
+    .recap-standings th, .recap-standings td { padding: 13px 5px; }
+    .recap-standings td { font-size: 14px; }
+    .recap-standings td[style*="--win-rate"]::after { width: 36px; }
+    .recap-results .team-cell { font-size: 13px; }
+    .recap-results .games-table td:is(:nth-child(3), :nth-child(5)) { font-size: 19px; }
+    .recap-pagination { gap: 8px; font-size: 12px; }
+    .recap-pagination a { padding-inline: 10px; font-size: 13px; }
+    .recap-subscription { gap: 16px; }
+    .recap-subscription h2 { text-wrap: balance; }
+    .recap-subscription form { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+}
+@media (max-width: 380px) {
+    .recap-logo { font-size: 23px; }
+    .recap-jumps { column-gap: 12px; }
+    .recap-standings th, .recap-standings td { padding-inline: 3px; }
+    .recap-results .games-table tbody tr { grid-template-columns: 1fr minmax(34px, auto) minmax(34px, auto) 1fr; }
+    .recap-results .games-table td:nth-child(2) { padding-right: 2px; }
+    .recap-results .games-table td:nth-child(4) { padding-left: 2px; }
+}
+@media (max-width: 360px) {
+    .recap-logo { font-size: 20px; }
+    #recap-copy-btn i { display: none; }
+}

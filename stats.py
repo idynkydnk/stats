@@ -3538,7 +3538,9 @@ def view_ai_recap(share_id):
     return render_template(
         'recap.html',
         subject=row.get('subject') or 'Game Recap',
-        recap_html=recap_html_for_page(recap_with_season_stats(row).get('html_body') or ''),
+        recap_html=recap_html_for_page(
+            recap_with_season_stats(row).get('html_body') or '', headline=row.get('subject') or '',
+        ),
         share_url=share_url,
         og_url=og_url,
         share_id=share_id,

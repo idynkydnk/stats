@@ -65,9 +65,11 @@
         </p>
         {% endif %}
         {% block content %}{% endblock %}
+        {% block footer %}
         <footer style="margin-top:32px;padding:16px 0;font-size:13px">
             <a href="/privacy">Privacy</a> · <a href="/support">Support</a> · <a href="/community-guidelines">Community guidelines</a>
         </footer>
+        {% endblock %}
     </div>
 
     <script>{{ inline_common_script }}</script>

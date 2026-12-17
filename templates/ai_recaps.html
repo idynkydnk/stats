@@ -1,129 +1,18 @@
 {% extends base_template %}
 {% block title %}AI Recaps - {{ 'Admin' if admin_gallery else 'Stats' }}{% endblock %}
+{% block page_attributes %}data-recap-gallery{% endblock %}
 {% block extra_css %}
-<style>
-.recap-gallery {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-    align-items: start;
-    gap: 36px 24px;
-    margin: 8px 0 32px;
-}
-.adm-recap-card {
-    min-width: 0;
-    background: var(--sr-panel);
-    border: 1px solid var(--sr-line);
-    border-color: color-mix(in srgb, var(--sr-text) 18%, transparent);
-    border-radius: var(--sr-surface-radius, 16px);
-    box-shadow: var(--sr-surface-shadow, 0 6px 18px rgba(0, 0, 0, .14));
-}
-.adm-recap-card:hover, .adm-recap-card:focus-within {
-    border-color: var(--sr-accent);
-}
-.recap-link {
-    display: block;
-    color: var(--sr-text);
-    text-decoration: none;
-    border-radius: inherit;
-}
-.recap-art {
-    display: block;
-    width: 100%;
-    height: auto;
-    aspect-ratio: auto 4 / 5;
-    border-radius: var(--sr-surface-radius, 16px) var(--sr-surface-radius, 16px) 0 0;
-}
-.recap-caption {
-    padding: 12px 18px 16px;
-    overflow-wrap: anywhere;
-}
-.recap-manageable .recap-caption { padding-right: 58px; }
-.recap-date {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    margin-top: 7px;
-    color: var(--sr-muted);
-    font-size: 13px;
-    font-weight: 500;
-}
-.recap-date::before {
-    content: "";
-    flex: 0 0 24px;
-    height: 2px;
-    background: var(--sr-accent);
-}
-.recap-date .fa-thumbtack { color: var(--sr-gold); }
-.recap-caption h2 {
-    margin: 0;
-    font-size: 20px;
-    line-height: 1.26;
-    letter-spacing: -.025em;
-}
-.recap-link:hover h2, .recap-link:focus-visible h2 {
-    text-decoration: underline;
-    text-decoration-color: var(--sr-accent);
-    text-underline-offset: .18em;
-}
-.recap-text-only {
-    background: linear-gradient(135deg, var(--sr-accent-dim), transparent), var(--sr-panel);
-}
-.recap-text-only .recap-caption { padding-top: 18px; }
-.recap-text-only h2 { font-size: 24px; text-wrap: balance; }
-.recap-tools { position: relative; }
-.recap-tools summary {
-    position: absolute;
-    bottom: calc(100% + 8px);
-    right: 8px;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    list-style: none;
-    font-size: 20px;
-    cursor: pointer;
-    color: var(--sr-muted);
-}
-.recap-tools summary::-webkit-details-marker { display: none; }
-.recap-tools summary:hover, .recap-tools[open] summary { background: var(--sr-accent-dim); }
-.recap-actions, .recap-pagination {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-}
-.recap-actions { padding: 0 12px 12px; }
-.recap-actions form { margin: 0; }
-.recap-actions a, .recap-actions button, .recap-pagination a {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 10px;
-    border: 1px solid var(--sr-line);
-    border-radius: 8px;
-    background: var(--sr-panel);
-    color: var(--sr-text);
-    text-decoration: none;
-    cursor: pointer;
-    font: inherit;
-    font-size: 13px;
-}
-.recap-actions .recap-delete { color: var(--sr-loss); }
-.recap-actions a:hover, .recap-actions button:hover, .recap-pagination a:hover {
-    background: var(--sr-panel-hover);
-}
-.recap-pagination { justify-content: center; color: var(--sr-muted); font-size: 13px; }
-</style>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/recaps.css') }}">
 {% endblock %}
+{% block footer %}{% endblock %}
 {% block content %}
-<header class="sr-header sr-header-compact">
-    <h1 class="sr-title">AI Recaps</h1>
-    <div class="sr-header-actions">
+<header class="recap-masthead">
+    <h1 class="recap-logo">{% include 'partials/recap_logo.html' %} AI Recaps</h1>
+    <div class="recap-share-actions">
         {% if admin_gallery %}
         <a href="{{ url_for('admin_dashboard') }}" class="sr-link-btn"><i class="fas fa-arrow-left"></i> Admin</a>
         {% elif session.logged_in %}
-        <a href="{{ url_for('ai_summary') }}" class="sr-link-btn"><i class="fas fa-robot"></i> Create recap</a>
+        <a href="{{ url_for('ai_summary') }}" class="recap-btn recap-btn-primary"><i class="fas fa-plus"></i> Create recap</a>
         {% endif %}
         {% set header_custom_nav = true %}
         {% include 'partials/page_header_actions.html' %}
@@ -142,12 +31,14 @@
                  loading="{{ 'eager' if loop.first else 'lazy' }}" decoding="async"
                  onerror="this.closest('article').classList.add('recap-text-only'); this.remove()">
             {% endif %}
+            <div class="recap-cover" aria-hidden="true">{% include 'partials/recap_logo.html' %}</div>
             <div class="recap-caption">
-                <h2>{{ title }}</h2>
                 <div class="recap-date">
                     {% if manageable and e.pinned %}<i class="fas fa-thumbtack" aria-label="Pinned favorite"></i>{% endif %}
                     {{ date }}{% if admin_gallery and e.username %} · {{ e.username }}{% endif %}
                 </div>
+                <h2>{{ title }}</h2>
+                <span class="recap-arrow" aria-hidden="true">↗</span>
             </div>
         </a>
         {% if manageable %}
@@ -192,6 +83,6 @@
 {% include 'partials/recap_subscription.html' %}
 {% endif %}
 {% if session.logged_in %}
-<details class="sr-card sr-card-compact" style="margin-top:16px;"><summary>Keeping your recaps</summary><p style="color:var(--sr-muted);">Keeps the latest {{ ai_library_limits.recap }} recaps per account after successful creation. Pinned favorites are protected. Protected items may exceed the limit. Removed items and their links expire.</p></details>
+<details class="recap-retention"><summary>Keeping your recaps</summary><p>Keeps the latest {{ ai_library_limits.recap }} recaps per account after successful creation. Pinned favorites are protected. Protected items may exceed the limit. Removed items and their links expire.</p></details>
 {% endif %}
 {% endblock %}

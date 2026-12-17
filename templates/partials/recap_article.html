@@ -1,0 +1,32 @@
+{% for style in season_styles %}{{ style|safe }}{% endfor %}
+<article class="recap-body recap-article">
+    <div class="recap-lead{% if not hero %} recap-lead-text{% endif %}">
+        <header class="recap-headline">
+            {% if label %}
+            <div class="recap-dateline">
+                <span>{{ label }}</span>
+                {% if date %}<time datetime="{{ date.isoformat() }}">{{ date.strftime('%b') }} {{ date.day }}, {{ date.year }}</time>{% endif %}
+            </div>
+            {% endif %}
+            <h1>{{ headline }}</h1>
+            <nav class="recap-jumps" aria-label="Jump to recap results">
+                <a href="#player-stats">{{ players }} player{{ 's' if players != 1 }}</a>
+                <a href="#games">{{ game_count }} game{{ 's' if game_count != 1 }}</a>
+                {% if has_season %}<a href="#season-stats">Season stats</a>{% endif %}
+            </nav>
+        </header>
+        {% if hero %}{{ hero|safe }}{% endif %}
+        {{ summary|safe }}
+    </div>
+    <div class="recap-results">
+        <section id="player-stats" aria-labelledby="recap-player-title">
+            <h2 id="recap-player-title">Player stats</h2>
+            <div class="recap-standings">{{ stats|safe }}</div>
+        </section>
+        <section id="games" aria-labelledby="recap-games-title">
+            <h2 id="recap-games-title">Games</h2>
+            {{ games|safe }}
+        </section>
+    </div>
+    {{ remaining|safe }}
+</article>

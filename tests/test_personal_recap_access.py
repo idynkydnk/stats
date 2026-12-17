@@ -70,7 +70,7 @@ class PersonalRecapAccessTests(unittest.TestCase):
             replace_recap_hero_image=lambda html, url: html + '<img src="' + url + '">',
             _refresh_instagram_slides=Mock(return_value=[]),
             render_template=lambda template, **context: jsonify(context),
-            recap_html_for_page=lambda html: html,
+            recap_html_for_page=lambda html, **kwargs: html,
         )
         for filename, names in [
             ('stats.py', {'my_ai_recaps', 'view_ai_recap', 'recap_og_image',
