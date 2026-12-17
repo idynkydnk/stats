@@ -1,0 +1,37 @@
+{% set row = player.stats %}
+<section class="season-block season-player">
+    <p class="season-kicker">{{ player.group_title }} · Player spotlight</p>
+    <div class="season-section-heading">
+        <h2>{{ row.name }}</h2>
+        <p>{{ 'Qualified' if row.qualified else (row.games_needed|string ~ ' more game' ~ ('s' if row.games_needed != 1 else '') ~ ' to qualify') }}</p>
+    </div>
+    <dl class="season-player-numbers">
+        <div><dt>Games</dt><dd>{{ row.games }}</dd></div>
+        <div><dt>Wins</dt><dd>{{ row.wins }}</dd></div>
+        <div><dt>Losses</dt><dd>{{ row.losses }}</dd></div>
+        {% if row.ties %}<div><dt>Ties</dt><dd>{{ row.ties }}</dd></div>{% endif %}
+        <div><dt>Win rate</dt><dd>{{ win_rate(row) }}</dd></div>
+        {% if row.rating is not none %}<div><dt>Rating</dt><dd>{{ '%.2f'|format(row.rating) }}</dd></div>{% endif %}
+        {% if row.rating_gain is not none %}<div><dt>Since day one</dt><dd>{{ '%+.2f'|format(row.rating_gain) }}</dd></div>{% endif %}
+    </dl>
+    <div class="season-section-heading season-standings-heading"><h3>Games in this season</h3></div>
+    <div id="season-player-games" data-season-items>
+        {% for game in player.games %}
+        <article class="season-game">
+            <div class="season-game-meta">
+                <strong class="season-result season-result-{{ game.result|lower }}">{{ game.result }}</strong>
+                <time datetime="{{ game.day }}">{{ game.day|season_date }}</time>
+            </div>
+            {% for team, score in [(game.winners, game.winner_score), (game.losers, game.loser_score)] %}
+            <div class="season-team">
+                {% for name in team %}
+                {% if name == row.name %}<strong>{{ name }}</strong>{% else %}<span>{{ name }}</span>{% endif %}
+                {% endfor %}
+            </div>
+            <span class="season-score{% if loop.first and game.result != 'Tie' %} season-score-win{% endif %}">{{ score if score is not none else '–' }}</span>
+            {% endfor %}
+        </article>
+        {% endfor %}
+    </div>
+    {% if player.games|length > 25 %}<button type="button" class="sr-link-btn season-show-more" data-season-expand="season-player-games" aria-controls="season-player-games" aria-expanded="false" hidden>Show all {{ player.games|length }} games</button>{% endif %}
+</section>

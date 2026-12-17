@@ -32,6 +32,9 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/icons.css') }}">
     {% endif %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/recaps.css') }}">
+    {% if 'recap-season' in recap_html %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/season_identity.css') }}">
+    {% endif %}
     <style>
         .recap-flash {
             max-width: 720px;

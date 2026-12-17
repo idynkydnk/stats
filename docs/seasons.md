@@ -77,18 +77,20 @@ saved recap, picture, and session awards stay unchanged.
 
 ## Website season identity and sharing previews
 
-Season pages, player spotlights, and directory cards share a floodlit court design.
-The banner keeps the season name, creator, dates, status, game count, and format
-count visible. Leader and improvement cards link to that season's player stats.
-The entire page uses that season's colors, including tables, menus, controls,
-and background. Appearance settings do not apply on season pages and remain
-saved for other pages. The Appearance controls are omitted from season menus.
+The season directory, standings, player histories and season cards in web recaps
+share an illustrated beach court. The name, dates and status stay visible on
+small screens. The full season also shows the creator and totals for games and
+formats. The standings and recap use the same award links and win-rate bars.
+A player who leads both awards alone appears once with both figures. Shared
+titles still list every winner. Email uses a simpler banner and inline colors
+so it works without the web illustration or web fonts.
 
 Under the Lights uses midnight blue and warm gold. Other seasons receive a
 stable palette derived from their ID, retained when their name or dates change.
-Directory cards, player pages, edit forms, court illustrations, and sharing
-images use the same palette. The directory and new-season form use the midnight
-palette. Colors are generated on the server without changing season records.
+The poster, page accents and sharing image use those colors against a warm
+paper background. The directory and new-season form use the default palette.
+Appearance controls stay off season pages and other saved preferences remain
+unchanged. Recap standings follow the light or dark recap background.
 
 Shared season pages declare a named 600px PNG emblem for messaging previews,
 including when opened through the directory or a player's season stats. The image

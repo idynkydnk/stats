@@ -1,13 +1,15 @@
 {% extends 'season_base.html' %}
-{% from 'partials/season_art.html' import arena %}
+{% from 'partials/season_presentation.html' import poster, awards, win_rate %}
 {% block title %}{{ season.name }}{% if player %} · {{ player.stats.name }}{% endif %}{% endblock %}
-{% block season_heading %}<div class="season-brand"><span class="season-mark" aria-hidden="true">✦</span> Seasons</div>{% endblock %}
+{% block season_heading %}
+<a class="season-brand" href="{{ season_back_url }}" aria-label="{{ season_back_label }}">{% include 'partials/recap_logo.html' %} Seasons</a>
+{% endblock %}
 {% block season_header_tools %}
 {% if is_owner and not player %}
 <a class="sr-link-btn" data-season-group-link href="{{ url_for('season_edit', season_id=season.id, group=selected_group) }}">Edit</a>
 <details class="season-sharing" data-season-menu {% if request.args.get('sharing') == '1' %}open{% endif %}>
     <summary class="sr-link-btn"><i class="fas fa-share-alt" aria-hidden="true"></i> Share</summary>
-    <div class="sr-card season-sharing-panel">
+    <div class="season-sharing-panel">
         {% if season.share_url %}
         <label for="season-share-url">Read-only season link</label>
         <input id="season-share-url" readonly data-base-url="{{ share_preview_url }}" value="{{ share_preview_url }}&{{ {'group': selected_group}|urlencode }}">
@@ -27,67 +29,37 @@
 {% endblock %}
 {% macro standings(rows, group, qualifying, table_id) %}
 {% set show_ties = (rows|selectattr('ties')|list|length) > 0 %}
-<div class="sr-table-wrap"><table class="sr-table sr-standings-table" data-default-sort="{{ 'rating' if group.rating_enabled else 'winpct' }}" data-default-dir="desc" data-collapse-limit="25" data-winpct-min-games="1">
+<div class="season-scroll"><table class="season-table{% if qualifying %} season-ranked{% endif %}" aria-label="{{ group.title }} {{ 'standings' if qualifying else 'qualification' }}" data-default-sort="{{ 'rating' if group.rating_enabled else 'winpct' }}" data-default-dir="desc" data-collapse-limit="25" data-winpct-min-games="1">
 <thead><tr>
     <th class="sr-numeric">#</th><th data-column="player">Player</th>
-    {% if group.rating_enabled %}<th class="sr-numeric" data-sort="rating">Rating <span class="sr-sort-arrow" aria-hidden="true">▼</span></th>{% endif %}
+    {% if group.rating_enabled %}<th class="sr-numeric" data-sort="rating"><span class="season-wide">Rating</span><abbr title="Rating" class="season-short">Rtg</abbr> <span class="sr-sort-arrow" aria-hidden="true">▼</span></th>{% endif %}
     <th class="sr-numeric" data-sort="wins">W <span class="sr-sort-arrow" aria-hidden="true">▼</span></th>
     <th class="sr-numeric" data-sort="losses">L <span class="sr-sort-arrow" aria-hidden="true">▼</span></th>
     {% if show_ties %}<th class="sr-numeric" data-sort="ties">T <span class="sr-sort-arrow" aria-hidden="true">▼</span></th>{% endif %}
-    <th class="sr-numeric" data-sort="winpct">Win% <span class="sr-sort-arrow" aria-hidden="true">▼</span></th>
-    <th class="sr-numeric" data-sort="games">Games <span class="sr-sort-arrow" aria-hidden="true">▼</span></th>
+    <th class="sr-numeric" data-sort="winpct">Win % <span class="sr-sort-arrow" aria-hidden="true">▼</span></th>
+    <th class="sr-numeric" data-sort="games"><span class="season-wide">Games</span><abbr title="Games" class="season-short">GP</abbr> <span class="sr-sort-arrow" aria-hidden="true">▼</span></th>
 </tr></thead>
 <tbody id="{{ table_id }}" data-season-rows>
 {% for row in rows %}<tr>
     <td class="{{ 'sr-rank' if qualifying else 'sr-numeric' }}">{{ loop.index if qualifying else '—' }}</td>
     <td class="sr-player"><a href="{{ detail_url }}?{{ {'group': group.id, 'player': row.name}|urlencode }}">{{ row.name }}</a>{% if not qualifying %}<small class="season-qualification-note">{{ row.games_needed }} more game{{ 's' if row.games_needed != 1 else '' }} to qualify</small>{% endif %}</td>
-    {% if group.rating_enabled %}<td class="sr-numeric sr-rating" data-value="{{ row.rating if row.rating is not none else '' }}">{{ '%.2f'|format(row.rating) if row.rating is not none else '—' }}</td>{% endif %}
-    <td class="sr-numeric sr-win" data-value="{{ row.wins }}">{{ row.wins }}</td>
-    <td class="sr-numeric sr-loss" data-value="{{ row.losses }}">{{ row.losses }}</td>
+    {% if group.rating_enabled %}<td class="sr-numeric season-rating" data-value="{{ row.rating if row.rating is not none else '' }}">{{ '%.2f'|format(row.rating) if row.rating is not none else '—' }}</td>{% endif %}
+    <td class="sr-numeric" data-value="{{ row.wins }}">{{ row.wins }}</td>
+    <td class="sr-numeric" data-value="{{ row.losses }}">{{ row.losses }}</td>
     {% if show_ties %}<td class="sr-numeric" data-value="{{ row.ties }}">{{ row.ties }}</td>{% endif %}
-    <td class="sr-numeric" data-value="{{ row.win_pct }}">{{ '%.0f'|format(row.win_pct * 100) }}%</td>
+    <td class="sr-numeric season-rate" data-value="{{ row.win_pct }}">{{ win_rate(row) }}</td>
     <td class="sr-numeric" data-value="{{ row.games }}">{{ row.games }}</td>
 </tr>{% endfor %}
 </tbody></table></div>
 {% if rows|length > 25 %}<button type="button" class="sr-link-btn season-show-more" data-season-expand="{{ table_id }}" aria-controls="{{ table_id }}" aria-expanded="false" hidden>Show all {{ rows|length }} players</button>{% endif %}
 {% endmacro %}
 {% block season_content %}
-<section class="season-hero" aria-labelledby="season-name-heading">
-    <div class="season-hero-copy">
-        <div class="season-eyebrow"><span>Season {{ 'player spotlight' if player else 'overview' }}</span><span class="season-status season-status-{{ season.status|lower }}">{{ season.status }}</span></div>
-        <h1 id="season-name-heading">{{ season.name }}</h1>
-        <p class="season-host">A season by <strong>{{ season.owner }}</strong></p>
-        <p class="season-dates"><time datetime="{{ season.start_date }}">{{ season.start_date|season_date }}</time><span aria-hidden="true">—</span><time datetime="{{ season.end_date }}">{{ season.end_date|season_date }}</time></p>
-    </div>
-    {{ arena('season-hero', 'season-hero-art') }}
-    <div class="season-scoreboard" aria-label="Season overview">
-        <div><strong>{{ game_count }}</strong><span>Games played</span></div>
-        <div><strong>{{ groups|length }}</strong><span>Game format{{ 's' if groups|length != 1 else '' }}</span></div>
-        <div class="season-scoreboard-story"><span>{{ 'The final standings' if season.status == 'Completed' else ('The story starts soon' if season.status == 'Upcoming' else 'The season is in play') }}</span><span>{{ 'Celebrate the champions.' if season.status == 'Completed' else ('Every game will count.' if season.status == 'Upcoming' else 'Follow the race to the top.') }}</span></div>
-    </div>
-</section>
+{{ poster(season, 'season-hero', 'player' if player else 'detail', game_count, groups|length) }}
 {% if player %}
-<section class="sr-card season-block">
-    <p class="season-kicker">Player spotlight · {{ player.group_title }}</p>
-    <h2 class="season-player-name">{{ player.stats.name }}</h2>
-    <dl class="season-player-numbers">
-        <div><dt>Wins</dt><dd>{{ player.stats.wins }}</dd></div>
-        <div><dt>Losses</dt><dd>{{ player.stats.losses }}</dd></div>
-        {% if player.stats.ties %}<div><dt>Ties</dt><dd>{{ player.stats.ties }}</dd></div>{% endif %}
-        <div><dt>Win rate</dt><dd>{{ '%.0f'|format(player.stats.win_pct * 100) }}%</dd></div>
-        <div><dt>Games</dt><dd>{{ player.stats.games }}</dd></div>
-    </dl>
-    {% if player.stats.rating is not none %}<p>Rating: {{ '%.2f'|format(player.stats.rating) }}{% if player.stats.rating_gain is not none %} · Change since first playing day: {{ '%+.2f'|format(player.stats.rating_gain) }}{% endif %}</p>{% endif %}
-    <p class="sr-muted">{{ 'Qualified' if player.stats.qualified else (player.stats.games_needed|string + ' more games to qualify') }}</p>
-    <h3>Games in this season</h3>
-    <div id="season-player-games" data-season-items>
-    {% for game in player.games %}<article class="season-game"><p><strong class="season-result season-result-{{ game.result|lower }}">{{ game.result }}</strong> <time datetime="{{ game.day }}">{{ game.day|season_date }}</time></p><p>{{ game.winners|join(' & ') }} {{ game.winner_score if game.winner_score is not none else '' }} — {{ game.loser_score if game.loser_score is not none else '' }} {{ game.losers|join(' & ') }}</p></article>{% endfor %}
-    </div>
-    {% if player.games|length > 25 %}<button type="button" class="sr-link-btn season-show-more" data-season-expand="season-player-games" aria-controls="season-player-games" aria-expanded="false" hidden>Show all {{ player.games|length }} games</button>{% endif %}
-</section>
+{% include 'partials/season_player.html' %}
 {% else %}
 {% if groups|length > 1 %}
-<form method="get" class="sr-card sr-format-filter season-picker" data-season-picker>
+<form method="get" class="season-picker" data-season-picker>
     <label for="season-group" class="sr-format-filter-label">Game</label>
     <span class="sr-year-select-wrap"><select id="season-group" name="group" class="sr-year-select" aria-controls="season-groups">
         {% for group in groups %}<option value="{{ group.id }}" {% if group.id == selected_group %}selected{% endif %}>{{ group.title }}</option>{% endfor %}
@@ -97,23 +69,25 @@
 {% endif %}
 <div id="season-groups">
 {% for group in groups %}
-<section class="sr-card season-block" data-season-group="{{ group.id }}" {% if group.id != selected_group %}hidden{% endif %}>
-    <div class="season-section-heading"><div><p class="season-kicker">{{ 'Season results' if season.status == 'Completed' else 'The season race' }}</p><h2>{{ group.title }}</h2></div><p class="sr-muted">{{ group.game_count }} games · {{ (group.stats|length) + (group.rare_stats|length) }} players<br>{{ group.minimum_games }} game{{ 's' if group.minimum_games != 1 else '' }} per player to qualify</p></div>
-    <div class="season-grid season-awards">
-        <div class="season-award season-award-champion"><span class="season-award-symbol" aria-hidden="true">♛</span><h3>{{ 'Season champion' if season.status == 'Completed' else 'Championship leader' }}</h3>
-        {% for row in group.champions %}<p class="season-award-winner"><a href="{{ detail_url }}?{{ {'group': group.id, 'player': row.name}|urlencode }}">{{ row.name }}</a><span>{{ '%.2f'|format(row.rating) + ' rating' if group.award_metric == 'rating' else ('%.0f'|format(row.win_pct * 100) + '% wins') }}</span></p>{% else %}<p class="sr-muted">The title is waiting.<br>No qualifying players yet.</p>{% endfor %}</div>
-        <div class="season-award season-award-improved"><span class="season-award-symbol" aria-hidden="true">↗</span><h3>{{ 'Most improved' if season.status == 'Completed' else 'Most improved so far' }}</h3>
-        {% for row in group.most_improved %}<p class="season-award-winner"><a href="{{ detail_url }}?{{ {'group': group.id, 'player': row.name}|urlencode }}">{{ row.name }}</a><span>+{{ '%.2f'|format(row.rating_gain) }} rating gain</span></p>{% else %}<p class="sr-muted">{{ 'The next breakthrough is coming.' if group.rating_enabled else 'No skill ratings for this format.' }}{% if group.rating_enabled %}<br>No qualifying rating gain yet.{% endif %}</p>{% endfor %}</div>
+<section class="season-block" data-season-group="{{ group.id }}" {% if group.id != selected_group %}hidden{% endif %}>
+    {% set player_count = group.stats|length + group.rare_stats|length %}
+    <div class="season-section-heading">
+        <h2>{{ group.title }}</h2>
+        <p>{{ player_count }} player{{ 's' if player_count != 1 else '' }}{% if groups|length > 1 %} · {{ group.game_count }} game{{ 's' if group.game_count != 1 else '' }}{% endif %} · {{ group.minimum_games }} game{{ 's' if group.minimum_games != 1 else '' }} to qualify</p>
     </div>
-    <div class="season-section-heading season-standings-heading"><h3>Standings</h3><span class="sr-muted">{{ group.stats|length }} qualified · Select a player to explore</span></div>
+    {{ awards(group, season.status == 'Completed', detail_url ~ '?' ~ ({'group': group.id}|urlencode)) }}
+    <div class="season-section-heading season-standings-heading">
+        <h3>Standings</h3>
+        <p>{{ group.stats|length }} qualified</p>
+    </div>
     {% if group.stats %}{{ standings(group.stats, group, true, 'season-standings-' ~ loop.index) }}{% else %}<p>No players have reached the minimum yet.</p>{% endif %}
     {% if group.rare_stats %}<details class="season-qualification"><summary>Working toward qualification · {{ group.rare_stats|length }}</summary>{{ standings(group.rare_stats, group, false, 'season-qualifying-' ~ loop.index) }}</details>{% endif %}
     {% if group.rating_enabled and group.unrated_games %}<p class="sr-muted season-rating-coverage">{{ group.rated_games }} rated · {{ group.unrated_games }} excluded from ratings</p>{% endif %}
 </section>
-{% else %}<div class="sr-card season-block"><h2>No season games yet</h2><p>Games {{ 'you enter' if is_owner else 'the creator enters' }} between {{ season.start_date }} and {{ season.end_date }} will appear here automatically.</p></div>{% endfor %}
+{% else %}<div class="season-block"><h2>No season games yet</h2><p>Games {{ 'you enter' if is_owner else 'the creator enters' }} between {{ season.start_date }} and {{ season.end_date }} will appear here automatically.</p></div>{% endfor %}
 </div>
-<details class="sr-card season-block season-help"><summary>How this season works</summary><p>Both boundary days are included. Only the creator’s game entries count.</p><p>{{ minimum_explanation }}</p><p>{{ awards_explanation }}</p></details>
-{% if is_owner %}<details class="sr-card season-block"><summary>Delete season</summary><p>This removes the season and its shared link. Your game records stay saved.</p><form method="post" action="{{ url_for('season_delete', season_id=season.id) }}" data-season-delete data-season-form data-busy-label="Deleting…"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="sr-link-btn" type="submit">Delete season</button></form></details>{% endif %}
+<details class="season-block season-help"><summary>How this season works</summary><p>Both boundary days are included. Only the creator’s game entries count.</p><p>{{ minimum_explanation }}</p><p>{{ awards_explanation }}</p></details>
+{% if is_owner %}<details class="season-block season-delete"><summary>Delete season</summary><p>This removes the season and its shared link. Your game records stay saved.</p><form method="post" action="{{ url_for('season_delete', season_id=season.id) }}" data-season-delete data-season-form data-busy-label="Deleting…"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="sr-link-btn" type="submit">Delete season</button></form></details>{% endif %}
 {% endif %}
 {% endblock %}
 {% block extra_js %}{{ super() }}<script src="{{ url_for('static', filename='js/stats.js') }}" defer></script>{% endblock %}

@@ -1,0 +1,231 @@
+/* The same illustrated season cover, awards and results appear in the
+   directory, on season pages and inside shared recap articles. */
+.season-page, .recap-season {
+    --board-ink: var(--sr-text);
+    --board-muted: var(--sr-muted);
+    --board-rule: var(--sr-line);
+    --board-green: var(--sr-win);
+    --board-hover: var(--sr-panel);
+    --board-stripe: linear-gradient(105deg, #ff7040 33%, #ffbe46 33% 66%, #23a89b 66%);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.season-poster {
+    container-type: inline-size;
+    isolation: isolate;
+    position: relative;
+    overflow: hidden;
+    color: var(--season-text);
+    background: linear-gradient(130deg, var(--season-hero) 35%, var(--season-glow));
+    border-radius: 20px;
+}
+.season-scene {
+    position: absolute;
+    z-index: -1;
+    right: 0;
+    bottom: 0;
+    width: 66%;
+    height: auto;
+    mask-image: linear-gradient(90deg, transparent, black 28%);
+    -webkit-mask-image: linear-gradient(90deg, transparent, black 28%);
+}
+.season-poster-copy {
+    width: 50%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 32cqw;
+    padding: 3.7cqw 0 3.7cqw 4.5cqw;
+}
+.season-dateline, .season-award-label, .season-kicker {
+    font-size: 12px;
+    font-weight: 850;
+    line-height: 1.35;
+    text-transform: uppercase;
+    letter-spacing: .09em;
+}
+.season-dateline {
+    display: flex;
+    align-items: center;
+    gap: 8px 14px;
+    flex-wrap: wrap;
+    color: var(--season-accent);
+}
+.season-dateline h2 { margin: 0; font: inherit; }
+.season-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: var(--season-accent);
+    color: var(--season-hero);
+    padding: 5px 14px;
+    clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+.season-status-active::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #006958; }
+.season-title {
+    margin: .26em 0 .18em;
+    font: 400 clamp(40px, 6.7cqw, 78px)/1.08 Shrikhand, Georgia, serif;
+    letter-spacing: -.018em;
+    word-spacing: .06em;
+    max-width: 100%;
+    text-wrap: balance;
+    text-shadow: .04em .05em var(--season-bg);
+}
+.season-long-title .season-title { font-size: clamp(30px, 5cqw, 52px); }
+.season-dates, .season-totals, .rs-private { margin: 0; font-size: clamp(14px, 1.5cqw, 17px); font-weight: 600; }
+.season-totals, .rs-private { color: var(--season-accent); margin-top: 10px; }
+.season-totals span { margin: 0 6px; }
+.season-totals strong { font-weight: 900; }
+.season-poster-recap, .season-poster-directory { border-radius: 0; }
+@container (max-width: 720px) {
+    .season-poster-copy {
+        width: 100%;
+        min-height: 0;
+        background: linear-gradient(var(--season-hero) calc(100% - 51cqw), transparent calc(100% - 38cqw));
+        padding: 24px 6cqw 47cqw;
+    }
+    .season-scene {
+        width: 100%;
+        mask-image: none;
+        -webkit-mask-image: none;
+    }
+    .season-title { font-size: clamp(32px, 10.8cqw, 56px); margin: .35em 0 .16em; }
+    .season-long-title .season-title { font-size: clamp(24px, 8cqw, 44px); }
+    .season-dateline { font-size: 11px; }
+    .season-dates, .season-totals, .rs-private { font-size: 13px; }
+    .season-totals, .rs-private { margin-top: 5px; }
+}
+
+/* Honors are attached to the actual winners, independent of the current sort. */
+.season-awards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr)); gap: 12px; }
+.season-award {
+    display: flex;
+    align-items: center;
+    gap: clamp(14px, 2vw, 26px);
+    padding: 18px clamp(16px, 2.5vw, 30px);
+    background: linear-gradient(110deg, #ffdd93, #ffedc3 45%, #ffefce);
+    border-radius: 14px;
+    color: #132f34;
+    container-type: inline-size;
+}
+.season-improved { background: linear-gradient(110deg, #a6e6d7, #d6f2e8 70%); }
+.season-prize { flex: none; width: clamp(60px, 18cqw, 92px); }
+.season-award-copy { flex: 1; min-width: 0; }
+.season-award-label { color: #803d1d; font-size: 11px; }
+.season-award-label span { margin: 0 3px; }
+.season-improved .season-award-label { color: #116054; }
+.season-winner {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-top: 5px;
+    color: inherit;
+    text-decoration: none;
+    line-height: 1.18;
+}
+.season-winner strong { font-size: clamp(21px, 6.4cqw, 30px); letter-spacing: -.035em; font-weight: 950; }
+.season-winning-figures { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; font-weight: 750; }
+.season-winner:hover strong, .season-table a:hover { text-decoration: underline; text-underline-offset: .15em; }
+@container (min-width: 570px) {
+    .season-winner { flex-direction: row; justify-content: space-between; gap: 18px; align-items: center; }
+    .season-winning-figures { justify-content: end; text-align: right; font-size: 16px; gap: 6px 20px; }
+    .season-winning-figures span + span { padding-left: 20px; border-left: 1px solid #9b8152; }
+}
+@container (max-width: 355px) {
+    .season-award-label { font-size: 10px; letter-spacing: .05em; }
+    .season-winning-figures { font-size: 12px; gap: 4px 10px; }
+}
+
+/* Position and record stay easy to compare even when the table is narrow. */
+.season-scroll, .rs-scroll { overflow-x: auto; }
+.season-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: right;
+    font-size: 16px;
+    line-height: 1.3;
+    font-weight: 600;
+    color: var(--board-ink);
+}
+.season-table :is(th, td) { padding: 15px 12px; white-space: nowrap; }
+.season-table thead {
+    color: var(--board-muted);
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+}
+.season-table tr { border-bottom: 1px solid var(--board-rule); }
+.season-table tbody tr:hover { background: var(--board-hover); }
+.season-table tr > :first-child { width: 54px; text-align: center; color: var(--board-muted); }
+.season-table tr > :nth-child(2) { text-align: left; white-space: normal; }
+.season-table a { color: inherit; text-decoration: none; font-weight: 800; }
+.season-table small { display: block; font-size: 12px; font-weight: 500; color: var(--board-muted); margin-top: 3px; }
+.season-table .season-rating { font-weight: 850; color: var(--board-green); }
+.season-meter {
+    display: block;
+    width: clamp(44px, 6vw, 78px);
+    margin: 5px 0 0 auto;
+    border-radius: 3px;
+    background: var(--board-rule);
+    height: 4px;
+}
+.season-meter span { display: block; height: 100%; border-radius: inherit; background: var(--board-green); }
+.season-ranked tbody tr:nth-child(1) { --medal: #ffcc61; }
+.season-ranked tbody tr:nth-child(2) { --medal: #cbdbe3; }
+.season-ranked tbody tr:nth-child(3) { --medal: #edb184; }
+.season-ranked tbody tr:nth-child(-n+3) > :first-child:not(.season-unranked) {
+    color: #192f35;
+    font-weight: 850;
+    background: radial-gradient(circle, var(--medal) 13px, transparent 14px);
+}
+
+/* On recaps the results use the reader's light or dark page palette. */
+.recap-season {
+    --board-ink: var(--recap-text);
+    --board-muted: var(--recap-muted);
+    --board-rule: var(--recap-line);
+    --board-green: var(--recap-win);
+    --board-hover: var(--recap-bg);
+    max-width: 880px;
+    margin: 36px auto;
+    border-radius: 20px;
+    background: var(--recap-panel);
+    overflow: hidden;
+    box-shadow: 0 0 0 1px var(--board-rule), 0 8px 28px #1029340c;
+}
+.rs-group { padding: clamp(18px, 3vw, 32px); }
+.rs-group + .rs-group { border-top: 2px solid var(--board-rule); }
+.rs-group h3 { margin: 0 0 14px; font-size: clamp(21px, 3vw, 28px); letter-spacing: -.035em; font-weight: 900; }
+.rs-group h3 small { font-size: 14px; font-weight: 650; letter-spacing: normal; color: var(--board-muted); }
+.rs-group .season-awards { margin: 0 0 10px; }
+.rs-group .season-award { padding: 14px 18px; }
+.rs-link {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 22px;
+    padding: 14px;
+    border-radius: 12px;
+    background: var(--season-accent);
+    color: var(--season-hero);
+    font-size: 15px;
+    text-decoration: none;
+    font-weight: 850;
+}
+.rs-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 650px) {
+    .season-table { font-size: 14px; }
+    .season-table thead { font-size: 10px; letter-spacing: .02em; }
+    .season-table :is(th, td) { padding: 13px 5px; }
+    .season-table tr > :first-child { width: 32px; min-width: 30px; padding-inline: 2px; }
+    .season-table small { font-size: 11px; }
+    .season-meter { width: 36px; }
+    .rs-group { padding: 16px 12px; }
+    .season-award, .rs-group .season-award { gap: 10px; padding: 14px 12px; }
+}
+@media (max-width: 380px) {
+    .season-table { font-size: 13px; }
+    .season-table :is(th, td) { padding-inline: 3px; }
+}

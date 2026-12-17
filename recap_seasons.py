@@ -62,7 +62,7 @@ def recap_with_season_stats(recap, *, email=False):
         cards = BeautifulSoup(template.render(seasons=seasons, email=email, base=base), 'html.parser')
         html = recap.get('html_body') or ''
         soup = BeautifulSoup(html, 'html.parser')
-        if soup.head:
+        if email and soup.head:
             soup.head.append(cards.style.extract())
         footer = soup.select_one('.container .footer')
         if footer:

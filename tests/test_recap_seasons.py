@@ -61,6 +61,7 @@ class RecapSeasonTests(unittest.TestCase):
         self.assertIn('#f3cd87', card['style'])
         self.assertIsNotNone(card.select_one('svg.rs-court'))
         self.assertIn('1 more to qualify', card.text)
+        self.assertTrue(card.select('td.season-unranked'))
         self.assertIn('/seasons/' + season['id'] + '/', card.select_one('.rs-link')['href'])
         with self.app.test_request_context():
             session.update(logged_in=True, username='tyler')
@@ -86,6 +87,16 @@ class RecapSeasonTests(unittest.TestCase):
         self.assertIn('Champion', card.text)
         self.assertIn('Most improved', card.text)
         self.assertEqual(len(card.select('table')), 1)
+        detail = self.app.test_client().get(card.select_one('.rs-link')['href'])
+        self.assertEqual(detail.status_code, 200)
+        full = BeautifulSoup(detail.data, 'html.parser')
+        self.assertEqual(full.select_one('.season-title').text, card.select_one('.season-title').text)
+        self.assertEqual(full.select_one('.season-dates').text, card.select_one('.season-dates').text)
+        selected = full.select_one('[data-season-group="doubles:open"]')
+        self.assertEqual([a['href'] for a in selected.select('.season-winner')],
+                         [a['href'] for a in card.select('.season-winner')])
+        self.assertEqual([meter['style'] for meter in selected.select('.season-meter span')],
+                         [meter['style'] for meter in card.select('.season-meter span')])
         group = next(g for g in result['groups'] if g['id'] == 'doubles:open')
         alex = next(row for row in group['stats'] if row['name'] == 'Alex')
         row = card.find('a', string='Alex').find_parent('tr')
@@ -98,13 +109,38 @@ class RecapSeasonTests(unittest.TestCase):
             email = recap_with_season_stats(self.recap, email=True)
         self.assertIn('Original recap', email['plain_text_body'])
         self.assertIn('Alex · 1–1 · 50%', email['plain_text_body'])
-        link = BeautifulSoup(email['html_body'], 'html.parser').select_one('.rs-link')['href']
+        mail = BeautifulSoup(email['html_body'], 'html.parser')
+        self.assertFalse(mail.select('.recap-season svg'))
+        self.assertIn('Most improved', mail.select_one('.recap-season').text)
+        self.assertIn('.rs-meter', str(mail.head))
+        link = mail.select_one('.rs-link')['href']
         self.assertTrue(link.startswith('https://stats.example/season/s/'))
         self.assertEqual(self.app.test_client().get(urlsplit(link).path).status_code, 200)
         self.share(result['season'], False)
         self.assertIsNone(self.page().select_one('.recap-season'))
         with self.app.app_context():
             self.assertIs(recap_with_season_stats(self.recap, email=True), self.recap)
+
+    def test_dual_award_keeps_both_metrics_and_shared_titles_keep_both_players(self):
+        template = self.app.jinja_env.get_template('partials/season_presentation.html')
+        award = template.module.awards
+        first = dict(name='Alex & Pat', rating=26.5, rating_gain=2.25)
+        second = dict(name='Lee', rating=26.5, rating_gain=1.5)
+        group = dict(champions=[first], most_improved=[first], award_metric='rating')
+        url = '/seasons/example/?group=doubles%3Aopen'
+        card = BeautifulSoup(award(group, False, url), 'html.parser')
+        self.assertEqual(len(card.select('a.season-winner')), 1)
+        self.assertIn('Season leader', card.text)
+        self.assertIn('Most improved', card.text)
+        self.assertIn('26.50 rating', card.text)
+        self.assertIn('+2.25 rating gain', card.text)
+        self.assertEqual(parse_qs(urlsplit(card.a['href']).query),
+                         {'group': ['doubles:open'], 'player': ['Alex & Pat']})
+        group['champions'].append(second)
+        card = BeautifulSoup(award(group, True, url), 'html.parser')
+        self.assertEqual(len(card.select('.season-award')), 2)
+        self.assertIn('Champions', card.text)
+        self.assertEqual([a.strong.text for a in card.select('.season-winner')], ['Alex & Pat', 'Lee', 'Alex & Pat'])
 
     def test_all_selected_keys_must_belong_to_the_same_visible_season(self):
         self.create(name='Whole season')

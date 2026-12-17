@@ -1,0 +1,64 @@
+{% from 'partials/season_art.html' import arena, prize %}
+
+{% macro poster(season, prefix, view='detail', game_count=0, format_count=0) %}
+<div class="season-poster season-poster-{{ view }}{% if season.name|length > 30 %} season-long-title{% endif %}">
+    {{ arena(prefix, 'season-scene' ~ (' rs-court' if view == 'recap' else '')) }}
+    <div class="season-poster-copy">
+        <div class="season-dateline">
+            {% if view == 'recap' %}<h2>Season stats</h2>{% endif %}
+            <span class="season-status season-status-{{ season.status|lower }}">{{ season.status }}</span>
+            {% if view in ['detail', 'player'] %}<span>By {{ season.owner }}</span>{% endif %}
+        </div>
+        {% if view == 'recap' %}
+        <div class="season-title rs-name">{{ season.name }}</div>
+        {% elif view == 'directory' %}
+        <h2 class="season-title">{{ season.name }}</h2>
+        {% else %}
+        <h1 id="season-name-heading" class="season-title">{{ season.name }}</h1>
+        {% endif %}
+        <p class="season-dates rs-dates"><time datetime="{{ season.start_date }}">{{ season.start_date|season_date }}</time> – <time datetime="{{ season.end_date }}">{{ season.end_date|season_date }}</time></p>
+        {% if view in ['detail', 'player'] %}
+        <p class="season-totals"><strong>{{ game_count }}</strong> game{{ 's' if game_count != 1 else '' }} <span>·</span> <strong>{{ format_count }}</strong> format{{ 's' if format_count != 1 else '' }}</p>
+        {% elif view == 'recap' and not season.share_token %}
+        <p class="rs-private">Private season · Only you can see these standings</p>
+        {% endif %}
+    </div>
+</div>
+{% endmacro %}
+
+{% macro award(rows, group_url, title, metric, double=false) %}
+<div class="season-award{% if metric == 'gain' %} season-improved{% endif %}">
+    {{ prize(metric == 'gain') }}
+    <div class="season-award-copy">
+        <div class="season-award-label">{{ title }}{% if double %} <span>·</span> Most improved{% endif %}</div>
+        {% for row in rows %}
+        <a href="{{ group_url }}&amp;{{ {'player': row.name}|urlencode }}" class="season-winner">
+            <strong>{{ row.name }}</strong>
+            <span class="season-winning-figures">
+                {% if metric == 'rating' %}<span>{{ '%.2f'|format(row.rating) }} rating</span>
+                {% elif metric == 'win_pct' %}<span>{{ '%.0f'|format(row.win_pct * 100) }}% wins</span>{% endif %}
+                {% if metric == 'gain' or double %}<span>+{{ '%.2f'|format(row.rating_gain) }} rating gain</span>{% endif %}
+            </span>
+        </a>
+        {% endfor %}
+    </div>
+</div>
+{% endmacro %}
+
+{% macro awards(group, final, group_url) %}
+{% set double = group.champions|length == 1 and group.champions == group.most_improved %}
+{% if group.champions or group.most_improved %}
+<div class="season-awards">
+    {% if group.champions %}
+    {{ award(group.champions, group_url, ('Champion' if final else 'Season leader') ~ ('s' if group.champions|length > 1 else ''), group.award_metric, double) }}
+    {% endif %}
+    {% if group.most_improved and not double %}
+    {{ award(group.most_improved, group_url, 'Most improved', 'gain') }}
+    {% endif %}
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro win_rate(row) %}
+{{ '%.0f'|format(row.win_pct * 100) }}%<span class="season-meter" aria-hidden="true"><span style="width:{{ '%.1f'|format(row.win_pct * 100) }}%"></span></span>
+{% endmacro %}

@@ -1,35 +1,120 @@
+{# The sky and lights take their colors from the season. Scope paint IDs so
+   different seasons can appear on a single page. #}
 {% macro arena(prefix, class_name) %}
-<svg class="{{ class_name }}" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" fill="none">
+<svg class="{{ class_name }}" viewBox="0 0 760 390" fill="none" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <linearGradient id="{{ prefix }}-beam" x1="0" y1="0" x2="0" y2="1">
-      <stop stop-color="var(--season-accent)" stop-opacity=".32"/>
-      <stop offset="1" stop-color="var(--season-accent)" stop-opacity="0"/>
+    <linearGradient id="{{ prefix }}-sky" x2="0" y2="1">
+      <stop stop-color="var(--season-hero)"/>
+      <stop offset=".24" stop-color="var(--season-glow)"/>
+      <stop offset=".5" stop-color="#407d95" style="stop-color:color-mix(in srgb, var(--season-secondary) 34%, var(--season-glow))"/>
+      <stop offset=".66" stop-color="#efa276" style="stop-color:color-mix(in srgb, var(--season-accent) 40%, #f08169)"/>
+      <stop offset=".73" stop-color="var(--season-accent)"/>
     </linearGradient>
-    <radialGradient id="{{ prefix }}-glow">
-      <stop stop-color="var(--season-text)" stop-opacity=".5"/>
-      <stop offset="1" stop-color="var(--season-text)" stop-opacity="0"/>
+    <radialGradient id="{{ prefix }}-sun">
+      <stop stop-color="#fff5bc"/><stop offset=".44" stop-color="#ffaf65" stop-opacity=".88"/><stop offset="1" stop-color="#ff8c48" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="{{ prefix }}-floor" x1="240" y1="180" x2="240" y2="310" gradientUnits="userSpaceOnUse">
-      <stop stop-color="var(--season-glow)"/><stop offset="1" stop-color="var(--season-hero)"/>
+    <radialGradient id="{{ prefix }}-halo">
+      <stop stop-color="#fff8c7" stop-opacity=".96"/><stop offset=".36" stop-color="#ffe090" stop-opacity=".4"/><stop offset="1" stop-color="#ffdd89" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="{{ prefix }}-ray" x2="0" y2="1">
+      <stop stop-color="#fff6bf" stop-opacity=".53"/><stop offset="1" stop-color="#fff3ce" stop-opacity="0"/>
     </linearGradient>
+    <linearGradient id="{{ prefix }}-sand" x2=".15" y2="1">
+      <stop stop-color="#faac68"/><stop offset=".4" stop-color="#ffc576"/><stop offset="1" stop-color="#c86a48"/>
+    </linearGradient>
+    <pattern id="{{ prefix }}-mesh" width="9" height="8" patternUnits="userSpaceOnUse">
+      <path d="M0 9V0H10" stroke="#1d3242" stroke-width="1.7"/>
+    </pattern>
+    <path id="{{ prefix }}-star" d="M0-8 1.7-1.5 7 0 1.7 1.5 0 8-1.7 1.5-7 0-1.7-1.5Z" fill="#fff1bb"/>
+    <g id="{{ prefix }}-palm" fill="var(--season-bg)">
+      <path d="M-3 4C-9 55-24 97-6 178L8 178C-14 115-3 37 3 4Z"/>
+      <path id="{{ prefix }}-leaf" d="M0 0Q40-46 98 18L78 7 83 16 61 3 66 13 45 2 49 11 32 3 36 11 21 5 24 12 6 6Z"/>
+      <use href="#{{ prefix }}-leaf" transform="rotate(-35) scale(.83)"/>
+      <use href="#{{ prefix }}-leaf" transform="rotate(34) scale(.83 1)"/>
+      <use href="#{{ prefix }}-leaf" transform="rotate(64) scale(.62 .75)"/>
+      <use href="#{{ prefix }}-leaf" transform="scale(-1 1) rotate(-20)"/>
+      <use href="#{{ prefix }}-leaf" transform="scale(-1 1) rotate(13) scale(.93 1)"/>
+      <use href="#{{ prefix }}-leaf" transform="scale(-1 1) rotate(47) scale(.84 1)"/>
+    </g>
+    <g id="{{ prefix }}-lights">
+      <path d="M-2 0H2L5 207H-5Z" fill="#132c37"/>
+      <path d="M2 0 5 201" stroke="#ffd78d" stroke-width="2"/>
+      <path d="m-30 2 30 27L30 2" stroke="#132c37" stroke-width="4"/>
+      <g transform="rotate(10)">
+        <rect x="-39" y="-16" width="78" height="32" rx="4" fill="#112532"/>
+        <ellipse rx="102" ry="91" fill="url(#{{ prefix }}-halo)"/>
+        <path d="M-36 8 32 8 266 208H13Z" fill="url(#{{ prefix }}-ray)"/>
+        <path d="M-15 8 1 8 147 191H64Z" fill="url(#{{ prefix }}-ray)"/>
+        <g fill="#fffce0" stroke="#ffdf90" stroke-width="1.3">
+          {% for x in [-29, -14.5, 0, 14.5, 29] %}<circle cx="{{ x }}" cy="-7" r="5.6"/><circle cx="{{ x }}" cy="7" r="5.6"/>{% endfor %}
+        </g>
+      </g>
+    </g>
   </defs>
-  <circle cx="88" cy="68" r="65" fill="url(#{{ prefix }}-glow)"/>
-  <circle cx="392" cy="68" r="65" fill="url(#{{ prefix }}-glow)"/>
-  <path d="M62 72h52l172 228H0L62 72ZM366 72h52l62 228H194L366 72Z" fill="url(#{{ prefix }}-beam)"/>
-  <path d="M88 73v161M392 73v161" stroke="var(--season-muted)" stroke-width="5"/>
-  <g fill="var(--season-accent)" stroke="var(--season-text)" stroke-width="2">
-    <rect x="58" y="51" width="60" height="28" rx="5"/>
-    <rect x="362" y="51" width="60" height="28" rx="5"/>
+  <path fill="url(#{{ prefix }}-sky)" d="M0 0H760V390H0Z"/>
+  <ellipse cx="500" cy="248" rx="231" ry="161" fill="url(#{{ prefix }}-sun)"/>
+  <circle cx="500" cy="217" r="62" fill="#ffe5a1" style="fill:color-mix(in srgb, var(--season-accent) 66%, #fff9bf)"/>
+  <path d="M439 219H561M441 230H559M444 241H556M450 252H550" stroke="#ffb36c" stroke-width="4"/>
+  <g fill="#ffe8b6" opacity=".52">
+    <path d="m185 188 125-9 42 3 44-1 28 6zm361-28 74-6 50-10 90 15zM28 214l310-13 49 9 105 4zm487-14 71-6 174-8v14z"/>
   </g>
-  <path d="M78 52v26M98 52v26M58 65h60M382 52v26M402 52v26M362 65h60" stroke="var(--season-hero)" stroke-width="3"/>
-  <path d="m120 197 240 0 100 103H20l100-103Z" fill="url(#{{ prefix }}-floor)" stroke="var(--season-accent)" stroke-width="2"/>
-  <path d="M90 228h300M64 254h352M240 197v103" stroke="var(--season-accent)" stroke-opacity=".55" stroke-width="2"/>
-  <path d="M100 233V168M380 233V168M100 176h280M100 210h280" stroke="var(--season-text)" stroke-width="3"/>
-  <path d="M100 183h280M100 192h280M100 201h280M114 176v34M128 176v34M142 176v34M156 176v34M170 176v34M184 176v34M198 176v34M212 176v34M226 176v34M240 176v34M254 176v34M268 176v34M282 176v34M296 176v34M310 176v34M324 176v34M338 176v34M352 176v34M366 176v34" stroke="var(--season-muted)" stroke-opacity=".36"/>
-  <g stroke="var(--season-accent)" stroke-width="2" stroke-linecap="round">
-    <path d="M240 50v14M233 57h14M190 106v8M186 110h8M303 92v8M299 96h8"/>
+  <g fill="#fff1bc">
+    {% for x,y in [(184,76),(237,113),(273,44),(320,137),(379,62),(455,79),(473,31),(544,61),(566,137),(621,49),(708,30),(407,130),(207,26),(658,82)] %}<circle cx="{{ x }}" cy="{{ y }}" r="1.6"/>{% endfor %}
+    <use href="#{{ prefix }}-star" x="355" y="95"/><use href="#{{ prefix }}-star" x="565" y="39"/>
+    <use href="#{{ prefix }}-star" x="651" y="136"/><use href="#{{ prefix }}-star" x="179" y="118"/>
+    <path d="m369 52 108-37-105 40z" opacity=".62"/>
   </g>
-  <circle cx="276" cy="135" r="14" fill="var(--season-text)"/>
-  <path d="M264 129q15 2 22 15M274 121q-6 15-5 25M288 129q-7 5-18 7" stroke="var(--season-hero)" stroke-width="1.5"/>
+  <path d="m381 159 12 1 9 7 7-12 14-6-12 10-8 14-12-10zm44 19 8 1 6 4 6-8 11-4-9 7-7 10-8-6z" fill="#163346"/>
+  <path d="M0 207 163 181 294 219 355 221 400 239 462 254 579 243 641 208 695 214 760 192V280H0Z" fill="#75586a"/>
+  <path d="M0 176 143 210 270 232 385 254 619 252 688 226 760 213V279H0Z" fill="var(--season-glow)"/>
+  <path d="M0 256H760V316H0Z" fill="#24727b"/>
+  <path d="M0 270 365 267 303 273 77 278Zm93 14 274-4 34 3 229-1 90 11H182Z" fill="#50b4b0"/>
+  <path d="M412 257h170l-43 5 21 2-111 3 40-6zm48 15h105l-50 4h-64zm12 8h67l-51 4zm-256-2 113-3-37 4zm370-7 87-2-33 4z" fill="#ffe29d"/>
+  <path d="m0 275 203 7 52 8 301-1 204-11v112H0Z" fill="url(#{{ prefix }}-sand)"/>
+  <path d="m195 374 158-81 200-1 160 82z" fill="#ffd994" opacity=".45"/>
+  <path d="m176 371 176-79h183l157 79z" stroke="#fff0c5" stroke-width="4"/>
+  <path d="M111 329 338 311 372 311 173 337zm425-20 50-2 147 48-76-2zM57 389l271-25-119 26zm367-40 140-9-66 9z" fill="#bc6048" opacity=".72"/>
+  <use href="#{{ prefix }}-lights" transform="translate(267 93) scale(.97)"/>
+  <use href="#{{ prefix }}-lights" transform="translate(614 80) scale(-1.03 1.03)"/>
+  <g fill="var(--season-bg)">
+    <path d="m0 288 121-22 64 7 52 28-48 16L0 349zm760-26-127 34 63 8-43 9 107 20zm0 80-107 40-143 8h250z"/>
+    <use href="#{{ prefix }}-palm" transform="translate(726 121) rotate(-10) scale(1.08 1.12)"/>
+    <use href="#{{ prefix }}-palm" transform="translate(682 209) rotate(-13) scale(.54)"/>
+    <use href="#{{ prefix }}-palm" transform="translate(164 143) rotate(15) scale(.99)"/>
+    <use href="#{{ prefix }}-palm" transform="translate(205 225) rotate(8) scale(.49)"/>
+  </g>
+  <path d="M305 232q140 6 283 0v38q-143 6-283 0Z" fill="url(#{{ prefix }}-mesh)" stroke="#1b3143" stroke-width="2"/>
+  <path d="M305 232q140 6 283 0" stroke="#fff7d6" stroke-width="5"/>
+  <path d="M305 221v92m283-92v92" stroke="#152638" stroke-width="9"/>
+  <path d="M309 221v85m275-85v85" stroke="#ffdf92" stroke-width="2.5"/>
+  <path d="m306 238-36 78m317-78 37 78" stroke="#493d45" stroke-width="1.6"/>
+  <g transform="translate(552 352)">
+    <ellipse cx="15" cy="19" rx="37" ry="4" fill="#8e4a41"/>
+    <g transform="scale(.8)">{% include 'partials/volleyball.html' %}</g>
+  </g>
+  <path d="M195 354h23m188 23h14m-73-23h26m263-29h28m-312-6h12m81 14h31m-3 40h17" stroke="#ffe4a1" stroke-width="2.5" stroke-linecap="round"/>
+</svg>
+{% endmacro %}
+
+{% macro prize(improved=false) %}
+<svg class="season-prize" viewBox="0 0 100 94" aria-hidden="true" fill="none" stroke="#16333b" stroke-width="2.6" stroke-linejoin="round">
+    <circle cx="50" cy="47" r="39" fill="{{ '#9de3d3' if improved else '#ffcc68' }}" stroke="none"/>
+    <g stroke="none" fill="#fffdf1">
+        <path d="m12 16 2 6 6 2-6 2-2 6-2-6-6-2 6-2zm65-11 2 7 7 2-7 2-2 7-2-7-7-2 7-2zM88 42l2 5 5 2-5 2-2 6-2-6-6-2 6-2z"/>
+    </g>
+    {% if improved %}
+    <path d="m14 61 25-25 12 11 17-20-8-7 28-7-4 29-8-7-24 30-13-12-16 16Z" fill="#fff8da"/>
+    <path d="m63 54 5 11 12 1-9 8 3 12-11-6-11 6 2-12-8-8 12-1Z" fill="#ffb83f"/>
+    <path d="m35 26 8-10m-16 7 3-8m-5 18-10-3" stroke-linecap="round"/>
+    {% else %}
+    <path d="M33 26H13q0 26 25 26m29-26h20q0 26-25 26" stroke-width="7"/>
+    <path d="M33 26H13q0 26 25 26m29-26h20q0 26-25 26" stroke="#fff3b9" stroke-width="3"/>
+    <path d="M29 20h42q0 33-18 38 0 10 10 12v6H37v-6q10-2 10-12-18-5-18-38Z" fill="#ffac32"/>
+    <path d="M30 21h27q-1 27-12 34Q31 49 30 21Z" fill="#ffe57f" stroke="none"/>
+    <rect x="25" y="15" width="50" height="8" rx="4" fill="#fff2c2"/>
+    <path d="m50 29 3 7 8 1-6 6 1 7-6-4-6 4 1-7-6-6 8-1Z" fill="#fff5d4" stroke-width="2"/>
+    <rect x="32" y="71" width="36" height="11" rx="2" fill="#22424b"/>
+    <path d="M41 76h18" stroke="#ffe78e"/>
+    {% endif %}
 </svg>
 {% endmacro %}

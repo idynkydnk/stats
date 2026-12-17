@@ -4492,7 +4492,7 @@ def email_html_for_inline_preview(html_body):
     return _email_html_for_embedded_display(html_body, wrapper_class='sr-email-inline')
 
 
-def _recap_article(soup, container, headline):
+def _recap_article(container, headline):
     """Lay out the three standard recap sections without importing the email theme."""
     import re
 
@@ -4534,12 +4534,11 @@ def _recap_article(soup, container, headline):
     season = container.select_one('.recap-season')
     if season:
         season['id'] = 'season-stats'
-    season_styles = [tag for tag in soup.find_all('style') if '.recap-season' in tag.get_text()]
     return current_app.jinja_env.get_template('partials/recap_article.html').render(
         headline=headline, label=label, date=date, hero=hero, summary=summary,
         stats=stats, games=games, players=len(stats.select('tbody tr')),
         game_count=len(games.select('tbody tr')), has_season=bool(season),
-        season_styles=season_styles, remaining=container.decode_contents(),
+        remaining=container.decode_contents(),
     )
 
 
@@ -4556,7 +4555,7 @@ def recap_html_for_page(html_body, headline=''):
     container = soup.select_one('.container')
     if container:
         if current_app:
-            article = _recap_article(soup, container, headline)
+            article = _recap_article(container, headline)
             if article:
                 return article
         # Retain the original layout for older, nonstandard recaps.

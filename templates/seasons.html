@@ -1,27 +1,30 @@
 {% extends 'season_base.html' %}
-{% from 'partials/season_art.html' import arena %}
+{% from 'partials/season_presentation.html' import poster %}
 {% block title %}Seasons{% endblock %}
-{% block season_content %}
-<p>Browse shared seasons for standings, player stats, and awards.{% if session.logged_in %} Your private seasons appear here too.{% endif %}</p>
+{% block season_header_tools %}
 {% if session.logged_in %}
-<p><a class="sr-link-btn sr-link-btn-accent" href="{{ url_for('season_create') }}">Create season</a></p>
+<a class="sr-link-btn sr-link-btn-accent" href="{{ url_for('season_create') }}"><i class="fas fa-plus" aria-hidden="true"></i> Create season</a>
 {% endif %}
+{% endblock %}
+{% block season_content %}
 <div class="season-grid season-library" id="season-library" data-season-items>
 {% for season in seasons %}
-<a class="sr-card season-card" style="{{ season_theme(season).css }}" href="{{ url_for('season_detail', season_id=season.id) }}">
-    <div class="season-card-cover">{{ arena('season-card-' ~ loop.index, 'season-card-art') }}<span class="season-status season-status-{{ season.status|lower }}">{{ season.status }}</span><span class="season-card-label">Season</span><h2>{{ season.name }}</h2></div>
-    <div class="season-card-info"><p class="sr-muted">{{ 'Your season' if season.can_manage else season.owner }} · {{ 'Shared' if season.share_url else 'Private' }}</p>
-    <p><time datetime="{{ season.start_date }}">{{ season.start_date|season_date }}</time> – <time datetime="{{ season.end_date }}">{{ season.end_date|season_date }}</time></p>
-    <p class="sr-muted">{{ 'Automatic minimum games' if season.minimum_games is none else (season.minimum_games|string + ' games to qualify') }}</p><span class="season-card-cta">Explore season <span aria-hidden="true">↗</span></span></div>
+<a class="season-card" style="{{ season_theme(season).css }}" href="{{ url_for('season_detail', season_id=season.id) }}">
+    {{ poster(season, 'season-card-' ~ loop.index, 'directory') }}
+    <div class="season-card-info">
+        <strong>{{ 'Your season' if season.can_manage else season.owner }}</strong> · {{ 'Shared' if season.share_url else 'Private' }}
+        <p>{{ 'Automatic minimum games' if season.minimum_games is none else (season.minimum_games|string ~ ' game' ~ ('s' if season.minimum_games != 1 else '') ~ ' to qualify') }}</p>
+        <span class="season-card-cta">View standings <span aria-hidden="true">→</span></span>
+    </div>
 </a>
 {% else %}<div class="sr-card"><h2>No seasons yet</h2><p>{% if session.logged_in %}Create a season to bring a league, tournament, or stretch of games together.{% else %}Shared seasons will appear here. Sign in to create your own.{% endif %}</p></div>{% endfor %}
 </div>
 {% if seasons|length > 25 %}<button type="button" class="sr-link-btn season-show-more" data-season-expand="season-library" aria-controls="season-library" aria-expanded="false" hidden>Show all {{ seasons|length }} seasons</button>{% endif %}
-<section class="sr-card season-block">
-    <h2>All-time champions board</h2>
+<section class="season-block season-champions">
+    <div class="season-section-heading"><h2>All-time champions</h2></div>
     <p class="sr-muted">Completed seasons, with each game format’s champion, win percentage, and final rating. Equal results share the title.</p>
-    {% if champions %}<div class="sr-table-wrap"><table class="sr-table"><thead><tr><th>Season</th><th>Game</th><th>Champion</th><th class="sr-numeric">Win%</th><th class="sr-numeric">Rating</th></tr></thead><tbody id="season-champions" data-season-rows>
-    {% for winner in champions %}<tr><td><a href="{{ url_for('season_detail', season_id=winner.season_id) }}">{{ winner.season_name }}</a><br><small>{{ winner.start_date }} – {{ winner.end_date }}</small></td><td>{{ winner.group_title }}</td><td><a href="{{ url_for('season_detail', season_id=winner.season_id, group=winner.group_id, player=winner.name) }}">{{ winner.name }}</a></td><td class="sr-numeric">{{ '%.0f'|format(winner.win_pct * 100) }}%</td><td class="sr-numeric sr-rating">{{ '%.2f'|format(winner.rating) if winner.rating is not none else '—' }}</td></tr>{% endfor %}
+    {% if champions %}<div class="season-scroll"><table class="season-table"><thead><tr><th>Season</th><th>Game</th><th>Champion</th><th class="sr-numeric">Win%</th><th class="sr-numeric">Rating</th></tr></thead><tbody id="season-champions" data-season-rows>
+    {% for winner in champions %}<tr><td><a href="{{ url_for('season_detail', season_id=winner.season_id) }}">{{ winner.season_name }}</a><br><small>{{ winner.start_date|season_date }} – {{ winner.end_date|season_date }}</small></td><td>{{ winner.group_title }}</td><td><a href="{{ url_for('season_detail', season_id=winner.season_id, group=winner.group_id, player=winner.name) }}">{{ winner.name }}</a></td><td class="sr-numeric">{{ '%.0f'|format(winner.win_pct * 100) }}%</td><td class="sr-numeric season-rating">{{ '%.2f'|format(winner.rating) if winner.rating is not none else '—' }}</td></tr>{% endfor %}
     </tbody></table></div>
     {% if champions|length > 25 %}<button type="button" class="sr-link-btn season-show-more" data-season-expand="season-champions" aria-controls="season-champions" aria-expanded="false" hidden>Show all {{ champions|length }} champions</button>{% endif %}
     {% else %}<p>Champions will appear here after a season ends and players qualify.</p>{% endif %}

@@ -318,9 +318,6 @@ body, body.sr-page {
 .recap-results .games-table td:nth-child(3) { grid-area: score1; }
 .recap-results .games-table td:nth-child(5) { grid-area: score2; }
 .recap-results .games-table td.score-winner:nth-child(3) { background: var(--recap-win); color: var(--recap-bg); }
-.recap-article .recap-season { margin: 28px auto; max-width: 850px; }
-.recap-article .recap-season .rs-name { font-size: clamp(24px, 3vw, 36px); letter-spacing: -.04em; }
-.recap-article .recap-season .rs-link:hover { text-decoration: underline; }
 .recap-article .footer { text-align: center; margin: 28px auto; }
 .recap-article .link-button::after { content: "→"; }
 
