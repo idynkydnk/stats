@@ -1,0 +1,97 @@
+{% from 'partials/season_art.html' import arena %}
+<style>
+    .recap-season {
+        margin: 0 0 16px;
+        border: 1px solid;
+        border-radius: 16px;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+        font-size: 14px;
+        line-height: 1.4;
+        font-variant-numeric: tabular-nums;
+    }
+    .recap-season .rs-banner { position: relative; padding: 20px 32% 20px 20px; }
+    .recap-season .rs-court { position: absolute; right: 2%; top: 50%; transform: translateY(-50%); width: 30%; max-width: 168px; }
+    .recap-season h2 { margin: 0; font-size: 11px; letter-spacing: 1.6px; text-transform: uppercase; }
+    .recap-season .rs-status { display: inline-block; margin-left: 5px; padding: 2px 7px; border-radius: 12px; font-size: 10px; letter-spacing: .6px; }
+    .recap-season .rs-name { font-size: 25px; font-weight: 750; line-height: 1.15; letter-spacing: -.5px; margin: 6px 0; }
+    .recap-season .rs-dates { font-size: 12px; }
+    .recap-season .rs-private { display: block; margin-top: 6px; font-size: 12px; }
+    .recap-season h3 { margin: 0; padding: 14px 16px 4px; font-size: 15px; }
+    .recap-season h3 small { font-size: 12px; font-weight: 500; }
+    .recap-season .rs-scroll { overflow-x: auto; }
+    .recap-season table { border-collapse: collapse; width: 100%; text-align: right; font-size: 14px; color: inherit; }
+    .recap-season th, .recap-season td { padding: 10px 8px; white-space: nowrap; text-align: right; }
+    .recap-season th:first-child, .recap-season td:first-child { width: 1%; padding-left: 16px; text-align: center; }
+    .recap-season th:last-child, .recap-season td:last-child { padding-right: 16px; }
+    .recap-season th:nth-child(2) { text-align: left; white-space: normal; }
+    .recap-season thead { font-size: 10px; text-transform: uppercase; letter-spacing: .6px; }
+    .recap-season tbody tr { border-top: 1px solid rgba(255,255,255,.08); }
+    .recap-season tbody th { font-weight: 600; }
+    .recap-season tbody small { display: block; font-size: 11px; font-weight: 500; margin-top: 2px; }
+    .recap-season .rs-meter { display: block; background: rgba(255,255,255,.12); height: 3px; width: 44px; margin: 4px 0 0 auto; border-radius: 4px; }
+    .recap-season .rs-meter span { display: block; height: 100%; border-radius: inherit; }
+    .recap-season .rs-link { display: block; padding: 13px 16px; font-size: 13px; font-weight: 700; text-decoration: none; text-align: center; }
+    @media (max-width: 480px) {
+        .recap-season .rs-banner { padding: 16px 28% 16px 12px; }
+        .recap-season .rs-court { width: 26%; }
+        .recap-season .rs-name { font-size: 21px; }
+        .recap-season h3 { padding-left: 12px; }
+        .recap-season table { font-size: 12px; }
+        .recap-season th, .recap-season td { padding: 9px 4px; }
+        .recap-season th:first-child, .recap-season td:first-child { padding-left: 10px; }
+        .recap-season th:last-child, .recap-season td:last-child { padding-right: 10px; }
+        .recap-season .rs-meter { width: 35px; }
+    }
+</style>
+{% for season in seasons %}
+{% set palette = season_theme(season) %}
+{% set final = season.status == 'Completed' %}
+{% set detail = base ~ '/season/s/' ~ season.share_token ~ '/' if email else url_for('season_detail', season_id=season.id) %}
+<section class="recap-season" style="{% if not email %}{{ palette.css }};{% endif %}background-color:{{ palette.panel }};border-color:{{ palette.line }};color:{{ palette.text }}">
+    <div class="rs-banner" style="background-color:{{ palette.hero }};background-image:linear-gradient(115deg,{{ palette.hero }} 36%,{{ palette.glow }}){% if email %};padding-right:20px{% endif %}">
+        <h2 style="color:{{ palette.accent }}">Season stats <span class="rs-status" style="background-color:{{ palette.accent }};color:{{ palette.hero }}">{{ 'Final' if final else season.status }}</span></h2>
+        <div class="rs-name">{{ season.name }}</div>
+        <div class="rs-dates" style="color:{{ palette.muted }}">{{ season.start_date|season_date }} – {{ season.end_date|season_date }}</div>
+        {% if not season.share_token %}<span class="rs-private" style="color:{{ palette.accent }}">Private season · Only you can see these standings</span>{% endif %}
+        {% if not email %}{{ arena('recap-season-' ~ loop.index, 'rs-court') }}{% endif %}
+    </div>
+    {% for group in season.groups %}
+    {% set players = group.stats + group.rare_stats %}
+    {% set ties = players|selectattr('ties')|list|length > 0 %}
+    {% set group_url = detail ~ '?' ~ ({'group': group.id}|urlencode) %}
+    <h3>{{ group.title }} <small style="color:{{ palette.muted }}">· {{ group.game_count }} game{{ 's' if group.game_count != 1 else '' }}</small></h3>
+    {% if players %}
+    <div class="rs-scroll">
+        <table aria-label="{{ season.name }} · {{ group.title }} standings">
+            <thead style="color:{{ palette.muted }}"><tr>
+                <th scope="col">#</th><th scope="col">Player</th>
+                <th scope="col">W–L{{ '–T' if ties else '' }}</th><th scope="col">Win %</th>
+                {% if group.rating_enabled %}<th scope="col">Rating</th>{% endif %}
+            </tr></thead>
+            <tbody>
+            {% for player in players %}
+            {% set leader = player in group.champions %}
+            <tr{% if leader %} style="background-color:{{ palette.raised }}"{% endif %}>
+                <td style="color:{{ palette.accent }}">{{ loop.index if player.qualified else '—' }}</td>
+                <th scope="row">
+                    <a href="{{ group_url }}&amp;{{ {'player': player.name}|urlencode }}" style="color:{{ palette.text }};text-decoration:none">{{ player.name }}</a>
+                    <small style="color:{{ palette.muted }}">{{ player.games }} game{{ 's' if player.games != 1 else '' }}{% if player.games_needed %} · {{ player.games_needed }} more to qualify{% endif %}</small>
+                    {% if leader %}<small style="color:{{ palette.accent }}">♛ {{ 'Champion' if final else 'Season leader' }}</small>{% endif %}
+                    {% if player in group.most_improved %}<small style="color:{{ palette.secondary }}">Most improved · +{{ '%.2f'|format(player.rating_gain) }}</small>{% endif %}
+                </th>
+                <td>{{ player.wins }}–{{ player.losses }}{% if ties %}–{{ player.ties }}{% endif %}</td>
+                <td>{{ '%.0f'|format(player.win_pct * 100) }}%
+                    <span class="rs-meter" aria-hidden="true"><span style="background-color:{{ palette.accent }};width:{{ '%.1f'|format(player.win_pct * 100) }}%"></span></span>
+                </td>
+                {% if group.rating_enabled %}<td><strong>{{ '%.2f'|format(player.rating) if player.rating is not none else '—' }}</strong></td>{% endif %}
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+    <a class="rs-link" href="{{ group_url }}" style="background-color:{{ palette.raised }};color:{{ palette.accent }}">View full season <span aria-hidden="true">→</span></a>
+    {% endfor %}
+</section>
+{% endfor %}

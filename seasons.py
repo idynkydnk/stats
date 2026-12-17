@@ -7,7 +7,7 @@ import sqlite3
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from flask import Response, abort, current_app, flash, jsonify, redirect, render_template, request, session, url_for
+from flask import Response, abort, current_app, flash, has_request_context, jsonify, redirect, render_template, request, session, url_for
 
 from season_stats import AWARDS_EXPLANATION, MINIMUM_EXPLANATION, season_results, season_status
 from season_visuals import preview_version, season_date, season_share_image, season_theme
@@ -80,7 +80,7 @@ def register_seasons(app, service):
         conn.execute('CREATE INDEX IF NOT EXISTS seasons_owner ON seasons(owner, start_date)')
 
     def username():
-        return session.get('username') if session.get('logged_in') else None
+        return session.get('username') if has_request_context() and session.get('logged_in') else None
 
     def csrf_token():
         if not session.get('season_csrf'):
@@ -194,7 +194,24 @@ def register_seasons(app, service):
                     result.append(public_data(season, is_owner(season)))
         return result
 
-    app.extensions['season_access'] = dict(read=reading, choices=choices, site_path=site_path)
+    def recap_results(owner, game_keys, *, public_only):
+        """Read only the creator's seasons, with the same checks as the directory."""
+        result = []
+        candidates = rows('''SELECT id FROM seasons WHERE owner=? COLLATE NOCASE
+                             AND (share_token IS NOT NULL OR owner=? COLLATE NOCASE)
+                             ORDER BY start_date DESC, created_at DESC, id''',
+                          (owner, None if public_only else username()))
+        for entry in candidates:
+            with reading(season_id=entry['id'], optional=True) as season:
+                if not season or (public_only and not season['share_token']):
+                    continue
+                standings = season_results(site_path, season, recap_keys=game_keys)
+                if standings:
+                    result.append(dict(season, status=season_status(season), groups=standings['groups']))
+        return result
+
+    app.extensions['season_access'] = dict(read=reading, choices=choices, site_path=site_path,
+                                           recap_results=recap_results)
 
     def library():
         seasons = []

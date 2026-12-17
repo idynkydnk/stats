@@ -3,6 +3,12 @@ import re
 import unicodedata
 
 
+def is_tyler_account(username, user):
+    """Use the login or linked roster identity, never an editable display name."""
+    return (username or '').strip().casefold() == 'tyler' or (
+        (user or {}).get('player_name') or '').strip().casefold() == 'tyler weston'
+
+
 def ensure_display_name_column(conn):
     columns = {row[1] for row in conn.execute('PRAGMA table_info(site_users)')}
     if 'display_name' not in columns:

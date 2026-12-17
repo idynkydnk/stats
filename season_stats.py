@@ -141,8 +141,17 @@ def group_standings(group, fixed_minimum):
                 champions=champions, most_improved=improved, award_metric=metric)
 
 
-def season_results(site_path, season, player=None, group_id=None):
+def season_results(site_path, season, player=None, group_id=None, *, recap_keys=None):
     groups = owned_groups(site_path, season)
+    if recap_keys is not None:
+        # A recap must fit entirely inside the season. Select the relevant
+        # divisions/formats, but replay their full history for season totals.
+        matches = {game['key']: group['id'] for group in groups.values()
+                   for game in group['games'] if game['key'] in recap_keys}
+        if not matches or matches.keys() != recap_keys:
+            return None
+        selected = set(matches.values())
+        groups = {key: group for key, group in groups.items() if key in selected}
     result = dict(groups=[group_standings(g, season['minimum_games'])
                           for g in sorted(groups.values(), key=lambda g: (not g['id'].startswith('doubles:'), g['title'].casefold()))])
     result['game_count'] = sum(g['game_count'] for g in result['groups'])

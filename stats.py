@@ -532,6 +532,7 @@ def _refresh_instagram_slides(share_id, html_body='', plain_text_body='', subjec
 def _email_published_recap(share_id, payload, username):
     """Email the latest saved recap after its waiting period."""
     from html import escape
+    from recap_seasons import recap_with_season_stats
     import re
 
     try:
@@ -540,13 +541,12 @@ def _email_published_recap(share_id, payload, username):
             return True
         share_url = _absolute_site_url(f'/recap/{share_id}/')
         subject = payload.get('subject') or 'New AI recap'
-        html_body = payload.get('html_body') or ''
-        plain_text_body = (payload.get('plain_text_body') or '').strip()
-        if not plain_text_body:
-            plain_text_body = plain_text_fallback_from_html(html_body)
-        if not html_body.strip():
-            escaped_text = escape(plain_text_body).replace('\n', '<br>')
-            html_body = f'<h1>{escape(subject)}</h1><p>{escaped_text}</p>'
+        if not (payload.get('html_body') or '').strip():
+            escaped_text = escape((payload.get('plain_text_body') or '').strip()).replace('\n', '<br>')
+            payload = dict(payload, html_body=f'<h1>{escape(subject)}</h1><p>{escaped_text}</p>')
+        payload = recap_with_season_stats(payload, email=True)
+        html_body = payload['html_body']
+        plain_text_body = (payload.get('plain_text_body') or '').strip() or plain_text_fallback_from_html(html_body)
         footer = (
             f'<p><a href="{escape(share_url, quote=True)}">View the recap online</a>.</p>'
             '<p>You received this because you subscribed to AI recaps. '
@@ -1520,11 +1520,10 @@ init_players_photo_column()
 
 def _game_location_form_context():
     """All saved locations, with Tyler's Oasis default or the last-used value."""
+    from account_names import is_tyler_account
     username = session.get('username')
     user = adminfx.get_site_user(username) if username else None
-    is_tyler = (username or '').strip().casefold() == 'tyler' or (
-        (user or {}).get('player_name') or '').strip().casefold() == 'tyler weston'
-    last_location = 'The Oasis' if is_tyler else adminfx.get_user_last_location(username)
+    last_location = 'The Oasis' if is_tyler_account(username, user) else adminfx.get_user_last_location(username)
     locations = saved_game_locations()
     if last_location:
         locations = [last_location] + [
@@ -1541,6 +1540,7 @@ def _remember_game_location(location):
 
 def _new_game_location(location):
     """Use Tyler's default for blank entries, including older iPhone clients."""
+    from account_names import is_tyler_account
     location = (location or '').strip()
     if location.casefold() in {'clearwater, florida', 'clearwater beach'}:
         return 'Clearwater Beach'
@@ -1548,8 +1548,7 @@ def _new_game_location(location):
         return location
     username = session.get('username') or ''
     user = adminfx.get_site_user(username) if username else None
-    if username.strip().casefold() == 'tyler' or (
-            (user or {}).get('player_name') or '').strip().casefold() == 'tyler weston':
+    if is_tyler_account(username, user):
         return 'The Oasis'
     return ''
 
@@ -3361,6 +3360,7 @@ def upload_flyer_solo(share_id):
 @app.route('/recap/<share_id>/')
 def view_ai_recap(share_id):
     """Public shareable AI recap page."""
+    from recap_seasons import recap_with_season_stats
     from email_content import (
         cleanup_expired_solo_images,
         delete_solo_image_files,
@@ -3538,7 +3538,7 @@ def view_ai_recap(share_id):
     return render_template(
         'recap.html',
         subject=row.get('subject') or 'Game Recap',
-        recap_html=recap_html_for_page(row.get('html_body') or ''),
+        recap_html=recap_html_for_page(recap_with_season_stats(row).get('html_body') or ''),
         share_url=share_url,
         og_url=og_url,
         share_id=share_id,

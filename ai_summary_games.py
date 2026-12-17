@@ -1,5 +1,7 @@
 """Recap visibility: Kyle can browse everyone; other users see their entries."""
 
+GAME_TABLES = {'doubles': 'games', 'vollis': 'vollis_games', 'other': 'other_games'}
+
 
 def load_ai_summary_games(conn, game_type, username, query='', limit=50, game_ids=None):
     from stat_functions import convert_ampm, _search_query_tokens, _multi_token_search_clause
@@ -80,7 +82,7 @@ def load_ai_summary_selection(conn, game_type, username, game_ids):
 
 def latest_owned_game_ids(conn, game_type, username):
     """Original browse Select All scope, independent of Kyle's wider visibility."""
-    table = {'doubles': 'games', 'vollis': 'vollis_games', 'other': 'other_games'}[game_type]
+    table = GAME_TABLES[game_type]
     columns = {row[1] for row in conn.execute(f'PRAGMA table_info({table})')}
     if 'entered_by' not in columns or not (username or '').strip():
         return []
@@ -92,17 +94,33 @@ def latest_owned_game_ids(conn, game_type, username):
     )]
 
 
-def load_mixed_recap_rows(conn, game_ids, username=None):
-    """Resolve type-qualified IDs into the shared team-game format."""
+def _mixed_game_ids(game_ids):
     groups = {}
     for value in game_ids:
-        kind, separator, ident = str(value).partition(':')
-        if not separator or kind not in ('doubles', 'vollis', 'other') or not ident.isdigit():
+        kind, _, ident = str(value).partition(':')
+        if kind not in GAME_TABLES or not ident.isdecimal():
             raise ValueError('Invalid recap game selection.')
         groups.setdefault(kind, set()).add(int(ident))
+    return groups
+
+
+def recap_game_keys(game_type, game_ids):
+    """Match season game keys without conflating IDs from different tables."""
+    if game_type == 'other' and any(':' in str(value) for value in game_ids):
+        groups = _mixed_game_ids(game_ids)
+    elif game_type in GAME_TABLES and all(str(value).isdecimal() for value in game_ids):
+        groups = {game_type: set(map(int, game_ids))}
+    else:
+        raise ValueError('Invalid recap game selection.')
+    return {f'{GAME_TABLES[kind]}:{ident}' for kind, ids in groups.items() for ident in ids}
+
+
+def load_mixed_recap_rows(conn, game_ids, username=None):
+    """Resolve type-qualified IDs into the shared team-game format."""
+    groups = _mixed_game_ids(game_ids)
     rows = []
     for kind, ids in groups.items():
-        table = {'doubles': 'games', 'vollis': 'vollis_games', 'other': 'other_games'}[kind]
+        table = GAME_TABLES[kind]
         params = sorted(ids)
         where = 'id IN (' + ','.join('?' for _ in params) + ')'
         if username is not None and username.strip().casefold() != 'kyle':

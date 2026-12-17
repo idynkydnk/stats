@@ -61,6 +61,20 @@ Shared pages are excluded from search indexing and set no-store/no-referrer.
 Blocked or suspended authors are hidden. Account deletion removes seasons and
 revokes their links along with the account's other data.
 
+## Season standings in Tyler’s AI recaps
+
+When every selected game belongs to one of Tyler’s seasons, the recap shows
+that season’s current standings below the game scores. Each matching season
+gets a separate card. Only the formats and divisions played in the recap
+appear, with all their season games included in the totals. A player named
+Tyler appearing in someone else’s recap does not trigger this feature.
+
+The recap checks the saved game IDs against Tyler’s own entries when opened.
+Only Tyler sees private standings. Shared standings also appear on public
+links and in subscriber emails, with sharing checked again at send time.
+Stopping sharing removes them from public recaps and future emails. The
+saved recap, picture, and session awards stay unchanged.
+
 ## Website season identity and sharing previews
 
 Season pages, player spotlights, and directory cards share a floodlit court design.
@@ -88,7 +102,7 @@ retain a messaging app's cached thumbnail. The stable API share URL stays unchan
 
 ## Checks
 
-Run `venv/bin/python -m unittest tests.test_seasons tests.test_game_ratings
+Run `venv/bin/python -m unittest tests.test_seasons tests.test_recap_seasons tests.test_game_ratings
  tests.test_private_accounts tests.test_account_lifecycle` (on one line).
 `tests/SeasonTests.swift` in the app repository checks its date handling,
 minimum-game validation, and decoding of real season API fixtures. Build the
