@@ -1,5 +1,11 @@
 [
   {
+    "id": "ios-2026-12-19-shared-recap-layout",
+    "date": "2026-12-19",
+    "subject": "iPhone: Shared recaps match AI Recaps",
+    "body": "Open a shared recap to see the same pictures, story, and score tables you see in More → AI Recaps. Tap a player’s name to see their stats, then go back to the recap."
+  },
+  {
     "id": "ios-2026-12-19-native-shared-links",
     "date": "2026-12-19",
     "subject": "iPhone: Shared links go straight to the right screen",
