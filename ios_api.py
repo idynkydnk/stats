@@ -271,6 +271,32 @@ def _normalize_game_date(game_date):
     return game_date
 
 
+def _shared_recap(row):
+    """Read the published score tables, including currently visible season results."""
+    from bs4 import BeautifulSoup
+    from ai_library_edit import recap_summary
+    from recap_seasons import recap_with_season_stats
+
+    article = recap_with_season_stats(row)
+    soup = BeautifulSoup(article.get('html_body') or '', 'html.parser')
+    tables = []
+    for table in soup.select('.stats-table, .games-table, .recap-season .season-table'):
+        games = 'games-table' in table.get('class', [])
+        title = table.get('aria-label') or ('Games' if games else 'Player stats')
+        headers = [cell.get_text(' ', strip=True) for cell in table.select('thead th')]
+        rows = []
+        for tr in table.select('tbody tr'):
+            cells = tr.find_all(['th', 'td'], recursive=False)
+            link = cells[1].find('a', href=True) if len(cells) > 1 and not games else None
+            rows.append(dict(cells=[cell.get_text(' ', strip=True) for cell in cells],
+                             player_url=link['href'] if link else None))
+        if rows:
+            tables.append(dict(title=title, headers=headers, rows=rows))
+    return dict(title=row.get('subject') or 'Game Recap', username=row.get('username'),
+                image_url=_abs(row.get('hero_image_url')),
+                body=recap_summary(row) or (row.get('plain_text_body') or '').strip(), tables=tables)
+
+
 def register_ios_api(app):
     """Attach iOS JSON routes to the Flask app."""
     _ensure_deleted_table()
@@ -341,7 +367,8 @@ def register_ios_api(app):
         minimum_games = max(1, game_count // 30)
         all_years = grab_all_years()
         stats = stats_per_year(year, minimum_games)
-        if not stats and year == current_year and all_years and not any(active_location_filter()):
+        if (not stats and year == current_year and all_years and not any(active_location_filter())
+                and request.args.get('shared_link') != '1'):
             previous_year = str(int(current_year) - 1)
             if previous_year in all_years:
                 previous_game_count = year_games_count(previous_year)
@@ -992,7 +1019,18 @@ def register_ios_api(app):
         S = _S()
         year = _year_arg('All years')
         name = name.strip()
-        games = games_from_other_player_by_year(year, name)
+        if request.args.get('category'):
+            from category_stats import category_results
+            result = category_results(S._stats_db_path(), request.args['category'], year, name)
+            games = result['games']
+            years = result['all_years']
+        else:
+            games = games_from_other_player_by_year(year, name)
+            years = all_years_other_player(name)
+        if request.args.get('game_name'):
+            games = [game for game in games if game.get('game_name') == request.args['game_name']]
+        if request.args.get('game_type') == 'Volleyball':
+            games = [game for game in games if game.get('game_type') == 'Volleyball']
         stats = total_other_stats(name, games)
         min_games = player_matchup_min_games(len(games) if games else 0)
         opponents = other_opponent_stats_by_year(name, games, min_games)
@@ -1001,11 +1039,13 @@ def register_ios_api(app):
         return jsonify({
             'name': name,
             'year': year,
-            'all_years': all_years_other_player(name),
+            'all_years': years,
             'stats': stat_row,
             'opponents': opponents,
             'winpct_min_games': min_games,
-            'games': [_other_game_json(g) for g in (games or [])],
+            # Combined categories contain raw rows from different tables.
+            # The player screen only needs the scoped stats and matchups.
+            'games': [] if request.args.get('category') else [_other_game_json(g) for g in (games or [])],
             'photo_url': _abs(avatar.get('player_photo_url')),
         })
 
@@ -1126,6 +1166,19 @@ def register_ios_api(app):
         except ValueError as exc:
             return jsonify({'error': str(exc)}), 400
         return jsonify({'message': "You're subscribed to future AI recap emails. You can unsubscribe from any recap email."})
+
+    @app.get('/api/shared/<kind>/<share_id>')
+    def api_shared_publication(kind, share_id):
+        from content_safety import visible_content
+        row = visible_content(kind, share_id)
+        # This response is deliberately independent of the editor payload.
+        # Creator prompts, addresses and unpublished assets stay private.
+        if kind == 'flyer':
+            details = [row.get(key) for key in ('event_date', 'event_time', 'location')]
+            return jsonify(title=row.get('title') or 'Flyer', username=row.get('username'),
+                           image_url=_abs(row.get('flyer_image_url')),
+                           body='\n'.join(value for value in details if value), tables=[])
+        return jsonify(_shared_recap(row))
 
     @app.route('/api/ai/recaps')
     def api_my_recaps():

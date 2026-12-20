@@ -27,6 +27,7 @@ GOOGLE_IOS_CLIENT_ID = '195048170299-63t84plh4cae8a7r5nk70d8l8hkr3t8p.apps.googl
 PRIVATE_ENDPOINTS = {
     'seasons_list', 'season_create', 'season_detail', 'season_edit', 'season_delete',
     'season_share', 'season_public', 'season_preview_image', 'api_seasons', 'api_season', 'api_season_share',
+    'api_shared_season', 'api_shared_publication',
     'image_preview', 'performance_sample', 'performance_report',
     'api_me', 'api_logout', 'api_years', 'api_mobile_sync',
     'api_doubles_stats', 'api_doubles_player', 'api_doubles_list',

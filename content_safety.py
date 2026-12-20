@@ -236,6 +236,10 @@ def _load_content(kind, content_id):
 
 
 def content_for_report(kind, content_id):
+    return visible_content(kind, content_id)
+
+
+def visible_content(kind, content_id):
     row = _load_content(kind, content_id)
     if not content_visible(kind, row):
         raise ContentSafetyError('This content is no longer available.', 'not_found', 404)
@@ -571,7 +575,7 @@ def register_content_safety(app, service):
                                 'api_content_reports_admin', 'api_content_report_resolve',
                                 'select_ai_style', 'preview_ai_summary_with_prompt', 'edit_ai_summary_job',
                                 'view_ai_recap', 'view_flyer', 'my_ai_recaps', 'my_ai_flyers',
-                                'api_my_recaps', 'api_my_flyers'}:
+                                'api_my_recaps', 'api_my_flyers', 'api_shared_publication'}:
             response.headers['Cache-Control'] = 'private, no-store'
             response.vary.add('Cookie')
             response.vary.add('Authorization')

@@ -28,7 +28,7 @@ class OtherPlayerStatsTests(unittest.TestCase):
         self.addCleanup(conn.close)
         conn.row_factory = sqlite3.Row
         slots = ', '.join(f'{side}{i} TEXT' for side in ('winner', 'loser') for i in range(1, 16))
-        conn.execute(f'CREATE TABLE other_games (id INTEGER PRIMARY KEY, game_date TEXT, game_name TEXT, {slots})')
+        conn.execute(f'CREATE TABLE other_games (id INTEGER PRIMARY KEY, game_date TEXT, game_name TEXT, game_type TEXT, {slots})')
         conn.executemany('''INSERT INTO other_games
             (game_date, game_name, winner1, winner2, loser1, loser2)
             VALUES (?, 'Sequence', ?, ?, ?, ?)''', [
@@ -54,6 +54,12 @@ class OtherPlayerStatsTests(unittest.TestCase):
                         self.assertEqual(data['opponents'], [])
                     else:
                         self.assertTrue(all('id' in game for game in data['games']))
+            conn.execute("UPDATE other_games SET game_name='Beach', game_type='Volleyball' WHERE id=2")
+            for key, value, wins, losses in (('game_name', 'Sequence', 2, 0), ('game_type', 'Volleyball', 0, 1)):
+                result = app.test_client().get('/api/other/players/Lisa%20Hoang',
+                                               query_string={'year': 'All years', key: value}).json
+                self.assertEqual((result['stats']['wins'], result['stats']['losses']), (wins, losses))
+                self.assertEqual(len(result['games']), wins + losses)
 
 
 if __name__ == '__main__':

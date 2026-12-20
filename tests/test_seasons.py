@@ -388,6 +388,28 @@ class SeasonTests(unittest.TestCase):
         self.assertEqual(result['groups'][0]['unrated_games'], 1)
         self.assertEqual(result['groups'][0]['stats'][0]['games'], 1)
 
+    def test_native_season_links_require_live_tokens_including_for_players(self):
+        self.game(1)
+        sid = self.create()['season']['id']
+        shared = self.a.post('/api/seasons/' + sid + '/share', headers=self.headers).json['season']['share_url']
+        path = '/api/seasons/shared/' + urlsplit(shared).path.strip('/').split('/')[-1]
+        visitor = self.app.test_client()
+        query = {'group': 'doubles:open', 'player': 'A'}
+        for client, headers in ((visitor, {}), (self.a, self.headers), (self.b, self.other_headers)):
+            response = client.get(path, headers=headers, query_string=query)
+            self.assertEqual(response.status_code, 200)
+            self.assertFalse(response.json['season']['can_manage'])
+            self.assertEqual(len(response.json['player']['games']), 1)
+            self.assertIn('no-store', response.headers['Cache-Control'])
+        self.assertEqual(visitor.get('/api/seasons/shared/' + sid).status_code, 404)
+        self.assertEqual(visitor.delete(path).status_code, 405)
+        self.assertEqual(self.a.delete(path, headers=self.headers).status_code, 403)
+        with patch('content_safety.restricted_authors', return_value={'alice'}):
+            self.assertEqual(visitor.get(path).status_code, 404)
+        self.a.delete('/api/seasons/' + sid + '/share', headers=self.headers)
+        self.assertEqual(visitor.get(path, query_string=query).status_code, 404)
+        self.assertEqual(self.a.get(path, headers=self.headers).status_code, 404)
+
     def test_shared_player_link_updates_with_edits_and_honors_restrictions(self):
         self.game(1)
         season = self.create()['season']

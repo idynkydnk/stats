@@ -1,5 +1,17 @@
 [
   {
+    "id": "ios-2026-12-19-native-shared-links",
+    "date": "2026-12-19",
+    "subject": "iPhone: Shared links go straight to the right screen",
+    "body": "Tap a player link to open their player page, then explore partners, opponents, and games with the shared filters intact. Standings, games, seasons, AI recaps, and flyers also open directly in the app."
+  },
+  {
+    "id": "ios-2026-12-19-readable-standings-numbers",
+    "date": "2026-12-19",
+    "subject": "iPhone: Full-size numbers in the standings",
+    "body": "Ranks, ratings, wins, losses, and point differences use the same text size as player names in Today’s Stats and Standings. Swipe sideways to see more columns."
+  },
+  {
     "id": "ios-2026-12-19-shared-links",
     "date": "2026-12-19",
     "subject": "iPhone: Open shared Stats links in the app",

@@ -14,7 +14,7 @@ from season_visuals import preview_version, season_date, season_share_image, sea
 from stats_date_filter import validate_date_range
 
 ENDPOINTS = {'seasons_list', 'season_create', 'season_detail', 'season_edit', 'season_delete',
-             'season_share', 'season_public', 'season_preview_image', 'api_seasons', 'api_season', 'api_season_share'}
+             'season_share', 'season_public', 'season_preview_image', 'api_seasons', 'api_season', 'api_season_share', 'api_shared_season'}
 
 
 def available_seasons():
@@ -275,6 +275,12 @@ def register_seasons(app, service):
         except ValueError as exc:
             return jsonify(error=str(exc)), 400
         return jsonify(payload(season, owner=True)), 201
+
+    @app.get('/api/seasons/shared/<token>')
+    def api_shared_season(token):
+        # Resolve a live share token on every read, including player lookups.
+        with reading(token=token) as season:
+            return jsonify(payload(season, with_player=True))
 
     @app.route('/api/seasons/<season_id>', methods=['GET', 'PUT', 'DELETE'])
     @public_reads

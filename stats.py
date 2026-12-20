@@ -1661,7 +1661,13 @@ def player_face_photo_focus_for(name):
 def player_profile_fields_for(name):
     """Email, birthday, height, and nickname for player profile editing."""
     from account_stats_views import may_read_private_profile_fields
-    row = _ensure_player_record(name)
+    # A shared name can come from a URL. Reading it must never add a
+    # missing player to a recipient's roster.
+    if 'view' in request.args or request.args.get('shared_link') == '1':
+        from player_functions import get_player_by_name
+        row = get_player_by_name(name)
+    else:
+        row = _ensure_player_record(name)
     private_fields = may_read_private_profile_fields()
     return {
         'email': (row[2] or '') if row and private_fields else '',

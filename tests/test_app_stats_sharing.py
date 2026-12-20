@@ -28,6 +28,32 @@ class AppStatsSharingTests(unittest.TestCase):
         own = self.b.get('/api/account/stats-share?owned=1', headers=reader).json['view']
         self.assertEqual(self.b.get('/stats/2026/?view=' + own, headers=reader).json, ['Bob game'])
 
+    def test_native_player_and_followup_requests_use_only_shared_selection(self):
+        from flask import request
+
+        @self.app.get('/api/doubles/players/<name>')
+        def api_doubles_player(name):
+            with connect_data(self.path) as conn:
+                return jsonify(name=name, games=[row[0] for row in conn.execute('SELECT winner1 FROM games')],
+                               division=request.args['division'], offset=request.args['game_offset'])
+
+        sender = self.register(self.a, 'alice')
+        reader = self.register(self.b, 'bob')
+        self.a.post('/api/games', headers=sender, json={'name': 'Alice game'})
+        self.b.post('/api/games', headers=reader, json={'name': 'Bob game'})
+        view = self.a.get('/api/account/stats-share?owned=1', headers=sender).json['view']
+        preview = {'X-Stats-Account-Required': '1', 'X-Stats-Preview': '1'}
+        for client, headers in ((self.b, reader), (self.app.test_client(), preview)):
+            for name, offset in (('Ann', '0'), ('Ann', '30'), ('Lee', '0')):
+                query = dict(view=view, division='women', game_offset=offset)
+                response = client.get('/api/doubles/players/' + name, headers=headers, query_string=query)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json, dict(name=name, games=['Alice game'], division='women', offset=offset))
+            for invalid in ('', 'invalid'):
+                response = client.get('/api/doubles/players/Ann', headers=headers, query_string=dict(query, view=invalid))
+                self.assertIn(response.status_code, (400, 403, 404))
+        self.assertEqual(self.b.get('/api/games', headers=reader).json['rows'], [[2, 'Bob game']])
+
     def add_stats_route(self):
         def stats(year):
             with connect_data(self.path) as conn:

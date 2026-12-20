@@ -30,6 +30,20 @@ class CategoryStatsTests(unittest.TestCase):
         self.account.stop()
         self.temp.cleanup()
 
+    def test_native_player_keeps_the_shared_category(self):
+        from types import SimpleNamespace
+        import ios_api
+        app = Flask(__name__)
+        server = SimpleNamespace(_stats_db_path=lambda: self.path, player_avatar_context=lambda name: {})
+        with patch('ios_api._ensure_deleted_table'), patch('ios_api._S', return_value=server):
+            ios_api.register_ios_api(app)
+            for category, wins, losses in [('Basketball', 1, 1), ('Volleyball', 3, 0)]:
+                result = app.test_client().get('/api/other/players/A',
+                                               query_string=dict(category=category, year='2026'))
+                self.assertEqual(result.status_code, 200)
+                self.assertEqual((result.json['stats']['wins'], result.json['stats']['losses']), (wins, losses))
+                self.assertEqual(result.json['games'], [])
+
     def test_combines_names_and_keeps_category_and_year_separate(self):
         result = category_results(self.path, 'Basketball', '2026')
         self.assertEqual(result['total_games'], 2)

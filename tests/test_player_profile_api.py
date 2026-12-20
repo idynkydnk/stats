@@ -28,9 +28,10 @@ class PlayerProfileTests(unittest.TestCase):
             conn.execute("UPDATE players SET nickname='Shared', email='shared@example.test'")
         source = ast.parse((ROOT / 'stats.py').read_text())
         card_node = next(n for n in source.body if isinstance(n, ast.FunctionDef) and n.name == 'build_player_list_cards')
-        ns = dict(url_for=url_for, _cache_busted_static_url=lambda path: '/static/' + path if path else None)
+        ns = dict(request=request, url_for=url_for, _cache_busted_static_url=lambda path: '/static/' + path if path else None)
         exec(compile(ast.Module(body=[card_node], type_ignores=[]), 'stats.py', 'exec'), ns)
         profile_node = next(n for n in source.body if isinstance(n, ast.FunctionDef) and n.name == 'player_profile_fields_for')
+        self.profile_namespace = ns
         ns['_ensure_player_record'] = get_player_profile_by_name
         exec(compile(ast.Module(body=[profile_node], type_ignores=[]), 'stats.py', 'exec'), ns)
 
@@ -60,6 +61,16 @@ class PlayerProfileTests(unittest.TestCase):
 
     def profile(self, client, name, headers=None):
         return client.get('/api/player-profile', query_string={'name': name}, headers=headers)
+
+    def test_shared_player_link_never_creates_a_missing_profile(self):
+        def unexpected_write(name):
+            self.fail('Shared links must not create a player')
+
+        self.profile_namespace['_ensure_player_record'] = unexpected_write
+        headers = self.register(self.a, 'alice')
+        response = self.a.get('/api/profile-details?name=Unknown&shared_link=1', headers=headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json, dict(email='', date_of_birth='', height='', nickname=''))
 
     def test_profile_fields_without_history_and_missing_names(self):
         with sqlite3.connect(self.path) as conn:
