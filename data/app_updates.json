@@ -1,5 +1,11 @@
 [
   {
+    "id": "ios-2026-12-19-recap-reader-layout",
+    "date": "2026-12-19",
+    "subject": "iPhone: More room for recap pictures",
+    "body": "AI recaps now use one toolbar and show a wider picture closer to the title. Links to player stats and games are easier to see in light and dark mode."
+  },
+  {
     "id": "ios-2026-12-19-shared-recap-layout",
     "date": "2026-12-19",
     "subject": "iPhone: Shared recaps match AI Recaps",
