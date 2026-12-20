@@ -254,7 +254,10 @@
                 <button type="button" class="pl-open-profile sr-roster-open" style="flex: 1; min-width: 0;"
                         aria-label="Edit {{ card.name }} photo and signature look">
                     <div class="sr-roster-name">{{ card.name }}</div>
-                    <div class="sr-roster-edit-hint"><i class="fas fa-pen"></i> Edit photo &amp; look</div>
+                    <div class="sr-roster-edit-hint">
+                        <i class="fas fa-pen"></i> Edit photo &amp; look
+                        {% if card.usesKTStatsPicture %}<span data-kt-picture> · Using KT Stats picture</span>{% endif %}
+                    </div>
                     <div class="sr-roster-status {% if ready %}ready{% else %}missing{% endif %}"
                          data-pl-ready
                          data-ready-label="Ready for illustration"

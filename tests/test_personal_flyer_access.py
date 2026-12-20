@@ -73,7 +73,7 @@ class PersonalFlyerAccessTests(unittest.TestCase):
             login_required=login_required, api_login_required=login_required,
             render_template=lambda template, **context: jsonify(context),
             ai_jobs=self.service.ai_jobs, unique_player_names=unique_player_names,
-            build_ai_recap_roster_cards=lambda names: names,
+            build_ai_roster_cards=lambda names: names,
             EMAIL_SITE_BASE_URL=self.service.EMAIL_SITE_BASE_URL,
             adminfx=SimpleNamespace(absolutize_hero_image_url=lambda image, base: base + image),
             _format_utc_str=lambda value: value,

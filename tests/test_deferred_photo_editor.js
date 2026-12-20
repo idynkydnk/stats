@@ -26,3 +26,33 @@ assert.equal(context.modal.hidden, false);
 context.openModal();
 assert.equal(loads, 1, 'Reopening must retain edited state');
 console.log('Photo editor downloads start only when opened; saved avatar crop still initializes.');
+
+const editCard = source.slice(source.indexOf('function openPlayerFromCard('), source.indexOf('    function initList('));
+const updateCard = source.slice(source.indexOf('function clearBorrowedPictures('), source.indexOf('    function syncActiveCardProfile('));
+let profile = { name: 'Example', usesKTStatsPicture: true, photoUrl: '/kt.jpg', aiImageUrl: '/kt.png', faceFocus: { x: 30, y: 60, z: 2 } };
+let editor;
+let borrowed = true;
+const card = {
+  getAttribute() { return JSON.stringify(profile); },
+  setAttribute(key, value) { profile = JSON.parse(value); },
+  querySelector(key) { return key === '[data-kt-picture]' ? { remove() { borrowed = false; } } : null; },
+};
+context.loadPlayer = cfg => { editor = cfg; };
+context.cardForPlayer = () => card;
+context.refreshCardLookSummary = () => {};
+context.document.dispatchEvent = () => {};
+context.CustomEvent = function () {};
+vm.runInContext(editCard + '\n' + updateCard, context);
+context.openPlayerFromCard(card);
+assert.equal(editor.photoUrl, null);
+assert.equal(editor.aiImageUrl, null);
+assert.equal(editor.faceFocus.z, 1);
+context.updatePlayerCardProfile('Example', { nickname: 'Tester' });
+assert.equal(profile.photoUrl, '/kt.jpg', 'Editing details keeps the roster preview');
+context.updatePlayerCardProfile('Example', { photoUrl: '/own.jpg', faceFocus: { x: 40, y: 50, z: 3 } });
+assert.equal(borrowed, false);
+assert.equal(profile.aiImageUrl, null, 'A personal photo takes precedence over the borrowed character');
+context.openPlayerFromCard(card);
+assert.equal(editor.photoUrl, '/own.jpg');
+assert.equal(editor.faceFocus.z, 3);
+console.log('Recap roster pictures stay separate from personal photo edits.');

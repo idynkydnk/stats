@@ -1248,19 +1248,22 @@ def collect_solo_reference_images(name, max_pixels=768):
     return {'name': name, 'parts': [], 'kind': None}
 
 
-def collect_illustration_reference_images(name, include_face_photos=True):
+def collect_illustration_reference_images(name, include_face_photos=True, *, picture_overrides=None):
     """Load saved character references, optionally with real face photos."""
     display_name = (name or '').strip()
     entry = {'name': display_name, 'parts': [], 'kind': None}
     if not display_name:
         return entry
 
-    refs = collect_player_reference_images([display_name], max_players=1) if include_face_photos else []
+    refs = collect_player_reference_images(
+        [display_name], max_players=1, picture_overrides=picture_overrides,
+    ) if include_face_photos else []
     if refs:
         entry['parts'] = [dict(part, kind='face_photo') for part in refs[0].get('parts') or []]
         entry['kind'] = 'face_photo' if entry['parts'] else None
 
-    ai_path = get_player_ai_image_path(display_name)
+    picture = (picture_overrides or {}).get(display_name)
+    ai_path = picture['character'] if picture else get_player_ai_image_path(display_name)
     raw, mime = read_player_image_file(ai_path) if ai_path else (None, None)
     if raw:
         entry['kind'] = 'ai_portrait'
@@ -1276,7 +1279,7 @@ def collect_illustration_reference_images(name, include_face_photos=True):
     return entry
 
 
-def collect_player_reference_images(player_names, max_players=4, max_pixels=768):
+def collect_player_reference_images(player_names, max_players=4, max_pixels=768, *, picture_overrides=None):
     """Build face-reference image parts from uploaded photos (not saved AI sheets).
 
     Uses each player's saved face photo. Signature looks are attached separately via traits.
@@ -1290,13 +1293,17 @@ def collect_player_reference_images(player_names, max_players=4, max_pixels=768)
             continue
         entry = {'name': display_name, 'parts': []}
 
-        face_path, _body_paths = get_player_photo_paths(display_name)
+        picture = (picture_overrides or {}).get(display_name)
+        face_path = picture['photo'] if picture else get_player_photo_path(display_name)
         if not face_path:
             continue
-        fx, fy, fz = get_player_face_photo_focus(display_name)
+        if picture:
+            focus = picture['focus']
+        else:
+            fx, fy, fz = get_player_face_photo_focus(display_name)
+            focus = {'x': fx, 'y': fy, 'z': fz}
         raw, mime = read_cropped_player_image(
-            face_path, {'x': fx, 'y': fy, 'z': fz},
-            output_aspect=1.0, max_pixels=max_pixels,
+            face_path, focus, output_aspect=1.0, max_pixels=max_pixels,
         )
         if raw:
             entry['parts'].append({

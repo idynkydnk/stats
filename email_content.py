@@ -837,10 +837,12 @@ def _player_has_illustration_likeness(name, require_picture=False):
 
 def filter_illustratable_players(player_names, require_picture=False):
     """Keep only players who can appear in a group AI photo."""
-    return [
-        name for name in _dedupe_players_preserve_order(player_names)
-        if _player_has_illustration_likeness(name, require_picture)
-    ]
+    from recap_pictures import recap_picture_fallbacks
+
+    players = _dedupe_players_preserve_order(player_names)
+    fallbacks = recap_picture_fallbacks(players) if require_picture else {}
+    return [name for name in players
+            if name in fallbacks or _player_has_illustration_likeness(name, require_picture)]
 
 
 def _signature_look_visual_instructions(plural=False):
@@ -2194,16 +2196,20 @@ def _reference_parts_from_uploaded_photos(
     players = _dedupe_players_preserve_order(players)
     labels_by_name = labels_by_name or {}
     if prefer_saved_characters:
+        from recap_pictures import recap_picture_fallbacks
+        fallbacks = recap_picture_fallbacks(players)
         parts, included = [], []
         image_index = 0
         for name in players:
-            entry = collect_illustration_reference_images(name, include_face_photos=False)
+            entry = collect_illustration_reference_images(
+                name, include_face_photos=False, picture_overrides=fallbacks,
+            )
             refs = [ref for ref in (entry or {}).get('parts') or []
                     if (ref.get('kind') or entry.get('kind')) == 'ai_portrait']
             kind = 'ai_portrait'
             caption = f'Reference for {labels_by_name.get(name) or name}.'
             if not refs:
-                faces = collect_player_reference_images([name], max_players=1)
+                faces = collect_player_reference_images([name], max_players=1, picture_overrides=fallbacks)
                 refs = (faces[0].get('parts') or []) if faces else []
                 kind = 'face_photo'
                 caption = (

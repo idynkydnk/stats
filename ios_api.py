@@ -1276,13 +1276,16 @@ def register_ios_api(app):
             str(n).strip() for n in (data.get('players') or [])
             if n and str(n).strip()
         ]
-        if not names:
+        if names:
+            # Flyers submit names directly. Only recap rosters use KT pictures.
+            cards = S.build_ai_roster_cards(names)
+        else:
             game_ids = [str(g) for g in (data.get('game_ids') or []) if g]
             game_type = (data.get('game_type') or 'doubles').strip().lower()
             if not game_ids:
                 return jsonify({'error': 'No games or players selected.'}), 400
             names = S._roster_players_for_games(game_ids, game_type)
-        cards = S.build_ai_recap_roster_cards(names)
+            cards = S.build_ai_recap_roster_cards(names)
         for card in cards:
             if card.get('photoUrl'):
                 card['photoUrl'] = _abs(card['photoUrl'])

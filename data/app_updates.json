@@ -1,5 +1,17 @@
 [
   {
+    "id": "ios-2026-12-19-recap-player-pictures",
+    "date": "2026-12-19",
+    "subject": "iPhone: Fill in missing AI recap pictures",
+    "body": "When you include KT Stats, AI recaps use Kyle’s pictures for players who have no face photo or AI character in your account. Your own pictures always take priority."
+  },
+  {
+    "id": "ios-2026-12-19-compact-standings",
+    "date": "2026-12-19",
+    "subject": "iPhone: Compact standings at larger text sizes",
+    "body": "Today’s Stats and Standings keep the color-coded table at every standard text size. At accessibility sizes, each player’s stats appear below their name for easier reading."
+  },
+  {
     "id": "ios-2026-12-15-recap-style-instructions",
     "date": "2026-12-15",
     "subject": "iPhone: A clearer way to remake a summary",

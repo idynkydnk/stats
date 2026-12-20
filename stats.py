@@ -2569,8 +2569,8 @@ def _roster_players_for_games(game_ids, game_type):
     return _ordered_email_image_players(players)
 
 
-def build_ai_recap_roster_cards(player_names):
-    """Player photo/traits cards for the AI recap roster review step."""
+def build_ai_roster_cards(player_names):
+    """Build editable player cards in the creator's own account."""
     if not player_names:
         return []
     rows = []
@@ -2579,6 +2579,24 @@ def build_ai_recap_roster_cards(player_names):
         if row:
             rows.append(row)
     return build_player_list_cards(rows)
+
+
+def build_ai_recap_roster_cards(player_names):
+    """Show the same pictures on the recap roster that the illustration will use."""
+    from recap_pictures import recap_picture_fallbacks
+
+    cards = build_ai_roster_cards(player_names)
+    fallbacks = recap_picture_fallbacks([card['name'] for card in cards])
+    for card in cards:
+        picture = fallbacks.get(card['name'])
+        if picture:
+            card.update(
+                photoUrl=url_for('static', filename=picture['photo']) if picture['photo'] else None,
+                faceFocus=picture['focus'],
+                aiImageUrl=_cache_busted_static_url(picture['character']),
+                usesKTStatsPicture=True,
+            )
+    return cards
 
 
 @app.route('/select_ai_prompt/', methods=['POST'])
@@ -2970,7 +2988,7 @@ def create_flyer_roster():
 
     return render_template(
         'create_flyer_roster.html',
-        player_cards=build_ai_recap_roster_cards(payload['players']),
+        player_cards=build_ai_roster_cards(payload['players']),
         flyer=payload,
         season_name=next((season['name'] for season in form_kwargs['seasons']
                           if season['id'] == payload.get('season_id')), ''),
@@ -3404,39 +3422,28 @@ def view_ai_recap(share_id):
 
     # Rebuild the group-scene prompt for the Remake picture panel when needed.
     if can_remake:
-        from email_content import build_scene_image_prompt
-
-        game_name = None
-        recap_location = ''
-        players = []
-        games_for_prompt = []
+        from email_content import build_scene_image_prompt, session_stats_for_illustration
+        remake_scene_prompt = (row.get('scene_prompt') or '').strip()
         try:
             game_ids = json.loads(row.get('game_ids_json') or '[]')
         except (json.JSONDecodeError, TypeError):
             game_ids = []
-        if game_ids:
+        if game_ids and not remake_scene_prompt:
             try:
                 from private_accounts import ai_account_context
                 with ai_account_context(app, _stats_db_path(), row.get('username') or ''):
                     games_for_prompt, players, game_name, recap_location = _load_games_and_players_for_recap(
                         game_type, game_ids,
                     )
+                    if players:
+                        remake_scene_prompt = build_scene_image_prompt(
+                            game_type, players, game_name=game_name,
+                            image_details=(row.get('image_details') or '').strip(),
+                            player_stats=session_stats_for_illustration(game_type, games_for_prompt),
+                            location=recap_location,
+                        )
             except Exception:
-                games_for_prompt, players, game_name, recap_location = [], [], None, ''
-
-        remake_scene_prompt = (row.get('scene_prompt') or '').strip()
-        if not remake_scene_prompt and players:
-            from email_content import session_stats_for_illustration
-            remake_scene_prompt = build_scene_image_prompt(
-                game_type,
-                players,
-                game_name=game_name,
-                image_details=(row.get('image_details') or '').strip(),
-                player_stats=session_stats_for_illustration(
-                    game_type, games_for_prompt,
-                ),
-                location=recap_location,
-            )
+                app.logger.warning('Could not rebuild recap picture prompt', exc_info=True)
 
     from email_content import ensure_recap_og_image
 

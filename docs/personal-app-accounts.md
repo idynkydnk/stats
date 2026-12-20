@@ -198,6 +198,13 @@ Personal accounts select games from their own database even when their browsing
 preferences include other users. Background generation keeps the submitting
 account's storage context; job pages and polling retain their ownership checks.
 
+When the creator includes KT Stats, the recap roster and illustration can use
+Kyle's pictures for a matching player who has no usable personal photo or AI
+character. A personal face photo takes priority over a KT character. Only the
+picture paths and face crop are borrowed. Edits, signature looks, contact
+details, games, and flyer pictures stay with the creator. Each background job
+checks the creator's current source selection and restrictions.
+
 Run `venv/bin/python -m unittest tests.test_personal_recap_creation` to check the
 web flow, personal game isolation, synchronous fallback, and job access.
 

@@ -146,7 +146,7 @@ class FlyerSeasonTests(unittest.TestCase):
             FileSystemLoader(str(ROOT / 'templates')),
         ])
         self.namespace['render_template'] = lambda name, **kw: render_template(name, base_template='test-base.html', **kw)
-        self.namespace['build_ai_recap_roster_cards'] = lambda names: [dict(name=name) for name in names]
+        self.namespace['build_ai_roster_cards'] = lambda names: [dict(name=name) for name in names]
         payload = dict(self.payload, season_id=self.season['id'])
         response = self.a.post('/create_flyer/', data=payload)
         soup = BeautifulSoup(response.data, 'html.parser')

@@ -1187,7 +1187,7 @@ window.PlayerPhotoManager = (function() {
     }
 
     function updateListAvatarPreview() {
-        if (!listAvatarWrap) return;
+        if (!listAvatarWrap || activeListCard?.querySelector('[data-kt-picture]')) return;
         var img = listAvatarWrap.querySelector('img.sr-crop-positioned-img');
         if (img && img.src) applyPhotoCrop(img, faceFocus, false);
     }
@@ -1270,6 +1270,13 @@ window.PlayerPhotoManager = (function() {
         return null;
     }
 
+    function clearBorrowedPictures(profile) {
+        profile.usesKTStatsPicture = false;
+        profile.photoUrl = null;
+        profile.aiImageUrl = null;
+        profile.faceFocus = { x: 50, y: 50, z: 1 };
+    }
+
     function updatePlayerCardProfile(name, updates) {
         var card = cardForPlayer(name);
         if (!card) return;
@@ -1277,6 +1284,11 @@ window.PlayerPhotoManager = (function() {
         if (!raw) return;
         try {
             var profile = JSON.parse(raw);
+            if (profile.usesKTStatsPicture && (updates?.photoUrl || updates?.aiImageUrl)) {
+                clearBorrowedPictures(profile);
+                card.querySelector('[data-kt-picture]')?.remove();
+                if (!updates.photoUrl) clearListAvatar(card.querySelector('.pl-avatar'), name);
+            }
             Object.keys(updates || {}).forEach(function(key) {
                 profile[key] = updates[key];
             });
@@ -1292,13 +1304,13 @@ window.PlayerPhotoManager = (function() {
         updatePlayerCardProfile(playerName, updates);
     }
 
-    function clearListAvatar() {
-        if (!listAvatarWrap) return;
-        var existing = listAvatarWrap.querySelector('.sr-avatar-crop-frame, .pl-avatar-frame, .pl-avatar-fallback');
+    function clearListAvatar(wrap = listAvatarWrap, name = playerName) {
+        if (!wrap) return;
+        var existing = wrap.querySelector('.sr-avatar-crop-frame, .pl-avatar-frame, .pl-avatar-fallback');
         if (!existing) return;
         var fb = document.createElement('div');
         fb.className = 'pl-avatar-fallback';
-        fb.textContent = playerName ? playerName.charAt(0) : '?';
+        fb.textContent = name ? name.charAt(0) : '?';
         existing.replaceWith(fb);
     }
 
@@ -1472,6 +1484,8 @@ window.PlayerPhotoManager = (function() {
         var raw = card.getAttribute('data-player-profile');
         if (!raw) return;
         var profile = JSON.parse(raw);
+        // KT pictures are for this recap. Edits always start with the owner's pictures.
+        if (profile.usesKTStatsPicture) clearBorrowedPictures(profile);
         activeListCard = card;
         profile.listAvatarWrap = card.querySelector('.pl-avatar');
         profile.listMetaEls = {
