@@ -8,6 +8,26 @@ class AppStatsSharingTests(unittest.TestCase):
     setUp = fixtures.PrivateAccountTests.setUp
     register = fixtures.PrivateAccountTests.register
 
+    def test_apple_association_is_public_even_with_stale_credentials(self):
+        from universal_links import register_universal_links
+        register_universal_links(self.app)
+        for headers in ({'Authorization': 'Bearer expired'}, {'X-Stats-Preview': '1'}):
+            response = self.a.get('/.well-known/apple-app-site-association', headers=headers)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn('applinks', response.json)
+
+    def test_signed_in_reader_opens_shared_view_without_changing_its_own(self):
+        self.add_stats_route()
+        sender = self.register(self.a, 'alice')
+        reader = self.register(self.b, 'bob')
+        self.a.post('/api/games', headers=sender, json={'name': 'Alice game'})
+        self.b.post('/api/games', headers=reader, json={'name': 'Bob game'})
+        view = self.a.get('/api/account/stats-share?owned=1', headers=sender).json['view']
+        response = self.b.get('/stats/2026/?view=' + view, headers=reader)
+        self.assertEqual(response.json, ['Alice game'])
+        own = self.b.get('/api/account/stats-share?owned=1', headers=reader).json['view']
+        self.assertEqual(self.b.get('/stats/2026/?view=' + own, headers=reader).json, ['Bob game'])
+
     def add_stats_route(self):
         def stats(year):
             with connect_data(self.path) as conn:

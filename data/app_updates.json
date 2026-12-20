@@ -1,5 +1,11 @@
 [
   {
+    "id": "ios-2026-12-19-shared-links",
+    "date": "2026-12-19",
+    "subject": "iPhone: Open shared Stats links in the app",
+    "body": "Tap a shared link to open stats, games, player pages, AI recaps, flyers, or seasons in Stats. Shared filters stay with the link, and people without the app can still use the website."
+  },
+  {
     "id": "ios-2026-12-19-more-shortcuts",
     "date": "2026-12-19",
     "subject": "iPhone: AI Recaps and Flyers at the top of More",

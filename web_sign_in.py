@@ -156,7 +156,7 @@ def register_web_sign_in(app, service, site_path):
         if (request.method == 'GET' and request.endpoint and
                 request.endpoint not in {'login', 'logout', 'static', 'privacy_policy',
                                          'support_page', 'community_guidelines', 'personal_links',
-                                         'privacy_settings', 'report_content_page'} and
+                                         'privacy_settings', 'report_content_page', 'apple_app_site_association'} and
                 not request.path.startswith('/api/') and
                 'text/html' in request.headers.get('Accept', '') and enrollment_user()):
             session['email_login_next'] = safe_login_next(request.full_path.rstrip('?'))

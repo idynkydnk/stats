@@ -1806,7 +1806,7 @@ def _save_ai_prompt_log(payload, prompt_style, custom_prompt, game_ids, username
 @app.before_request
 def reject_removed_user_session():
     """Expire existing browser sessions for removed or deactivated accounts."""
-    if request.endpoint in {'static', 'image_preview', 'personal_links'}:
+    if request.endpoint in {'static', 'image_preview', 'personal_links', 'apple_app_site_association'}:
         return
     if session.get('logged_in'):
         username = session.get('username')
@@ -7633,6 +7633,8 @@ from policy_pages import register_policy_pages
 register_policy_pages(app, __import__(__name__))
 from personal_links import register_personal_links
 register_personal_links(app)
+from universal_links import register_universal_links
+register_universal_links(app)
 from template_delivery import register_template_delivery
 register_template_delivery(app)
 
