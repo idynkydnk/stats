@@ -54,3 +54,69 @@ for (const id of ['winner_score', 'winner1_score', 'winner15_score']) {
     assert.deepEqual(shown, [], 'Late results must not reopen a blurred dropdown');
 }
 console.log('Winner score typing, clearing, dynamic fields, and delayed responses passed.');
+
+// Ping pong normally has individual scores, but some accounts use team scores.
+const fields = {};
+for (const id of ['game_name', 'score_type', 'winner1_score', 'loser1_score', 'winner_score',
+                  'loser_score', 'is_tie', 'game_type', 'winner2-entry', 'loser2-entry', 'comment']) {
+    fields[id] = {id, name: id, value: '', style: {display: 'none'}};
+}
+Object.assign(context, {winnerCount: 1, loserCount: 1, isOneOnOne: false});
+context.document.getElementById = id => fields[id];
+vm.runInContext(html.slice(html.indexOf('function playerEntryRowVisible('), html.indexOf('function ensurePlayerRowCountFromLastGame(')), context);
+vm.runInContext(html.slice(html.indexOf('function getNextFocusAfterPlayer('), html.indexOf("setupPlayerAutocomplete(document.getElementById('winner1')")), context);
+fields.game_name.value = '  PING pong ';
+for (const type of ['individual', 'team']) {
+    fields.score_type.value = type;
+    const winner = fields[type === 'individual' ? 'winner1_score' : 'winner_score'];
+    const loser = fields[type === 'individual' ? 'loser1_score' : 'loser_score'];
+    assert.equal(context.getNextFocusAfterPlayer('winner1'), 'loser1');
+    assert.equal(context.getNextFocusAfterPlayer('loser1'), winner.id);
+    assert.equal(context.getNextFieldAfterScore(winner), loser);
+    context.document.activeElement = winner;
+    context.openCommonScoreDropdown(winner);
+    assert.deepEqual(shown, [11], '11 is available before game history loads');
+    const history = pending;
+    winner.value = '11';
+    context.document.activeElement = loser;
+    context.openCommonScoreDropdown(loser);
+    history({winner_individual_scores: [15], loser_individual_scores: [5, 10], loser_scores: [10, 9]});
+    assert.deepEqual(shown, [9,8,7,6,5,4,3,2,1,0]);
+    winner.value = '15';
+    context.openCommonScoreDropdown(loser);
+    assert.equal(shown[0], 13);
+    assert.equal(shown.at(-1), 0);
+    winner.value = '';
+    context.openCommonScoreDropdown(loser);
+    assert.deepEqual(shown, []);
+}
+fields.score_type.value = 'individual';
+fields.is_tie.value = '1';
+assert.equal(context.getNextFocusAfterPlayer('winner1'), 'winner1_score');
+fields.is_tie.value = '0';
+context.winnerCount = 2;
+assert.equal(context.getNextFocusAfterPlayer('winner1'), 'winner1_score');
+context.winnerCount = 1;
+fields.game_name.value = 'Sequence';
+assert.equal(context.getNextFocusAfterPlayer('winner1'), 'winner1_score');
+console.log('Ping pong player order, countdown, and individual game defaults passed.');
+
+const edit = fs.readFileSync('templates/edit_other_game.html', 'utf8');
+const editContext = vm.createContext({
+    ...context, winnerCount: 1, loserCount: 1,
+    fetchCommonScoresThen() { assert.fail('Loser options should use the current winner score'); }
+});
+vm.runInContext(helper, editContext);
+vm.runInContext(edit.slice(edit.indexOf('let _currentScoreInput'), edit.indexOf('function getSelectedPlayers(')), editContext);
+fields.game_name.value = 'Ping pong';
+fields.common_score_dropdown = {style: {}};
+for (const type of ['individual', 'team']) {
+    fields.score_type.value = type;
+    fields[type === 'individual' ? 'winner1_score' : 'winner_score'].value = '12';
+    const loser = fields[type === 'individual' ? 'loser1_score' : 'loser_score'];
+    loser.getBoundingClientRect = () => ({bottom: 10, left: 10, width: 80});
+    editContext.document.activeElement = loser;
+    editContext.openCommonScoreDropdown(loser);
+    assert.deepEqual(shown, [10,9,8,7,6,5,4,3,2,1,0]);
+}
+console.log('Ping pong score corrections use the same countdown.');

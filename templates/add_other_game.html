@@ -63,6 +63,7 @@
             max-height: 300px;
             overflow-y: auto;
         }
+        #common_score_dropdown { min-width: 120px; left: auto; width: 100%; z-index: 1000; }
         .autocomplete-list div {
             padding: 12px 16px;
             cursor: pointer;
@@ -321,8 +322,8 @@
                     <button type="button" class="sr-clear-btn" id="clear-form-btn"><i class="fas fa-eraser"></i> Clear form</button>
                 </div>
             </form>
-            <!-- Shared score dropdown for any score field (team or individual); positioned via JS -->
-            <div id="common_score_dropdown" class="autocomplete-list" style="display: none; position: fixed; z-index: 1000;"></div>
+            <!-- Moved into the active score field's wrapper. -->
+            <div id="common_score_dropdown" class="autocomplete-list"></div>
         </div>
 
         {% if todays_stats %}
@@ -414,7 +415,7 @@
 <script src="{{ url_for('static', filename='js/other-game-outcomes.js', v='20261021') }}"></script>
 <script>{{ inline_stats_script }}</script>
 <script src="{{ url_for('static', filename='js/player-suggestions.js', v='20261009') }}"></script>
-<script src="{{ url_for('static', filename='js/score-suggestions.js', v='20261012') }}"></script>
+<script src="{{ url_for('static', filename='js/score-suggestions.js', v='20261221') }}"></script>
 <script>
 // Set user timezone so game timestamps use correct local time (including DST)
 (function() {
@@ -476,10 +477,13 @@ function showScoreList(listEl, scores) {
         listEl.appendChild(div);
     });
     listEl.style.display = (scores && scores.length) ? 'block' : 'none';
+    listEl.scrollTop = 0;
 }
 
 // Shared score dropdown for ALL score fields (team + individual, including dynamic)
 let _currentScoreInput = null;
+// A dynamic player row may be removed while it holds the dropdown.
+const scoreDropdown = document.getElementById('common_score_dropdown');
 function isScoreField(el) {
     if (!el || el.tagName !== 'INPUT') return false;
     if (el.id === 'winner_score' || el.id === 'loser_score') return true;
@@ -494,6 +498,7 @@ function getNextFieldAfterScore(scoreInput) {
     const isWinner = isWinnerScoreField(scoreInput);
     if (isWinner) {
         if (id === 'winner_score') return document.getElementById('loser_score');
+        if (id === 'winner1_score' && separatePingPongScores()) return document.getElementById('loser1_score');
         const m = (name || id || '').match(/^winner(\d+)_score$/);
         const nextN = m ? parseInt(m[1], 10) + 1 : 2;
         const nextEl = document.getElementById('winner' + nextN);
@@ -511,51 +516,60 @@ function isVolleyballGame() {
     const gt = (document.getElementById('game_type') && document.getElementById('game_type').value || '').trim().toLowerCase();
     return gt === 'volleyball';
 }
-/** Volleyball team: loser score options from (winner_score - 2) down to 0 */
-function buildVolleyballTeamLoserScoresFromWinnerInput() {
-    const wsEl = document.getElementById('winner_score');
-    const ws = wsEl ? parseInt(wsEl.value, 10) : NaN;
-    if (!Number.isFinite(ws)) return null;
-    const scores = [];
-    for (let s = Math.max(0, ws - 2); s >= 0; s--) scores.push(s);
-    return scores;
+function separatePingPongScores() {
+    return isPingPongGame() && document.getElementById('score_type').value === 'individual'
+        && winnerCount === 1 && loserCount === 1;
 }
+
+// Keep the original field names and values when moving both scores below the players.
+function positionPingPongScores() {
+    const separate = separatePingPongScores();
+    for (const side of ['winner', 'loser']) {
+        const input = document.getElementById(side + '1_score');
+        const wrap = input.parentElement;
+        if (wrap.classList.contains('team-score-entry') === separate) continue;
+        wrap.classList.toggle('team-score-entry', separate);
+        wrap.classList.toggle('autocomplete', separate);
+        wrap.style.display = separate ? 'block' : '';
+        input.placeholder = separate ? (side === 'winner' ? 'Winner Score' : 'Loser Score') : 'Score';
+        if (separate) document.getElementById('winner-team-score').before(wrap);
+        else document.getElementById(side + '1-entry').appendChild(wrap);
+    }
+}
+
 function openCommonScoreDropdown(scoreInput) {
     _currentScoreInput = scoreInput;
     const isWinner = isWinnerScoreField(scoreInput);
     const scoreType = (document.getElementById('score_type') && document.getElementById('score_type').value) || 'individual';
     const useIndividual = (scoreType === 'individual');
+    const pingPong = isPingPongGame() && (!useIndividual || separatePingPongScores());
     function displayScores(scores) {
         if (_currentScoreInput !== scoreInput || document.activeElement !== scoreInput) return;
-        const list = document.getElementById('common_score_dropdown');
-        showScoreList(list, isWinner ? winnerScoreSuggestions(scoreInput.value, scores) : scores);
-        const rect = scoreInput.getBoundingClientRect();
-        list.style.top = (rect.bottom + 4) + 'px';
-        list.style.left = rect.left + 'px';
-        list.style.width = Math.max(rect.width, 120) + 'px';
-        list.style.display = (list.innerHTML ? 'block' : 'none');
+        // Anchor to the score field while the form scrolls and the keyboard opens.
+        const wrap = scoreInput.parentElement;
+        if (wrap && scoreDropdown.parentElement !== wrap) wrap.appendChild(scoreDropdown);
+        showScoreList(scoreDropdown, isWinner ? winnerScoreSuggestions(scoreInput.value, scores) : scores);
     }
     if (isWinner && (scoreInput.value || '').trim()) {
         displayScores([]);
         return;
     }
-    // Losing scores depend only on the entered winner score, never a network response.
-    if (!isWinner && !useIndividual && isVolleyballGame() && scoreInput.id === 'loser_score') {
-        const scores = buildVolleyballTeamLoserScoresFromWinnerInput();
+    if (!isWinner && pingPong) {
+        const winner = document.getElementById(useIndividual ? 'winner1_score' : 'winner_score');
+        displayScores(losingScoresFromWinner(winner.value) || []);
+        return;
+    }
+    const volleyballLoser = !isWinner && !useIndividual && isVolleyballGame() && scoreInput.id === 'loser_score';
+    if (volleyballLoser) {
+        const scores = losingScoresFromWinner(document.getElementById('winner_score').value);
         if (scores != null || isOneOnOne) { displayScores(scores || []); return; }
     }
+    if (pingPong) displayScores([11]);
     fetchCommonScoresThen(data => {
-        const winScores = useIndividual
-            ? (data.winner_individual_scores && data.winner_individual_scores.length ? data.winner_individual_scores : defaultIndividualScores)
-            : (data.winner_scores || defaultIndividualScores);
-        let loseScores = useIndividual
-            ? (data.loser_individual_scores && data.loser_individual_scores.length ? data.loser_individual_scores : defaultIndividualScores)
-            : (data.loser_scores || defaultIndividualScores);
-        if (!isWinner && !useIndividual && isVolleyballGame() && scoreInput.id === 'loser_score') {
-            const vbLoser = buildVolleyballTeamLoserScoresFromWinnerInput();
-            if (vbLoser != null) loseScores = vbLoser;
-        }
-        displayScores(isWinner ? winScores : loseScores);
+        const side = isWinner ? 'winner' : 'loser';
+        const scores = data[side + (useIndividual ? '_individual_scores' : '_scores')];
+        const choices = scores && (!useIndividual || scores.length) ? scores : defaultIndividualScores;
+        displayScores(pingPong ? pingPongWinnerScores(choices) : choices);
     });
 }
 
@@ -687,7 +701,6 @@ function ensurePlayerRowCountFromLastGame(wCount, lCount) {
 
 function applyGameInfo(data) {
     if (isOneOnOne) data = {...data, score_type: 'team', winner_count: 1, loser_count: 1};
-    if (data.score_type) setScoreType(data.score_type);
     const wCount = Math.max(1, parseInt(data.winner_count, 10) || 1);
     const lCount = Math.max(1, parseInt(data.loser_count, 10) || 1);
     document.querySelectorAll('#winners-container .player-entry').forEach(r => r.remove());
@@ -703,6 +716,8 @@ function applyGameInfo(data) {
     if (wCount >= 2) winnerCount = 2;
     if (lCount >= 2) loserCount = 2;
     ensurePlayerRowCountFromLastGame(wCount, lCount);
+    if (data.score_type) setScoreType(data.score_type);
+    else positionPingPongScores();
 
     const strictTeam22 = (wCount === 2 && lCount === 2 && data.score_type === 'team');
     if (strictTeam22) {
@@ -864,12 +879,20 @@ function setScoreType(value) {
         if (winTeam) winTeam.style.display = 'none';
         if (loseTeam) loseTeam.style.display = 'none';
     }
+    positionPingPongScores();
 }
+
+document.getElementById('is_tie').addEventListener('change', positionPingPongScores);
+document.getElementById('game_name').addEventListener('input', positionPingPongScores);
 
 // Focus chain follows last-game layout: e.g. 1 winner + 2 losers → winner1 → winner1_score → loser1 (skip hidden winner2).
 // Team / no scores: only visible winner2 / loser2 rows participate.
 function getNextFocusAfterPlayer(fieldId) {
     const scoreType = document.getElementById('score_type').value;
+    if (separatePingPongScores()) {
+        if (fieldId === 'winner1') return 'loser1';
+        if (fieldId === 'loser1') return 'winner1_score';
+    }
     const isTeam = scoreType === 'team';
     const isNone = scoreType === 'none';
     const w2vis = playerEntryRowVisible(document.getElementById('winner2-entry'));
@@ -926,9 +949,10 @@ document.addEventListener('focusin', function(e) {
 document.addEventListener('input', function(e) {
     if (isScoreField(e.target) && isWinnerScoreField(e.target)) openCommonScoreDropdown(e.target);
 });
-document.getElementById('common_score_dropdown')?.addEventListener('click', function(e) {
+scoreDropdown.addEventListener('click', function(e) {
     if (e.target.tagName === 'DIV' && e.target.dataset.value != null && _currentScoreInput) {
         _currentScoreInput.value = e.target.dataset.value;
+        updateClearVisibility(_currentScoreInput.parentElement);
         this.style.display = 'none';
         const nextEl = getNextFieldAfterScore(_currentScoreInput);
         if (nextEl) setTimeout(() => nextEl.focus(), 50);
@@ -937,7 +961,10 @@ document.getElementById('common_score_dropdown')?.addEventListener('click', func
 
 // Enter on any score field moves to next field
 document.addEventListener('keydown', function(e) {
-    if (e.key === 'Enter' && isScoreField(e.target)) {
+    if (e.key === 'Enter' && /^(winner|loser)1$/.test(e.target.id) && isPingPongGame()) {
+        e.preventDefault();
+        document.getElementById(getNextFocusAfterPlayer(e.target.id))?.focus();
+    } else if (e.key === 'Enter' && isScoreField(e.target)) {
         e.preventDefault();
         const next = getNextFieldAfterScore(e.target);
         if (next) next.focus();
@@ -948,6 +975,7 @@ function addWinner(opts) {
     const quiet = opts && opts.quiet;
     if (winnerCount >= 15) return;
     winnerCount++;
+    positionPingPongScores();
     const container = document.getElementById('winners-container');
     // Use the existing static winner2-entry when adding the second winner (avoids duplicate name="winner2" on submit)
     if (winnerCount === 2) {
@@ -1001,6 +1029,7 @@ function addLoser(opts) {
     const quiet = opts && opts.quiet;
     if (loserCount >= 15) return;
     loserCount++;
+    positionPingPongScores();
     // Use the existing static loser2-entry when adding the second loser (avoids duplicate name="loser2" on submit)
     if (loserCount === 2) {
         const entry = document.getElementById('loser2-entry');
@@ -1051,7 +1080,7 @@ function addLoser(opts) {
 }
 
 document.addEventListener('click', e => {
-    if (!e.target.closest('.autocomplete')) {
+    if (!e.target.closest('.autocomplete') && !isScoreField(e.target)) {
         document.querySelectorAll('.autocomplete-list').forEach(l => l.style.display = 'none');
     }
 });
@@ -1088,6 +1117,7 @@ function setupClearButtons() {
                 scoreTypeDisplay.blur();
             } else if (input) {
                 input.value = '';
+                if (input.id === 'game_name') positionPingPongScores();
                 input.setCustomValidity('');
                 input.blur();
             }
@@ -1119,7 +1149,9 @@ function attachClearToWrap(wrap) {
 setupClearButtons();
 
 // Clear form button: reset all fields and layout
-document.getElementById('clear-form-btn')?.addEventListener('click', function() {
+document.getElementById('clear-form-btn')?.addEventListener('click', function(event) {
+    // Keep the newly focused game list open when this click bubbles.
+    event.stopPropagation();
     const form = this.closest('form');
     if (!form) return;
     document.getElementById('game_name').value = '';

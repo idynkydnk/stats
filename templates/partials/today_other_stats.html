@@ -1,0 +1,50 @@
+{% for game_stats in today_stats_by_game %}
+{% set game_year = today_game_year|default(display_year|default(year)) %}
+{% set show_ties = game_stats.stats|selectattr(5)|list|length > 0 %}
+<section class="sr-table-section sr-game-card-section sr-leaderboard">
+    <div class="sr-card sr-card-compact">
+        <div class="sr-standings-header">
+            <h2 class="sr-card-title">
+                <a href="{{ url_for('game_name_stats_with_year', game_name=game_stats.game_name, year=game_year) }}">
+                    Today's {{ game_stats.game_name }} <i class="fas fa-chevron-right fa-xs" aria-hidden="true"></i>
+                </a>
+            </h2>
+            <span class="sr-standings-meta">{{ game_stats.game_count }} game{{ 's' if game_stats.game_count != 1 else '' }}</span>
+        </div>
+        <div class="sr-table-wrap">
+            <table class="sr-table sr-today-table" data-default-sort="winpct" data-default-dir="desc">
+                <thead>
+                    <tr>
+                        <th class="sr-numeric">#</th>
+                        <th data-column="player">Player</th>
+                        <th data-sort="wins" class="sr-numeric">W <span class="sr-sort-arrow">▼</span></th>
+                        <th data-sort="losses" class="sr-numeric">L <span class="sr-sort-arrow">▼</span></th>
+                        {% if show_ties %}
+                        <th data-sort="ties" class="sr-numeric" title="Ties">T <span class="sr-sort-arrow">▼</span></th>
+                        {% endif %}
+                        <th data-sort="plusminus" class="sr-numeric">+/- <span class="sr-sort-arrow">▼</span></th>
+                        <th data-sort="winpct" class="sr-numeric">Win% <span class="sr-sort-arrow">▼</span></th>
+                        <th data-sort="games" class="sr-numeric">Games <span class="sr-sort-arrow">▼</span></th>
+                    </tr>
+                </thead>
+                <tbody id="today-stats-tbody-{{ loop.index }}">
+                    {% for player in game_stats.stats %}
+                    <tr>
+                        <td class="sr-rank {% if loop.index == 1 %}sr-rank-1{% elif loop.index == 2 %}sr-rank-2{% elif loop.index == 3 %}sr-rank-3{% endif %}" data-value="{{ loop.index }}">{{ loop.index }}</td>
+                        <td class="sr-player"><a href="{{ url_for('player_game_stats', year=game_year, game_name=game_stats.game_name, player_name=player[0]) }}">{{ player[0] }}</a></td>
+                        <td class="sr-numeric sr-win" data-value="{{ player[1] }}">{{ player[1] }}</td>
+                        <td class="sr-numeric sr-loss" data-value="{{ player[2] }}">{{ player[2] }}</td>
+                        {% if show_ties %}
+                        <td class="sr-numeric" data-value="{{ player[5]|default(0) }}">{{ player[5]|default(0) }}</td>
+                        {% endif %}
+                        <td class="sr-numeric" data-value="{{ player[4] }}">{% if player[4] > 0 %}+{% endif %}{{ player[4] }}</td>
+                        <td class="sr-numeric sr-winpct" data-value="{{ player[3] }}">{{ "%.0f"|format(player[3] * 100) }}%</td>
+                        <td class="sr-numeric" data-value="{{ player[1] + player[2] + (player[5]|default(0)) }}">{{ player[1] + player[2] + (player[5]|default(0)) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+{% endfor %}

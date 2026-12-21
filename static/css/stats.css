@@ -325,6 +325,13 @@ input[type=number] {
     margin: 0;
 }
 
+.sr-standings-header .sr-card-title a {
+    color: var(--sr-accent);
+    text-decoration: none;
+}
+
+.sr-standings-header .sr-card-title a:hover { text-decoration: underline; }
+
 .sr-card-compact {
     padding: 14px;
 }
@@ -1854,6 +1861,9 @@ html.sr-player-pinned .sr-player-section .sr-mini-table thead th {
     .sr-table.sr-today-table tr {
         display: grid;
         grid-template-columns: 24px minmax(0, 1fr) 32px 32px 44px 46px 50px;
+    }
+    .sr-table.sr-today-table:has(th[data-sort="ties"]) tr {
+        grid-template-columns: 24px minmax(0, 1fr) 32px 32px 32px 44px 46px 50px;
     }
     .sr-table.sr-today-table:has(th[data-sort="rating"]) tr {
         grid-template-columns: 24px minmax(0, 1fr) 52px 32px 32px 44px 46px 50px;

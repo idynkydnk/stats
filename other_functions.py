@@ -926,6 +926,14 @@ def todays_other_stats_by_game():
     result.sort(key=lambda group: -group['game_count'])
     return result
 
+
+def todays_other_stats_for_home():
+    """Show the Other section's sessions alongside doubles on the Stats home screen."""
+    from one_on_one import canonical_format
+    return [block for block in todays_other_stats_by_game()
+            if block['stats'] and block['game_name'] and not canonical_format(block['game_name'])]
+
+
 def other_winning_scores():
     scores = [11,12,13]
     return scores

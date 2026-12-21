@@ -13,7 +13,8 @@ const context = {
     setupAutocomplete: (_, __, callback) => {select = callback;},
     fetch: url => { requests.push(url); return new Promise(resolve => {resolveInfo = resolve;}); },
     window: {location: {href: ''}},
-    document: {getElementById: id => id === 'game_type' ? type : ({addEventListener: () => {}})},
+    document: {getElementById: id => id === 'game_type' ? type : ({addEventListener() {}, focus() {}})},
+    refreshGamePlayers() {}, fetchCommonScoresThen() {},
     applyGameInfo: data => {applied = data;}, updateClearVisibility: () => {}, setTimeout: () => {},
 };
 vm.runInNewContext(source, context);
@@ -48,6 +49,6 @@ setImmediate(() => {
     assert.equal(field.value, 'New lefty format');
     assert.equal(field.validationMessage, '');
     assert.equal(type.value, 'Volleyball');
-    assert.equal(requests.at(-1), '/api/other_game_info/New%20lefty%20format');
+    assert.equal(requests.length, requestsBeforeVollis + 1, '1v1 presets and custom formats skip the layout lookup');
     console.log('Known defaults apply immediately; unknown games fetch; stale responses are ignored.');
 });

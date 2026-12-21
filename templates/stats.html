@@ -22,7 +22,7 @@
         <section class="sr-table-section sr-leaderboard">
             <div class="sr-card sr-card-compact">
                 <div class="sr-standings-header">
-                    <h2 class="sr-card-title">Today's Stats</h2>
+                    <h2 class="sr-card-title">Today's {{ 'Doubles' if today_stats_by_game else 'Stats' }}</h2>
                     <span class="sr-standings-meta">{{ today_games|length }} game{{ 's' if today_games|length != 1 else '' }}</span>
                 </div>
                 <details class="sr-rating-help">
@@ -64,6 +64,10 @@
             </div>
         </section>
         {% endif %}
+
+        {% with today_game_year='All years' %}
+            {% include 'partials/today_other_stats.html' %}
+        {% endwith %}
 
         <section class="sr-table-section sr-leaderboard">
             <div class="sr-card sr-card-compact">

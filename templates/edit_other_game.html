@@ -286,6 +286,7 @@
         </div>
 {% endblock %}
 {% block extra_js %}
+<script src="{{ url_for('static', filename='js/score-suggestions.js', v='20261221') }}"></script>
 <script src="{{ url_for('static', filename='js/other-game-outcomes.js', v='20261021') }}"></script>
 <script>
 const allPlayers = Array.from(document.getElementById('players').options).map(o => o.value);
@@ -326,6 +327,7 @@ function showScoreList(listEl, scores) {
         listEl.appendChild(div);
     });
     listEl.style.display = (scores && scores.length) ? 'block' : 'none';
+    listEl.scrollTop = 0;
 }
 
 let _currentScoreInput = null;
@@ -340,20 +342,27 @@ function openCommonScoreDropdown(scoreInput) {
     const isWinner = scoreInput.id === 'winner_score' || /^winner\d*_score$/.test(scoreInput.name || scoreInput.id || '');
     const scoreType = (document.getElementById('score_type') && document.getElementById('score_type').value) || 'individual';
     const useIndividual = (scoreType === 'individual');
-    fetchCommonScoresThen(data => {
+    const pingPong = isPingPongGame() && (!useIndividual || (winnerCount === 1 && loserCount === 1));
+    function displayScores(scores) {
+        if (_currentScoreInput !== scoreInput || document.activeElement !== scoreInput) return;
         const list = document.getElementById('common_score_dropdown');
-        const winScores = useIndividual
-            ? (data.winner_individual_scores && data.winner_individual_scores.length ? data.winner_individual_scores : defaultIndividualScores)
-            : (data.winner_scores || defaultIndividualScores);
-        const loseScores = useIndividual
-            ? (data.loser_individual_scores && data.loser_individual_scores.length ? data.loser_individual_scores : defaultIndividualScores)
-            : (data.loser_scores || defaultIndividualScores);
-        showScoreList(list, isWinner ? winScores : loseScores);
+        showScoreList(list, scores);
         const rect = scoreInput.getBoundingClientRect();
         list.style.top = (rect.bottom + 4) + 'px';
         list.style.left = rect.left + 'px';
         list.style.width = Math.max(rect.width, 120) + 'px';
         list.style.display = (list.innerHTML ? 'block' : 'none');
+    }
+    if (pingPong && !isWinner) {
+        const winner = document.getElementById(useIndividual ? 'winner1_score' : 'winner_score');
+        displayScores(losingScoresFromWinner(winner.value) || []);
+        return;
+    }
+    fetchCommonScoresThen(data => {
+        const side = isWinner ? 'winner' : 'loser';
+        const scores = data[side + (useIndividual ? '_individual_scores' : '_scores')];
+        const choices = scores?.length ? scores : defaultIndividualScores;
+        displayScores(pingPong ? pingPongWinnerScores(choices) : choices);
     });
 }
 
@@ -539,7 +548,7 @@ function showExtraPlayers() {
 }
 
 document.addEventListener('click', e => {
-    if (!e.target.closest('.autocomplete')) {
+    if (!e.target.closest('.autocomplete') && !isScoreField(e.target)) {
         document.querySelectorAll('.autocomplete-list').forEach(l => l.style.display = 'none');
     }
 });

@@ -206,6 +206,14 @@ def _other_ranking(row, today=False):
     return out
 
 
+def _today_other_block(block):
+    return {
+        'game_name': block.get('game_name'),
+        'game_count': block.get('game_count'),
+        'stats': [_other_ranking(r, today=True) for r in (block.get('stats') or [])],
+    }
+
+
 def _doubles_game_dict(row):
     S = _S()
     return S._api_game_row_to_dict(row)
@@ -380,6 +388,11 @@ def register_ios_api(app):
         rare = rare_stats_per_year(display_year, minimum_games)
         today = todays_stats()
         today_games = todays_games()
+        other_today = []
+        if (request.args.get('include_other_today') == '1' and not request.args.get('view')
+                and request.args.get('shared_link') != '1'):
+            from other_functions import todays_other_stats_for_home
+            other_today = [_today_other_block(block) for block in todays_other_stats_for_home()]
         return jsonify({
             'year': year,
             'display_year': display_year,
@@ -390,6 +403,7 @@ def register_ios_api(app):
             'rare_stats': [_ranking(r) for r in (rare or [])],
             'today_stats': [_ranking(r, rating_key='plus_minus') for r in (today or [])],
             'today_game_count': len(today_games or []),
+            'today_stats_by_game': other_today,
         })
 
     @app.route('/api/doubles/players/<path:name>')
@@ -750,11 +764,7 @@ def register_ios_api(app):
         for block in (today_by_game or []):
             if request.args.get('one_on_one') == '1' and __import__('one_on_one').canonical_format(block.get('game_name')):
                 continue
-            today_json.append({
-                'game_name': block.get('game_name'),
-                'game_count': block.get('game_count'),
-                'stats': [_other_ranking(r, today=True) for r in (block.get('stats') or [])],
-            })
+            today_json.append(_today_other_block(block))
         return jsonify({
             'year': year,
             'display_year': display_year,

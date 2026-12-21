@@ -21,7 +21,8 @@ class StatsYearFallbackTests(unittest.TestCase):
             stats_per_year=lambda year, minimum: ['ranking'] if games_by_year.get(year) else [],
             active_location_filter=lambda: (location, False),
             rare_stats_per_year=Mock(return_value=[]),
-            todays_stats=lambda: [], todays_games=lambda: [],
+            todays_stats=lambda: [], todays_games=lambda: [], todays_other_stats_for_home=lambda: [],
+            request=Mock(args={}),
             render_template=lambda template, **context: context,
         )
         path = Path(__file__).resolve().parents[1] / 'stats.py'

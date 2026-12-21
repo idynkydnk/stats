@@ -62,7 +62,7 @@ class IOSBrowseNavigationTests(unittest.TestCase):
         previous = str(date.today().year - 1)
         app = Flask(__name__)
         namespace = {
-            'app': app, 'date': date, 'jsonify': jsonify,
+            'app': app, 'date': date, 'jsonify': jsonify, 'request': request,
             '_year_arg': lambda default: default, '_ranking': lambda *a, **k: {},
             'active_location_filter': active_location_filter,
         }

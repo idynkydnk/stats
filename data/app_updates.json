@@ -1,5 +1,17 @@
 [
   {
+    "id": "ios-2026-12-21-today-other-games",
+    "date": "2026-12-21",
+    "subject": "iPhone: See today’s ping pong results on Stats",
+    "body": "Games you play today under Other now appear above the doubles standings, even while your phone is syncing. Tap View full standings on a game’s card to see its all-time stats."
+  },
+  {
+    "id": "ios-2026-12-21-ping-pong-entry",
+    "date": "2026-12-21",
+    "subject": "iPhone: Pick both ping pong players before the scores",
+    "body": "Choose the winner, the loser, then their scores in that order. If the winner scored 11, the loser’s choices start at 9 and count down to 0."
+  },
+  {
     "id": "ios-2026-12-19-recap-reader-layout",
     "date": "2026-12-19",
     "subject": "iPhone: More room for recap pictures",

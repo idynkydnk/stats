@@ -1,6 +1,6 @@
 <div class="sr-standings-header">
     <div>
-        <h2 class="sr-card-title sr-hide-while-searching">Standings</h2>
+        <h2 class="sr-card-title sr-hide-while-searching">{{ 'Doubles standings' if today_stats_by_game else 'Standings' }}</h2>
         <div class="sr-standings-meta sr-hide-while-searching">
             {% if rare_stats %}
             {{ stats|length }} ranked · {{ minimum_games }} games to qualify

@@ -1973,7 +1973,8 @@ def stats(year):
         display_year=display_year,
         showing_previous_year=showing_previous_year,
         today_stats=today_stats,
-        today_games=today_games)
+        today_games=today_games,
+        today_stats_by_game=[] if request.args.get('view') else todays_other_stats_for_home())
 
 
 @app.route('/locations/', methods=['GET', 'POST'])
