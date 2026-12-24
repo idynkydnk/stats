@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Privacy and support{% endblock %} · Beach Volleyball Statistics</title>
-  <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}">
+  {% include 'partials/site_icons.html' %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/policy.css', v='20261021') }}">
 </head>
 <body>

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="color-scheme" content="dark light">
     <title>{{ error_title }} · Stats</title>
+    {% if url_for is defined %}{% include 'partials/site_icons.html' %}{% endif %}
     <style>
         :root { color-scheme: dark; --bg:#0b1219; --panel:#141e28; --text:#f1f6fa; --muted:#a8b7c5; --line:#2b3947; --accent:#6ee7c0; }
         @media (prefers-color-scheme:light) { :root { color-scheme:light; --bg:#f1f5f7; --panel:#fff; --text:#152635; --muted:#526575; --line:#dce5ea; --accent:#087d60; } }

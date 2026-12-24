@@ -24,7 +24,7 @@
     {% endif %}
     <meta name="twitter:title" content="{{ subject }}">
     <meta name="twitter:description" content="{{ og_description }}">
-    <link rel="icon" href="{{ url_for('static', filename='favicon.png', v='20261013-square-icon') }}" type="image/png">
+    {% include 'partials/site_icons.html' %}
     <script>{{ theme_bootstrap }}</script>
     {% if session.logged_in %}
     <style>{{ inline_site_styles }}</style>
