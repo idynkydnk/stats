@@ -14,7 +14,7 @@ def entry_player_names(site_path, ordered_names, username, admin=False, women_on
     """Keep recent names first, then append names from every enabled source."""
     paths = [private_database() or site_path]
     paths.extend(_database_path(site_path, source)
-                 for source in sources_for_user(site_path, username, admin)
+                 for source in sources_for_user(site_path, username, admin, selected_only=True)
                  if source['enabled'])
     paths = tuple(dict.fromkeys(str(Path(path).resolve()) for path in paths if Path(path).is_file()))
     if has_request_context() and request.method == 'GET':

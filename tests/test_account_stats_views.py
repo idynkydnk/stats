@@ -111,6 +111,8 @@ class StatsSourceAPITests(unittest.TestCase):
     def test_current_users_use_full_roster_names_and_kt_stays_unchanged(self):
         self.register(self.a, 'tyler')
         self.register(self.b, 'jen')
+        self.a.post('/api/games', json={'name': 'Tyler game'})
+        self.b.post('/api/games', json={'name': 'Jen game'})
         with sqlite3.connect(self.path) as conn:
             conn.execute('ALTER TABLE site_users ADD COLUMN player_name TEXT')
             conn.execute("UPDATE site_users SET player_name='tyler weston' WHERE username='tyler'")
@@ -129,6 +131,7 @@ class StatsSourceAPITests(unittest.TestCase):
         with patch('google.oauth2.id_token.verify_oauth2_token', return_value=claims):
             response = self.a.post('/api/auth/google', json={'id_token': 'verified'})
         owner = response.json['username']
+        self.a.post('/api/games', json={'name': 'Jamie game'})
         admin_headers = {'Authorization': 'Bearer shared-token'}
         payload = self.b.get('/api/account/stats-sources', headers=admin_headers).json
         source = next(s for s in payload['sources'] if s['owner'] == owner)
@@ -154,10 +157,13 @@ class StatsSourceAPITests(unittest.TestCase):
         self.assertTrue(payload['can_select_only'])
         self.assertEqual(payload['sources'][0], dict(owner='kyle', title='My stats (KT Stats)', enabled=True))
         admin.put('/api/account/stats-sources', headers=headers, json={'owner': 'bob', 'enabled': True})
+        self.b.delete('/api/games', headers=b)
         response = admin.put('/api/account/stats-sources', headers=headers,
                              json={'owner': 'ALICE', 'enabled': True, 'only': True})
         self.assertEqual(response.status_code, 200)
         self.assertEqual([s['owner'] for s in response.json['sources'] if s['enabled']], ['alice'])
+        # Bob was hidden when Kyle selected only Alice. A new game must not reselect him.
+        self.b.post('/api/games', headers=b, json={'name': 'Bob game'})
         rows = admin.get('/api/games', headers=headers).json['rows']
         self.assertEqual([r[1] for r in rows], ['Alice game'])
         self.assertGreater(rows[0][0], SOURCE_ID_STRIDE)
@@ -251,8 +257,6 @@ class StatsSourceAPITests(unittest.TestCase):
     def test_sharing_authorization_revocation_and_no_cross_account_edit(self):
         a = self.register(self.a, 'alice')
         b = self.register(self.b, 'bob')
-        apply_rollout_to_existing_users(self.path)
-        self.a.put('/api/account/stats-sharing', headers=a, json={'share_stats': False})
         self.a.post('/api/games', headers=a, json={'name': 'Alice'})
         self.b.post('/api/games', headers=b, json={'name': 'Bob'})
         self.assertEqual(self.b.put('/api/account/stats-sources', headers=b, json={'owner': 'alice', 'enabled': True}).status_code, 403)
@@ -267,11 +271,15 @@ class StatsSourceAPITests(unittest.TestCase):
         self.a.put('/api/account/stats-sharing', headers=a, json={'share_stats': False})
         rows = self.b.get('/api/games', headers={**b, 'X-Stats-Combined': '1'}).json['rows']
         self.assertNotIn('Alice', [r[1] for r in rows])
+        self.assertEqual([s['owner'] for s in self.b.get('/api/account/stats-sources', headers=b).json['sources']], ['kyle'])
+        self.assertEqual(self.b.put('/api/account/stats-sources', headers=b, json={'owner': 'alice', 'enabled': True}).status_code, 403)
         self.assertEqual(self.b.put('/api/account/stats-sources', headers=b, json={'owner': '/tmp/anything', 'enabled': True}).status_code, 403)
 
     def test_existing_defaults_are_applied_once_and_opt_out_survives_restart(self):
         a = self.register(self.a, 'alice')
         b = self.register(self.b, 'bob')
+        self.a.post('/api/games', headers=a, json={'name': 'Alice'})
+        self.b.post('/api/games', headers=b, json={'name': 'Bob'})
         self.a.put('/api/account/stats-sources', headers=a, json={'owner': 'kyle', 'enabled': False})
         apply_rollout_to_existing_users(self.path)
         for client, headers, other in [(self.a, a, 'bob'), (self.b, b, 'alice')]:
@@ -291,11 +299,13 @@ class StatsSourceAPITests(unittest.TestCase):
         self.assertFalse(account_for_user(self.path, 'alice')['show_starter_stats'])
         self.assertEqual([s['owner'] for s in self.b.get('/api/account/stats-sources', headers=b).json['sources']], ['kyle'])
 
-    def test_future_password_google_and_apple_users_only_get_kt(self):
+    def test_new_password_google_and_apple_users_can_choose_shared_accounts(self):
         a = self.register(self.a, 'dan')
-        self.register(self.b, 'tyler')
+        b = self.register(self.b, 'tyler')
         self.a.post('/api/games', headers=a, json={'name': 'Dan game'})
+        self.b.post('/api/games', headers=b, json={'name': 'Tyler game'})
         apply_rollout_to_existing_users(self.path)
+        self.b.put('/api/account/stats-sharing', headers=b, json={'share_stats': False})
         for provider in ('password', 'google', 'apple'):
             with self.subTest(provider=provider):
                 client = self.app.test_client()
@@ -314,22 +324,30 @@ class StatsSourceAPITests(unittest.TestCase):
                     self.assertEqual(response.status_code, 200, response.json)
                     username = response.json['username']
                     headers = {'Authorization': 'Bearer ' + response.json['token']}
-                # A restart and even a stale/forged selection must not grant access.
+                # An old preference cannot make an unshared account visible.
                 with sqlite3.connect(self.path) as conn:
-                    conn.execute('INSERT INTO account_stats_sources VALUES (?, ?, 1)', (username, 'dan'))
+                    conn.execute('INSERT INTO account_stats_sources VALUES (?, ?, 1)', (username, 'tyler'))
                 init_stats_views(self.path)
                 payload = client.get('/api/account/stats-sources', headers=headers).json
-                self.assertEqual(payload['sources'], [{'owner': 'kyle', 'title': 'KT Stats', 'enabled': True}])
+                self.assertEqual(payload['sources'], [
+                    {'owner': 'kyle', 'title': 'KT Stats', 'enabled': True},
+                    {'owner': 'dan', 'title': 'Dan’s stats', 'enabled': False},
+                ])
                 self.assertFalse(payload['share_stats'])
-                for owner in ('dan', 'tyler'):
-                    self.assertEqual(client.put('/api/account/stats-sources', headers=headers, json={'owner': owner, 'enabled': True}).status_code, 403)
+                self.assertEqual(client.put('/api/account/stats-sources', headers=headers,
+                                            json={'owner': 'tyler', 'enabled': True}).status_code, 403)
                 combined = {**headers, 'X-Stats-Combined': '1'}
                 self.assertEqual(client.get('/api/games', headers=combined).json['rows'], [[SOURCE_ID_STRIDE + 1, 'Shared player']])
+                self.assertEqual(client.put('/api/account/stats-sources', headers=headers,
+                                            json={'owner': 'dan', 'enabled': True}).status_code, 200)
                 client.put('/api/account/stats-sources', headers=headers, json={'owner': 'kyle', 'enabled': False})
-                self.assertEqual(client.get('/api/games', headers=combined).json['rows'], [])
+                rows = client.get('/api/games', headers=combined).json['rows']
+                self.assertEqual([row[1] for row in rows], ['Dan game'])
+                self.assertGreater(rows[0][0], SOURCE_ID_STRIDE)
 
-    def test_reused_username_does_not_inherit_existing_group_access(self):
+    def test_reused_username_does_not_inherit_selections_or_sharing(self):
         self.register(self.a, 'dan')
+        self.a.post('/api/games', json={'name': 'Dan game'})
         self.register(self.b, 'removed')
         apply_rollout_to_existing_users(self.path)
         with sqlite3.connect(self.path) as conn:
@@ -337,8 +355,53 @@ class StatsSourceAPITests(unittest.TestCase):
             conn.execute("DELETE FROM private_accounts WHERE username='removed'")
         headers = self.register(self.b, 'removed')
         payload = self.b.get('/api/account/stats-sources', headers=headers).json
-        self.assertEqual(payload['sources'], [{'owner': 'kyle', 'title': 'KT Stats', 'enabled': True}])
+        self.assertEqual([(s['owner'], s['enabled']) for s in payload['sources']], [('kyle', True), ('dan', False)])
         self.assertFalse(payload['share_stats'])
+
+    def test_first_and_last_saved_game_control_visibility_for_users_and_admin(self):
+        a = self.register(self.a, 'alice')
+        b = self.register(self.b, 'bob')
+        self.b.put('/api/account/stats-sharing', headers=b, json={'share_stats': True})
+        personal = provision_database(self.path, account_for_user(self.path, 'bob')['id'])
+        with sqlite3.connect(personal) as conn:
+            conn.executescript("""
+                INSERT INTO players VALUES (1, 'Roster only');
+                CREATE TABLE vollis_games (id INTEGER PRIMARY KEY);
+                CREATE TABLE other_games (id INTEGER PRIMARY KEY);
+            """)
+        admin = self.app.test_client()
+        path = '/api/account/stats-sources'
+
+        def check_owners(expected):
+            for viewer, headers in [(self.a, a), (admin, {'Authorization': 'Bearer shared-token'})]:
+                sources = viewer.get(path, headers=headers).json['sources']
+                self.assertEqual([s['owner'] for s in sources], expected)
+
+        # Bob has KT Stats enabled, but shared games and player profiles don't count.
+        check_owners(['kyle'])
+        choice = {'owner': 'bob', 'enabled': True}
+        self.assertEqual(self.a.put(path, headers=a, json=choice).status_code, 403)
+        for table in ('games', 'vollis_games', 'other_games'):
+            with self.subTest(table=table):
+                with sqlite3.connect(personal) as conn:
+                    conn.execute(f'INSERT INTO {table} (id) VALUES (1)')
+                check_owners(['kyle', 'bob'])
+                self.assertEqual(self.a.put(path, headers=a, json=choice).status_code, 200)
+                with sqlite3.connect(personal) as conn:
+                    conn.execute(f'DELETE FROM {table}')
+                check_owners(['kyle'])
+                self.assertEqual(self.a.put(path, headers=a, json=choice).status_code, 403)
+
+    def test_missing_source_is_skipped_without_creating_a_database(self):
+        from private_accounts import create_account
+        self.register(self.a, 'alice')
+        create_account(self.path, 'bob')
+        with sqlite3.connect(self.path) as conn:
+            conn.execute("UPDATE private_accounts SET share_stats=1 WHERE username='bob'")
+        account_id = account_for_user(self.path, 'bob')['id']
+        database = Path(os.environ['STATS_PRIVATE_DATA_DIR']) / (account_id + '.db')
+        self.assertEqual([s['owner'] for s in sources_for_user(self.path, 'alice')], ['kyle'])
+        self.assertFalse(database.exists())
 
     def test_admin_can_include_unshared_source_and_preferences_are_independent(self):
         a = self.register(self.a, 'alice')
@@ -560,11 +623,14 @@ class SharedStatsLinkTests(unittest.TestCase):
             FileSystemLoader(str(Path(__file__).resolve().parents[1] / 'templates')),
         ])
         self.own_game(self.a, 'alice')
+        self.register(self.b, 'bob')
+        self.b.put('/api/account/stats-sharing', json={'share_stats': True})
         admin = self.app.test_client()
         headers = {'Authorization': 'Bearer shared-token'}
         page = admin.get('/account/stats-sources/', headers=headers)
         self.assertIn('My stats (KT Stats)', page.text)
         self.assertIn('name="only_owner" value="alice"', page.text)
+        self.assertNotIn('value="bob"', page.text)
         with admin.session_transaction() as session:
             csrf = session['stats_sources_csrf']
         self.assertEqual(admin.post('/account/stats-sources/', data={'only_owner': 'alice'}).status_code, 400)
@@ -579,10 +645,19 @@ class SharedStatsLinkTests(unittest.TestCase):
         page = self.a.get('/account/stats-sources/')
         self.assertNotIn('name="only_owner"', page.text)
         self.assertIn('Your own games are always included.', page.text)
+        self.assertNotIn('value="bob"', page.text)
         with self.a.session_transaction() as session:
             csrf = session['stats_sources_csrf']
         self.assertEqual(self.a.post('/account/stats-sources/', data={
             'csrf': csrf, 'only_owner': 'kyle'}).status_code, 403)
+        self.assertEqual(self.a.post('/account/stats-sources/', data={
+            'csrf': csrf, 'owner': 'bob'}).status_code, 403)
+        self.b.post('/api/games', json={'name': 'bob game'})
+        page = self.a.get('/account/stats-sources/')
+        self.assertIn('name="owner" value="bob"', page.text)
+        response = self.a.post('/account/stats-sources/', data={
+            'csrf': csrf, 'owner': 'bob'}, follow_redirects=True)
+        self.assertEqual({r[1] for r in response.json['rows']}, {'alice game', 'bob game'})
 
     def test_tampering_and_writes_fail_without_falling_back(self):
         self.own_game(self.a, 'dan')

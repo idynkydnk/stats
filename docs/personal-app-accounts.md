@@ -7,18 +7,19 @@ usernames, active status, and sign-in tokens remain in the identity database.
 Tournaments are not part of personal storage or this migration.
 
 Stats to include changes a browsing preference, never stored game ownership.
-Kyle can include individual users as admin. A one-time startup migration captures
-the active existing users in `stats_source_group`, checks every source for them,
-and enables their sharing. Later restarts preserve each user's saved choices.
-Existing group members can include KT Stats and accounts whose owners share
-their stats. Revoking sharing immediately removes non-admin access even if a
-viewer previously selected it. New accounts, including Google and Apple sign-ups,
-can include only KT Stats, enabled by default, alongside their own games. They
-cannot discover or select Dan, Tyler, or other users through the source picker,
-even when those users share with the existing group. New accounts' own sharing
-starts off. Public visitors see only KT Stats unless given an explicit stats link.
-The group is captured before personal-database separation when needed; separation
-also applies the group's sharing default to newly created personal databases.
+Every signed-in user can include KT Stats and other active accounts that share
+their stats. Kyle can also include unshared accounts as admin. Personal accounts
+appear only while they have at least one saved Doubles, Vollis, or Other game
+of their own. Removing the last game hides the account. Blocks, suspensions,
+and sharing restrictions still apply before any saved choices are used.
+Revoking sharing immediately removes non-admin access through the picker and
+combined views. Public visitors see only KT Stats unless given a stats link.
+
+New accounts, including Google and Apple sign-ups, start with KT Stats enabled,
+other accounts unchecked, and their own sharing off. The original one-time
+migration uses `stats_source_group` only for initial defaults, including sharing
+when separating existing accounts into personal databases. Membership no longer
+determines who can browse shared stats. Restarts preserve saved choices.
 
 Combined views recalculate stats and ratings from the selected game histories.
 Games deliberately copied into another account can carry a shared game link.

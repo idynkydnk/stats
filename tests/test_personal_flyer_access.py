@@ -331,7 +331,6 @@ class PersonalFlyerAccessTests(unittest.TestCase):
         import email_content as content
         self.prepare_flyer_stats()
         with sqlite3.connect(self.path) as conn:
-            conn.execute("INSERT INTO stats_source_group VALUES ('alice')")
             conn.execute("UPDATE private_accounts SET share_stats=1 WHERE username='bob'")
         for kt_enabled, bob_enabled, shared, wins in [
             (True, True, True, 2),

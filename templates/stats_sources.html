@@ -12,7 +12,7 @@
 {% if can_select_only %}
 <p>Tap a name to show only that account’s stats. Use the checkboxes and Save choices to combine accounts, or uncheck My stats to leave yours out. Other accounts’ games are read-only here.</p>
 {% else %}
-<p>Your own games are always included. Choose other databases to combine with yours for games, stats, and ratings. Their games stay in their own databases and are read-only here.</p>
+<p>Your own games are always included. Choose KT Stats or anyone who shares stats and has saved at least one game. You can view their games and include them in your stats and ratings, but you can’t edit them.</p>
 {% endif %}
 <form method="post">
 <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -27,8 +27,8 @@
 {% endif %}
 {% endfor %}
 {% if is_private %}
-<hr><p><label><input type="checkbox" name="share_stats" {% if share_stats %}checked{% endif %}> Let the existing group include my stats</label></p>
-<p>New accounts can include KT Stats only. Kyle can include your stats as the administrator. Turning sharing off removes your stats from other users’ combined views. Anyone with a link you copy to your own stats can still view them without signing in.</p>
+<hr><p><label><input type="checkbox" name="share_stats" {% if share_stats %}checked{% endif %}> Let anyone signed in include my stats</label></p>
+<p>When sharing is on, your name appears here for others once you save a game. Turning it off removes your stats from their combined views. Kyle can still include them as administrator. Anyone with a link you share to your own stats can still view them without signing in.</p>
 {% endif %}
 <button type="submit">Save choices</button>
 </form>

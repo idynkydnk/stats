@@ -266,8 +266,10 @@ class PersonalRecapAccessTests(unittest.TestCase):
         headers = self.register(self.a, 'alice')
         self.register(self.b, 'bob')
         # Sharing another user's stats must not add their recaps to this directory.
+        self.b.post('/api/games', json={'name': 'Bob game'})
         self.b.put('/api/account/stats-sharing', json={'share_stats': True})
-        self.a.put('/api/account/stats-sources', json={'owner': 'bob', 'enabled': True})
+        selected = self.a.put('/api/account/stats-sources', json={'owner': 'bob', 'enabled': True})
+        self.assertEqual(selected.status_code, 200)
         for enabled in [True, False, True]:
             response = self.a.put('/api/account/stats-sources', json={'owner': 'kyle', 'enabled': enabled})
             self.assertEqual(response.status_code, 200)

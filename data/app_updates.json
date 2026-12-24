@@ -1,5 +1,11 @@
 [
   {
+    "id": "ios-2026-12-24-shared-stats",
+    "date": "2026-12-24",
+    "subject": "iPhone: Choose anyone who shares stats",
+    "body": "Open More → Stats to include to add games from anyone who shares stats, even if you just signed up. When you turn on sharing, anyone signed in can include your stats once you’ve saved a game."
+  },
+  {
     "id": "ios-2026-12-23-turquoise-icon",
     "date": "2026-12-23",
     "subject": "iPhone: A new turquoise icon for Stats",

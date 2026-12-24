@@ -64,24 +64,37 @@ def init_stats_views(path):
         migrate(conn)
 
 
-def sources_for_user(path, username, admin=False):
+def _has_saved_games(path):
+    """Check the owner's own history without provisioning a missing database."""
+    try:
+        with closing(sqlite3.connect(Path(path).absolute().as_uri() + '?mode=ro', uri=True, timeout=0.2)) as conn:
+            tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            return any(conn.execute(f'SELECT 1 FROM {table} LIMIT 1').fetchone()
+                       for table in GAME_TABLES if table in tables)
+    except sqlite3.Error:
+        # A missing or unavailable account must not break everyone else's list.
+        return False
+
+
+def sources_for_user(path, username, admin=False, *, selected_only=False):
     """Resolve authorization before preferences; never accept client database paths."""
     from private_accounts import account_for_user
-    own = account_for_user(path, username) if username else None
+    if not username:
+        return []
+    own = account_for_user(path, username)
     with sqlite3.connect(path) as conn:
         conn.row_factory = sqlite3.Row
         display_names = database_display_names(conn)
         selected = {r['owner'].casefold(): bool(r['enabled']) for r in conn.execute(
-            'SELECT owner, enabled FROM account_stats_sources WHERE viewer=?', (username or '',))}
-        group_member = conn.execute('SELECT 1 FROM stats_source_group WHERE username=?',
-                                    (username or '',)).fetchone() is not None
+            'SELECT owner, enabled FROM account_stats_sources WHERE viewer=?', (username,))}
         rows = conn.execute('''SELECT a.rowid AS source_number, a.* FROM private_accounts a
             JOIN site_users u ON u.username=a.username COLLATE NOCASE WHERE u.active=1
             ORDER BY a.username COLLATE NOCASE''').fetchall()
     from content_safety import restricted_authors
-    restricted = restricted_authors(username or '')
+    restricted = restricted_authors(username)
     sources = []
-    if (username or '').casefold() == 'kyle':
+    if username.casefold() == 'kyle':
+        # Keep the own-stats control even when disabled to prevent a KT fallback.
         sources.append(dict(owner='kyle', title='My stats (KT Stats)', enabled=selected.get('kyle', True),
                             number=0, account_id=None))
     if own and 'kyle' not in restricted:
@@ -90,12 +103,18 @@ def sources_for_user(path, username, admin=False):
         owner = row['username']
         if owner.casefold() in restricted:
             continue
-        if username and owner.casefold() == username.casefold():
+        if owner.casefold() == username.casefold():
             continue
-        if not admin and (not group_member or not row['share_stats']):
+        if not admin and not row['share_stats']:
             continue
-        sources.append(dict(owner=owner, title=display_names[owner.casefold()] + "’s stats", enabled=selected.get(owner.casefold(), False),
-                            number=row['source_number'] + 1, account_id=row['id']))
+        enabled = selected.get(owner.casefold(), False)
+        # Ordinary stats requests only need to open selected personal databases.
+        if selected_only and not enabled:
+            continue
+        source = dict(owner=owner, title=display_names[owner.casefold()] + "’s stats", enabled=enabled,
+                      number=row['source_number'] + 1, account_id=row['id'])
+        if _has_saved_games(_database_path(path, source)):
+            sources.append(source)
     return sources
 
 
@@ -134,7 +153,7 @@ def recap_authors_for_viewer(site_path):
     username = account['username']
     authors = {username.casefold()}
     if any(source['owner'].casefold() == 'kyle' and source['enabled']
-           for source in sources_for_user(site_path, username)):
+           for source in sources_for_user(site_path, username, selected_only=True)):
         authors.add('kyle')
     return authors
 
@@ -249,7 +268,7 @@ def selected_stats_context():
         return
     from private_accounts import private_database
     site_path, is_admin = settings
-    sources = sources_for_user(site_path, username, is_admin(username))
+    sources = sources_for_user(site_path, username, is_admin(username), selected_only=True)
     if not _needs_stats_snapshot(sources):
         yield
         return
@@ -417,6 +436,16 @@ def register_stats_views(app, service, site_path):
                     share_stats=bool(own and own['share_stats']), is_private=bool(own),
                     can_select_only=username.casefold() == 'kyle')
 
+    def save_choices(conn, username, choices, only=False):
+        if only:
+            # A previously selected account may be hidden until it saves a game.
+            # It must not rejoin a view that Kyle switched to a single account.
+            conn.execute('UPDATE account_stats_sources SET enabled=0 WHERE viewer=?', (username,))
+            choices.setdefault('kyle', False)  # KT Stats defaults to on without a saved row.
+        conn.executemany('''INSERT INTO account_stats_sources VALUES (?, ?, ?)
+            ON CONFLICT(viewer,owner) DO UPDATE SET enabled=excluded.enabled''',
+            [(username, owner, int(enabled)) for owner, enabled in choices.items()])
+
     @app.before_request
     def combine_selected_stats():
         from private_accounts import private_database
@@ -465,7 +494,7 @@ def register_stats_views(app, service, site_path):
         if request.path.startswith('/api/') and request.headers.get('X-Stats-Owned') == '1' and request.headers.get('X-Stats-Combined') != '1' and request.headers.get('X-Stats-Preview') != '1':
             return prepared_stats(private_database() or site_path, [])
         username = current_user()
-        sources = sources_for_user(site_path, username, service.is_admin(username)) if username else []
+        sources = sources_for_user(site_path, username, service.is_admin(username), selected_only=True) if username else []
         if not request.path.startswith('/api/'):
             token = share_selection(username, sources)
             g.stats_share_available = bool(token)
@@ -522,7 +551,7 @@ def register_stats_views(app, service, site_path):
         username = current_user()
         if request.args.get('preview') == '1':
             username = None
-        sources = (sources_for_user(site_path, username, service.is_admin(username))
+        sources = (sources_for_user(site_path, username, service.is_admin(username), selected_only=True)
                    if username and request.args.get('owned') != '1' else [])
         token = share_selection(username, sources)
         if not token:
@@ -549,11 +578,7 @@ def register_stats_views(app, service, site_path):
             if owner is None:
                 return jsonify(error='This database is not shared with you.'), 403
             with sqlite3.connect(site_path) as conn:
-                if only:
-                    conn.executemany('INSERT INTO account_stats_sources VALUES (?, ?, 0) ON CONFLICT(viewer,owner) DO UPDATE SET enabled=0',
-                                     [(username, value) for value in available.values()])
-                conn.execute('INSERT INTO account_stats_sources VALUES (?, ?, ?) ON CONFLICT(viewer,owner) DO UPDATE SET enabled=excluded.enabled',
-                             (username, owner, int(body['enabled'])))
+                save_choices(conn, username, {owner: body['enabled']}, only=only)
                 if owner.casefold() == 'kyle':
                     conn.execute('UPDATE private_accounts SET show_starter_stats=? WHERE username=?', (int(body['enabled']), username))
         return jsonify(payload(username))
@@ -589,9 +614,8 @@ def register_stats_views(app, service, site_path):
             if chosen - {s['owner'] for s in available}:
                 return 'This database is not shared with you.', 403
             with sqlite3.connect(site_path) as conn:
-                for source in available:
-                    conn.execute('INSERT INTO account_stats_sources VALUES (?, ?, ?) ON CONFLICT(viewer,owner) DO UPDATE SET enabled=excluded.enabled',
-                                 (username, source['owner'], int(source['owner'] in chosen)))
+                save_choices(conn, username, {s['owner']: s['owner'] in chosen for s in available},
+                             only=only_owner is not None)
                 conn.execute('UPDATE private_accounts SET show_starter_stats=?, share_stats=? WHERE username=?',
                              (int('kyle' in chosen), int(request.form.get('share_stats') == 'on'), username))
             flash('Your choices were saved.', 'success')
