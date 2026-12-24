@@ -6,6 +6,13 @@
     <meta name="stats-timezone" content="{{ session.get('timezone', '') }}">
     {% if stats_today_date %}<meta name="stats-today-date" content="{{ stats_today_date }}">{% endif %}
     <title>{% block title %}Stats{% endblock %}</title>
+    {% if stats_share_available and not og_image_url %}
+    {% set og_image_url = (config.get('SITE_BASE_URL') or request.url_root).rstrip('/') ~ url_for('static', filename='images/stats-turquoise.png') %}
+    {% set og_image_type = 'image/png' %}
+    {% set og_image_size = 1024 %}
+    {% set og_image_alt = 'Stats logo with a black KT bucket hat and gold sunglasses on turquoise' %}
+    {% set og_type = 'website' %}
+    {% endif %}
     {% if og_image_url %}
     <meta property="og:type" content="{{ og_type or 'profile' }}">
     <meta property="og:title" content="{{ self.title() }}">
@@ -13,11 +20,12 @@
     <meta property="og:image" content="{{ og_image_url }}">
     <meta property="og:image:secure_url" content="{{ og_image_url }}">
     <meta property="og:image:type" content="{{ og_image_type or 'image/jpeg' }}">
-    <meta property="og:image:width" content="600">
-    <meta property="og:image:height" content="600">
+    <meta property="og:image:width" content="{{ og_image_size|default(600) }}">
+    <meta property="og:image:height" content="{{ og_image_size|default(600) }}">
     <meta property="og:image:alt" content="{{ og_image_alt or self.title() }}">
     <link rel="image_src" href="{{ og_image_url }}">
     <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="{{ self.title() }}">
     <meta name="twitter:image" content="{{ og_image_url }}">
     <meta name="twitter:image:alt" content="{{ og_image_alt or self.title() }}">
     {% if og_description %}

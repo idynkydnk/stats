@@ -1,5 +1,11 @@
+from pathlib import Path
+from struct import unpack
 import unittest
-from flask import jsonify
+
+from bs4 import BeautifulSoup
+from flask import jsonify, render_template
+from jinja2 import FileSystemLoader
+
 from private_accounts import connect_data
 from tests import test_private_accounts as fixtures
 
@@ -59,6 +65,46 @@ class AppStatsSharingTests(unittest.TestCase):
             with connect_data(self.path) as conn:
                 return jsonify([row[0] for row in conn.execute('SELECT winner1 FROM games')])
         self.app.add_url_rule('/stats/<year>/', 'stats', stats)
+
+    def test_shared_page_preview_uses_logo_unless_it_has_a_photo(self):
+        root = Path(__file__).resolve().parents[1]
+        self.app.config['SITE_BASE_URL'] = 'https://stats.example/'
+        self.app.static_folder = str(root / 'static')
+        self.app.jinja_loader = FileSystemLoader(root / 'templates')
+        self.app.url_build_error_handlers.append(lambda *args: '/stub')
+        self.app.jinja_env.globals.update(stats_location_url=lambda **kwargs: '/stub',
+                                         doubles_division_url=lambda division: '/stub',
+                                         other_navigation_groups=lambda: [])
+        self.app.jinja_env.filters['standings_records'] = list
+
+        @self.app.get('/stats/<year>/')
+        def stats(year):
+            return render_template('stats.html', base_template='base_guest.html', year=year,
+                                   doubles_label="Men's Doubles", stats=[], rare_stats=[])
+
+        @self.app.get('/player/<year>/')
+        def player_stats(year):
+            return render_template('base.html', og_image_url='https://stats.example/photo.jpg',
+                                   og_image_alt='Player photo')
+
+        page = self.a.get('/stats/2026/?division=open', follow_redirects=True)
+        head = BeautifulSoup(page.data, 'html.parser').head
+        image = 'https://stats.example/static/images/stats-turquoise.png'
+        for key, value in {'type': 'website', 'title': "2026 Men's Doubles Stats",
+                           'image': image, 'image:secure_url': image, 'image:type': 'image/png',
+                           'image:width': '1024', 'image:height': '1024'}.items():
+            self.assertEqual([m['content'] for m in head.select(f'meta[property="og:{key}"]')], [value])
+        self.assertEqual(head.select_one('meta[name="twitter:image"]')['content'], image)
+        with self.b.get('/static/images/stats-turquoise.png') as response:
+            self.assertEqual(response.mimetype, 'image/png')
+            self.assertEqual(unpack('>II', response.data[16:24]), (1024, 1024))
+
+        player = self.a.get('/player/2026/', follow_redirects=True)
+        head = BeautifulSoup(player.data, 'html.parser').head
+        self.assertEqual([m['content'] for m in head.select('meta[property="og:image"]')],
+                         ['https://stats.example/photo.jpg'])
+        self.assertEqual(head.select_one('meta[property="og:image:width"]')['content'], '600')
+        self.assertEqual(head.select_one('meta[property="og:type"]')['content'], 'profile')
 
     def test_personal_link_preserves_combined_sources_for_signed_out_recipient(self):
         self.add_stats_route()
