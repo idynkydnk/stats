@@ -1,0 +1,19 @@
+<nav class="sr-location-tree" aria-label="Filter stats by location">
+    <a href="{{ stats_location_url() }}" {% if not stats_location and not stats_missing_location %}aria-current="true"{% endif %}>All locations</a>
+    {% for node in navigation_location_tree recursive %}
+    <div class="sr-location-branch">
+        <div class="sr-location-row">
+            <a href="{{ stats_location_url(location=node.value) }}" {% if not stats_missing_location and stats_location|lower == node.value|lower %}aria-current="true"{% endif %}>{{ node.label }}</a>
+            {% if node.children %}
+            <button type="button" aria-label="Locations in {{ node.label }}" aria-expanded="false">
+                <span aria-hidden="true">›</span>
+            </button>
+            {% endif %}
+        </div>
+        {% if node.children %}
+        <div class="sr-location-children">{{ loop(node.children) }}</div>
+        {% endif %}
+    </div>
+    {% endfor %}
+    <a href="{{ stats_location_url(missing=true) }}" {% if stats_missing_location %}aria-current="true"{% endif %}>No location yet</a>
+</nav>

@@ -56,7 +56,8 @@ class GameLocationTests(unittest.TestCase):
                 game_id, game[0], 'A', 'B', 22, 'C', 'D', 20,
                 game[7], 'Updated score', 'tester', game_id,
             ), location=location)
-            self.assertEqual(conn.execute('SELECT location FROM games').fetchone()[0], location.strip())
+            self.assertEqual(conn.execute('SELECT location FROM games').fetchone()[0],
+                             'The Oasis, Dunedin, Florida, USA' if location else '')
         database_delete_game(conn, game_id)
         self.assertEqual(conn.execute('SELECT COUNT(*) FROM games').fetchone()[0], 0)
         conn.close()
@@ -91,7 +92,7 @@ class GameLocationTests(unittest.TestCase):
                 game_id, '2026-09-03 10:00:00', 'A', 11, 'B', 9,
                 '2026-09-03 11:00:00', game_id,
             ), location=location)
-            expected = 'The Oasis' if location is None else location.strip()
+            expected = 'The Oasis, Dunedin, Florida, USA' if location != '' else ''
             self.assertEqual(conn.execute('SELECT location FROM vollis_games').fetchone()[0], expected)
         conn.close()
 

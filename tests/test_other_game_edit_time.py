@@ -71,7 +71,7 @@ class OtherGameEditTimeTests(unittest.TestCase):
     def test_location_can_be_added_changed_cleared_and_retained(self):
         for fields, expected in (({'location': '  Beach  '}, 'Beach'),
                                  ({}, 'Beach'),
-                                 ({'location': 'The Oasis'}, 'The Oasis'),
+                                 ({'location': 'The Oasis'}, 'The Oasis, Dunedin, Florida, USA'),
                                  ({'location': ''}, '')):
             with self.subTest(fields=fields):
                 self.assertEqual(self.submit(**fields).status_code, 302)

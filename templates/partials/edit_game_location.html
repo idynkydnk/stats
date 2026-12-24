@@ -1,7 +1,18 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/edit-game-location.css') }}">
-<div class="autocomplete has-clear game-location{% if not location_value %} empty{% endif %}" data-locations="{{ locations|default([])|tojson|forceescape }}">
-    <input type="text" name="location" id="location" aria-label="Location" placeholder="Location (optional)" autocomplete="off" maxlength="160" value="{{ location_value }}">
-    <button type="button" class="clear-field-btn" title="Clear" aria-label="Clear location"><i class="fas fa-times"></i></button>
-    <div class="autocomplete-list" id="locationList"></div>
+<div class="game-location-field" data-venues="{{ (game_location_catalog|default({})).get('venues', [])|tojson|forceescape }}"
+     {% if new_game|default(false) %}data-account="{{ session.get('username', '') }}"{% endif %}>
+    <div class="autocomplete game-location{% if not location_value %} empty{% endif %}" id="location-wrap" data-locations="{{ locations|default([])|tojson|forceescape }}">
+        <input type="text" name="location" id="location" aria-label="Game location (optional)" placeholder="Place, town, state, country" autocomplete="off" maxlength="160" value="{{ location_value }}">
+        <button type="button" class="clear-field-btn" title="Clear" aria-label="Clear location"><i class="fas fa-times"></i></button>
+        <div class="autocomplete-list" id="locationList"></div>
+    </div>
+    <div class="location-actions" hidden>
+        {% if new_game|default(false) %}
+        <label><input type="checkbox" id="location-auto"> Auto-fill my location</label>
+        {% endif %}
+        <button type="button" id="location-find"><i class="fas fa-map-marker-alt" aria-hidden="true"></i> <span>Use my location</span></button>
+    </div>
+    <div class="location-status" role="status"></div>
+    <small class="location-credit" hidden>Uses your position with Photon and <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>. Only the label is saved with the game.</small>
 </div>
 <script src="{{ url_for('static', filename='js/edit-game-location.js') }}" defer></script>

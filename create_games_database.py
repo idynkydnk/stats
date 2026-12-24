@@ -1,5 +1,6 @@
 import os
 import sqlite3
+from game_locations import game_location
 from private_accounts import connect_data, data_path
 from sqlite3 import Error
 from player_identity import canonical_player_name
@@ -57,7 +58,7 @@ def create_game(conn, game):
         ('entered_timezone', game[9] if len(game) > 9 else None),
         ('updated_by', game[10] if len(game) > 10 else None),
         ('entered_by', game[10] if len(game) > 10 else None),
-        ('location', game[11] if len(game) > 11 else ''),
+        ('location', game_location(game[11]) if len(game) > 11 else ''),
         ('division', entry_division(game[10] if len(game) > 10 else None)),
     ]
     field_values = [
@@ -110,7 +111,7 @@ def database_update_game(conn, game, location=None):
         if 'location' not in columns:
             conn.execute('ALTER TABLE games ADD COLUMN location TEXT')
         conn.execute('UPDATE games SET location = ? WHERE id = ?',
-                     (location.strip(), game[-1]))
+                     (game_location(location), game[-1]))
     conn.commit()
     _update_player_last_played(conn, game[1], game[2], game[3], game[5], game[6])
 

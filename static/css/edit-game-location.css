@@ -24,3 +24,19 @@
 }
 .game-location .autocomplete-list div:last-child { border-bottom: none; }
 .game-location .autocomplete-list div:hover { background: var(--sr-accent-dim); color: var(--sr-accent); }
+.game-location-field { margin-bottom: 14px; }
+.game-location-field .game-location { margin-bottom: 2px; }
+.game-location-field .location-actions:not([hidden]) {
+    display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 0 10px;
+}
+.game-location-field .location-actions label, .game-location-field #location-find {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 40px;
+    margin: 0; padding: 0; font-size: 14px; font-weight: 500; cursor: pointer;
+}
+.game-location-field #location-auto { accent-color: var(--sr-accent); width: 17px; height: 17px; margin: 0; }
+.game-location-field #location-find { width: auto; border: none; background: transparent; color: var(--sr-accent); }
+.game-location-field .location-credit, .game-location-field .location-status {
+    font-size: 12px; line-height: 1.45; color: var(--sr-muted); overflow-wrap: anywhere;
+}
+.game-location-field .location-status:not(:empty) { margin: 0 0 4px; font-size: 14px; color: var(--sr-text); }
+.game-location-field .location-credit a { color: inherit; text-decoration: underline; }

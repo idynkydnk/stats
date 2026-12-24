@@ -1,5 +1,6 @@
 import os
 import sqlite3
+from game_locations import game_location
 from private_accounts import connect_data
 from sqlite3 import Error
 
@@ -45,7 +46,7 @@ def create_vollis_game(conn, game):
         ('game_date', game[0]), ('winner', game[1]), ('winner_score', game[2]),
         ('loser', game[3]), ('loser_score', game[4]), ('updated_at', game[5]),
         ('entered_timezone', game[6] if len(game) > 6 else None),
-        ('location', game[7] if len(game) > 7 else ''),
+        ('location', game_location(game[7]) if len(game) > 7 else ''),
         ('entered_by', game[8] if len(game) > 8 else None),
     ]
     fields = [(name, value) for name, value in fields if name in columns]
@@ -76,7 +77,7 @@ def database_update_vollis_game(conn, game, location=None):
         if 'location' not in columns:
             conn.execute('ALTER TABLE vollis_games ADD COLUMN location TEXT')
         conn.execute('UPDATE vollis_games SET location = ? WHERE id = ?',
-                     (location.strip(), game[-1]))
+                     (game_location(location), game[-1]))
     conn.commit()
 
 def database_delete_vollis_game(conn, game_id):

@@ -1,4 +1,5 @@
 import sqlite3
+from game_locations import game_location
 from private_accounts import connect_data, data_path
 from sqlite3 import Error
 from other_game_categories import canonical_other_category
@@ -81,6 +82,8 @@ def create_other_game(conn, game, is_tie=False):
     game = list(game)
     is_tie = parse_is_tie(is_tie)
     _validate_record_tie(BASE_INSERT_COLUMNS, game, is_tie)
+    location_index = BASE_INSERT_COLUMNS.index("location")
+    game[location_index] = game_location(game[location_index])
     game[BASE_INSERT_COLUMNS.index("game_type")] = canonical_other_category(game[BASE_INSERT_COLUMNS.index("game_type")])
     columns = {row[1] for row in conn.execute('PRAGMA table_info(other_games)').fetchall()}
     if 'location' not in columns:
@@ -120,7 +123,7 @@ def database_update_other_game(conn, game, is_tie=None, location=None):
         if 'location' not in columns:
             conn.execute('ALTER TABLE other_games ADD COLUMN location TEXT')
         conn.execute('UPDATE other_games SET location = ? WHERE id = ?',
-                     (location.strip(), game[-1]))
+                     (game_location(location), game[-1]))
     conn.commit()
 
 def database_delete_other_game(conn, game_id):

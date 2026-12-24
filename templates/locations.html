@@ -48,7 +48,7 @@
         <label><input type="checkbox" id="select-page"> Select this page ({{ games|length }})</label>
         <label id="select-all-label" hidden><input type="checkbox" name="selection_scope" value="all" id="select-all"> Select all {{ total_games }} matching games across all pages</label>
         <strong id="selection-count" aria-live="polite">0 selected</strong>
-        <label>Location <input id="new-location" name="location" list="saved-locations" maxlength="160" placeholder="Enter a location"></label>
+        <label>Location <input id="new-location" name="location" list="saved-locations" maxlength="160" placeholder="Place, town, state, country"></label>
         <datalist id="saved-locations">{% for place in navigation_locations %}<option value="{{ place }}">{% endfor %}</datalist>
         <button type="submit" class="sr-link-btn sr-link-btn-accent">Save selected games</button>
         <small class="sr-muted">Leave blank to clear the selected games’ locations.</small>

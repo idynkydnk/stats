@@ -5,6 +5,7 @@ queries (including ranking and aggregate queries) therefore use the same subset,
 without changing stored games or leaking a filter to another request.
 """
 from flask import has_request_context, request
+from game_locations import game_location
 
 STATS_ENDPOINTS = {
     'api_doubles_stats', 'api_doubles_player', 'api_doubles_list',
@@ -33,9 +34,15 @@ def filter_stats_connection(conn, table):
     if table not in {'games', 'vollis_games', 'other_games'}:
         raise ValueError('Unknown game table')
     clauses = []
-    if location or missing:
-        value = conn.execute('SELECT quote(?)', (location,)).fetchone()[0]
-        clauses.append("TRIM(COALESCE(location, ''))=''" if missing else f'TRIM(location)={value} COLLATE NOCASE')
+    if missing:
+        clauses.append("TRIM(COALESCE(location, ''))=''")
+    elif location:
+        # Bookmarks may still use the short label, including during migration.
+        value, legacy = conn.execute('SELECT quote(?), quote(?)', (game_location(location, historical=False), location)).fetchone()
+        # A parent matches only a whole trailing component. Treat %, _ and
+        # apostrophes literally and keep date/division filters on both cases.
+        clauses.append(f"""(TRIM(location) COLLATE NOCASE IN ({value}, {legacy})
+            OR substr(TRIM(location), -length(', ' || {value})) COLLATE NOCASE = ', ' || {value})""")
     from stats_date_filter import active_date_range
     selected = active_date_range()
     if selected:

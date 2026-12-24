@@ -63,7 +63,10 @@ import threading
 import time
 import random
 
+from game_locations import CATALOG as GAME_LOCATION_CATALOG
+
 app = Flask(__name__)
+app.jinja_env.globals['game_location_catalog'] = GAME_LOCATION_CATALOG
 from stats_date_filter import register_stats_date_filter
 register_stats_date_filter(app)
 from asset_delivery import register_asset_delivery
@@ -1257,6 +1260,7 @@ def other_navigation_groups():
 def inject_base_template():
     """Inject base template and admin flag for shared navigation."""
     from werkzeug.local import LocalProxy
+    from game_locations import game_location, location_tree
     from time_display import stats_today
     return {
         'base_template': 'base.html',
@@ -1268,7 +1272,8 @@ def inject_base_template():
         'doubles_division_url': doubles_division_url,
         'doubles_label': DIVISIONS[active_doubles_division() or entry_division()],
         'navigation_locations': LocalProxy(lambda: saved_game_locations()),
-        'stats_location': active_location_filter()[0],
+        'navigation_location_tree': LocalProxy(lambda: location_tree(saved_game_locations())),
+        'stats_location': game_location(active_location_filter()[0], historical=False),
         'stats_missing_location': active_location_filter()[1],
         'stats_location_url': stats_location_url,
         'is_admin_user': is_admin() if session.get('logged_in') else False,
@@ -1510,6 +1515,8 @@ if _stats_db_path() == '/home/Idynkydnk/stats/stats.db':
     correct_clearwater_may_2019(_stats_db_path())
     from migrations.correct_tyler_player_capitalization import migrate as correct_tyler_names
     correct_tyler_names(_stats_db_path())
+from migrations.format_game_locations import migrate as format_game_locations
+format_game_locations(_stats_db_path())
 from migrations.normalize_other_game_categories import normalize_other_game_categories
 with sqlite3.connect(_stats_db_path(), timeout=30) as category_conn:
     normalize_other_game_categories(category_conn)
@@ -1519,38 +1526,35 @@ init_players_photo_column()
 
 
 def _game_location_form_context():
-    """All saved locations, with Tyler's Oasis default or the last-used value."""
+    """Offer the last venue for manual reuse without assuming the player is still there."""
     from account_names import is_tyler_account
+    from game_locations import game_location
     username = session.get('username')
     user = adminfx.get_site_user(username) if username else None
-    last_location = 'The Oasis' if is_tyler_account(username, user) else adminfx.get_user_last_location(username)
-    locations = saved_game_locations()
-    if last_location:
-        locations = [last_location] + [
-            item for item in locations if item.casefold() != last_location.casefold()
-        ]
-    return {'last_location': last_location, 'locations': locations}
+    previous = 'The Oasis' if is_tyler_account(username, user) else adminfx.get_user_last_location(username)
+    locations = [game_location(item) for item in saved_game_locations()]
+    if previous:
+        first = game_location(previous)
+        locations = [first] + [item for item in locations if item.casefold() != first.casefold()]
+    return {'locations': locations}
 
 
 def _remember_game_location(location):
-    location = (location or '').strip()
+    from game_locations import game_location
     if location:
-        adminfx.remember_user_location(session.get('username'), location)
+        adminfx.remember_user_location(session.get('username'), game_location(location))
 
 
 def _new_game_location(location):
-    """Use Tyler's default for blank entries, including older iPhone clients."""
+    """Keep the legacy default for clients that omit location. Honor an explicit clear."""
     from account_names import is_tyler_account
-    location = (location or '').strip()
-    if location.casefold() in {'clearwater, florida', 'clearwater beach'}:
-        return 'Clearwater Beach'
-    if location:
-        return location
-    username = session.get('username') or ''
-    user = adminfx.get_site_user(username) if username else None
-    if is_tyler_account(username, user):
-        return 'The Oasis'
-    return ''
+    from game_locations import game_location
+    if location is None:
+        username = session.get('username') or ''
+        user = adminfx.get_site_user(username) if username else None
+        if is_tyler_account(username, user):
+            location = 'The Oasis'
+    return game_location(location)
 
 
 def player_photo_url_for(name):
@@ -1985,7 +1989,8 @@ def locations_page():
     endpoint = request.endpoint
     filters = {name: request.args.get(name, '').strip() for name in ('player', 'kind', 'start', 'end')}
     year = request.args.get('year', 'All years')
-    selected_location = request.args.get('location', '').strip()
+    from game_locations import game_location
+    selected_location = game_location(request.args.get('location'))
     missing = request.args.get('missing') == '1'
     if request.method == 'POST':
         if not session.get('logged_in'):
@@ -5438,7 +5443,7 @@ def api_doubles_update(game_id):
     winner_score = int(data.get('winner_score', get(4)))
     loser_score = int(data.get('loser_score', get(7)))
     comments = (data.get('comments') or get(9)).strip() if data.get('comments') is not None else str(get(9)).strip()
-    location = (data.get('location') or '').strip() if data.get('location') is not None else str(get(12)).strip()
+    location = data.get('location')
     if winner_score <= loser_score:
         return jsonify({'error': "winner_score must be greater than loser_score"}), 400
     if winner1 == winner2 or winner1 == loser1 or winner1 == loser2 or winner2 == loser1 or winner2 == loser2 or loser1 == loser2:
@@ -5453,11 +5458,8 @@ def api_doubles_update(game_id):
     updated_at = get_user_now()
     updated_by = session.get('username', 'unknown')
     before_row = adminfx.snapshot_row('doubles_game', game_id)
-    conn = sqlite3.connect(_api_get_db())
-    conn.execute('UPDATE games SET location = ? WHERE id = ?', (location, game_id))
-    conn.commit()
-    conn.close()
-    update_game(game_id, game_date, winner1, winner2, winner_score, loser1, loser2, loser_score, updated_at, comments, game_id, updated_by=updated_by)
+    update_game(game_id, game_date, winner1, winner2, winner_score, loser1, loser2, loser_score,
+                updated_at, comments, game_id, updated_by=updated_by, location=location)
     _remember_game_location(location)
     clear_stats_cache()
     update_kobs()

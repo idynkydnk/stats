@@ -16,6 +16,7 @@ async function check({savedZone = '', renderedDay = '2026-12-08', ok = true, pre
         Intl: {DateTimeFormat: () => ({resolvedOptions: () => ({timeZone: 'America/New_York'})})},
         document: {
             getElementById: () => null,
+            querySelectorAll: () => [],
             addEventListener: (event, callback) => { ready = callback; },
             querySelector: selector => selector.includes('stats-timezone')
                 ? {content: savedZone} : (renderedDay ? {content: renderedDay} : null),

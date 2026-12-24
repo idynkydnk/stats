@@ -35,9 +35,9 @@ class GameEditTimeTests(unittest.TestCase):
                 with closing(sqlite3.connect(database)) as conn, conn:
                     return conn.execute('SELECT * FROM games WHERE id=?', (game_id,)).fetchall()
 
-            def update_game(*args, updated_by=None):
+            def update_game(*args, updated_by=None, location=None):
                 with closing(sqlite3.connect(database)) as conn, conn:
-                    database_update_game(conn, (*args[:-1], updated_by, args[-1]))
+                    database_update_game(conn, (*args[:-1], updated_by, args[-1]), location=location)
 
             app = Flask(__name__)
             app.secret_key = 'test'

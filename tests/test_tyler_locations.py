@@ -69,17 +69,18 @@ class TylerLocationTests(unittest.TestCase):
         self.assertEqual(backfill_tyler_locations(self.conn),0)
         self.assertEqual([tuple(r) for r in self.conn.execute('SELECT * FROM games')],before)
 
-    def test_form_default_for_tyler_and_other_users(self):
+    def test_previous_location_is_a_suggestion_for_tyler_and_other_users(self):
         tree=ast.parse(Path('stats.py').read_text())
         node=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='_game_location_form_context')
         admin=types.SimpleNamespace(get_site_user=Mock(return_value={}),get_user_last_location=Mock(return_value='Beach'))
         namespace=dict(session={'username':'Tyler'},adminfx=admin,saved_game_locations=lambda:['Beach','The Oasis'])
         exec(compile(ast.Module(body=[node],type_ignores=[]),'stats.py','exec'),namespace)
-        self.assertEqual(namespace['_game_location_form_context'](),{'last_location':'The Oasis','locations':['The Oasis','Beach']})
+        self.assertEqual(namespace['_game_location_form_context'](),{'locations': [
+            'The Oasis, Dunedin, Florida, USA', 'Beach']})
         namespace['session']['username']='someone'
-        self.assertEqual(namespace['_game_location_form_context']()['last_location'],'Beach')
+        self.assertEqual(namespace['_game_location_form_context']()['locations'][0], 'Beach')
         admin.get_site_user.return_value={'player_name':'Tyler Weston'}
-        self.assertEqual(namespace['_game_location_form_context']()['last_location'],'The Oasis')
+        self.assertEqual(namespace['_game_location_form_context']()['locations'][0], 'The Oasis, Dunedin, Florida, USA')
 
 
 if __name__ == '__main__':

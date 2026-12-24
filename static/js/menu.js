@@ -70,3 +70,35 @@
         }
     });
 })();
+
+(() => {
+    for (const tree of document.querySelectorAll('.sr-location-tree')) {
+        const header = tree.closest('details.sr-header-location');
+        for (const button of tree.querySelectorAll('.sr-location-row button')) {
+            const row = button.parentElement;
+            const children = row.nextElementSibling;
+            function expand(open) {
+                children.hidden = !open;
+                button.setAttribute('aria-expanded', String(open));
+            }
+            function reset() { expand(!!children.querySelector('a[aria-current]')); }
+            reset();
+            button.addEventListener('click', () => expand(children.hidden));
+            row.addEventListener('pointerenter', event => {
+                if (event.pointerType === 'mouse') expand(true);
+            });
+            tree.closest('details')?.addEventListener('toggle', reset);
+        }
+        if (!header) continue;
+        const close = event => {
+            if (header.open && !header.contains(event.target)) header.open = false;
+        };
+        document.addEventListener('click', close);
+        document.addEventListener('focusin', close);
+        header.addEventListener('keydown', event => {
+            if (event.key !== 'Escape') return;
+            header.open = false;
+            header.querySelector('summary').focus();
+        });
+    }
+})();

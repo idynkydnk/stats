@@ -103,7 +103,7 @@ class TylerEnteredLocationsTests(unittest.TestCase):
 
 
 class TylerAPILocationTests(unittest.TestCase):
-    def test_each_api_save_defaults_blank_locations_and_preserves_explicit_venues(self):
+    def test_each_api_defaults_only_an_omitted_location_and_formats_explicit_venues(self):
         root = Path(__file__).resolve().parents[1]
         app = Flask(__name__)
         app.secret_key = 'test-only'
@@ -140,8 +140,9 @@ class TylerAPILocationTests(unittest.TestCase):
             with patch('player_functions.get_player_by_name', return_value=True), \
                  patch('vollis_functions.add_vollis_stats', write), patch('other_functions.add_other_stats', write):
                 for kind in ('doubles', 'vollis', 'other'):
-                    for supplied, expected in [(None, 'The Oasis'), ('', 'The Oasis'),
-                                               ('Mission Beach', 'Mission Beach'), ('Clearwater, Florida', 'Clearwater Beach')]:
+                    for supplied, expected in [(None, 'The Oasis, Dunedin, Florida, USA'), ('', ''),
+                                               ('Mission Beach', 'Mission Beach'),
+                                               ('Clearwater, Florida', "Frenchy's Rockaway Grill, Clearwater, Florida, USA")]:
                         with self.subTest(kind=kind, supplied=supplied):
                             data = dict(fields)
                             if supplied is not None:

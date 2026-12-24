@@ -74,12 +74,12 @@ class SavedGamePopupTests(unittest.TestCase):
                     self.assertEqual(self.render.call_args.kwargs['players'], ['Shared player'])
                     self.assertEqual(self.namespace['entry_player_names'].call_args.args[2], username)
 
-    def test_tyler_blank_locations_default_and_explicit_locations_survive(self):
+    def test_tyler_can_clear_or_choose_a_formatted_location(self):
         with self.client.session_transaction() as state:
             state['username'] = 'Tyler'
         for path in ('add_game', 'add_vollis_game', 'add_other_game'):
-            for supplied, expected in [('', 'The Oasis'), ('Mission Beach', 'Mission Beach'),
-                                       ('Clearwater, Florida', 'Clearwater Beach')]:
+            for supplied, expected in [('', ''), ('Mission Beach', 'Mission Beach'),
+                                       ('Clearwater, Florida', "Frenchy's Rockaway Grill, Clearwater, Florida, USA")]:
                 with self.subTest(path=path, supplied=supplied):
                     response = self.client.post('/' + path + '/', data=dict(self.fields, location=supplied))
                     self.client.get(response.location)

@@ -43,7 +43,7 @@
 {% for game in day.missing %}
 <label class="day-game"><input type="checkbox" name="games" value="{{ game.key }}" {% if day.suggestion %}checked{% endif %}><span>{{ game.game_date }} · {{ game.teams }} · {{ game.winner_score }}–{{ game.loser_score }}</span></label>
 {% endfor %}
-<div class="day-save"><label>Location <input name="location" value="{{ day.suggestion }}" list="day-locations" maxlength="160" required placeholder="Choose or enter a location"></label><button type="submit" class="sr-link-btn sr-link-btn-accent">Save selected games</button><span class="day-count" aria-live="polite"></span></div>
+<div class="day-save"><label>Location <input name="location" value="{{ day.suggestion }}" list="day-locations" maxlength="160" required placeholder="Place, town, state, country"></label><button type="submit" class="sr-link-btn sr-link-btn-accent">Save selected games</button><span class="day-count" aria-live="polite"></span></div>
 </form>
 </section>
 {% else %}<p>No unfinished days in this view. Try another category or year.</p>{% endfor %}

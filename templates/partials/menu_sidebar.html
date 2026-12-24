@@ -41,15 +41,8 @@
     <li class="sr-appearance">
         <details>
             <summary><i class="fas fa-map-marker-alt" aria-hidden="true"></i> Location</summary>
-            <div class="sr-appearance-controls">
-                <label for="menu-location">Location</label>
-                <select id="menu-location" onchange="window.location.href=this.value">
-                    <option value="{{ stats_location_url() }}" {% if not stats_location and not stats_missing_location %}selected{% endif %}>All locations</option>
-                    <option value="{{ stats_location_url(missing=true) }}" {% if stats_missing_location %}selected{% endif %}>No location yet</option>
-                    {% for place in navigation_locations %}
-                    <option value="{{ stats_location_url(location=place) }}" {% if not stats_missing_location and stats_location|lower == place|lower %}selected{% endif %}>{{ place }}</option>
-                    {% endfor %}
-                </select>
+            <div class="sr-appearance-controls" id="menu-location">
+                {% include 'partials/location_picker.html' %}
             </div>
         </details>
     </li>

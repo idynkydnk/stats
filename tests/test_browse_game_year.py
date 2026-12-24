@@ -64,7 +64,7 @@ class BrowseGameYearTests(unittest.TestCase):
         for mode, endpoint in [('stats', 'game_name_stats_with_year'), ('games', 'other_games_by_name')]:
             html = env.get_template('partials/section_tabs.html').render(
                 active_tab='doubles', doubles_division='open', header_mode=mode,
-                year='2000', request={'endpoint': 'stats'},
+                year='2000', request={'endpoint': 'stats', 'args': {}},
             )
             self.assertIn(endpoint + ':2023:Matterhorn', html)
             self.assertNotIn(':2000:', html)

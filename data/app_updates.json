@@ -1,5 +1,11 @@
 [
   {
+    "id": "ios-2026-12-24-game-location",
+    "date": "2026-12-24",
+    "subject": "iPhone: Fill in where you played",
+    "body": "Allow location access to fill in where you played. You can edit or clear the suggestion before saving. In Stats, tap a state to see all its games or expand it to pick a city or venue."
+  },
+  {
     "id": "ios-2026-12-24-shared-stats",
     "date": "2026-12-24",
     "subject": "iPhone: Choose anyone who shares stats",

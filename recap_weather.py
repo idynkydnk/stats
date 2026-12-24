@@ -35,7 +35,7 @@ def _get_json(url, params):
 def picture_location(location):
     """Expand known private venue names without guessing an address."""
     location = (location or '').strip()
-    if location.casefold() == 'the oasis':
+    if location.casefold() in {'the oasis', 'the oasis, dunedin, florida, usa', 'the oasis, dunedin, florida, united states'}:
         return (
             "The Oasis, Tyler's house in Dunedin, Florida, with a beach volleyball "
             'court, a black volleyball net, a creek in the back, a pool, a mango '
@@ -75,14 +75,26 @@ def recap_weather_context(games):
     # city, rather than trusting a similarly named geocoding result elsewhere.
     search = location
     expected_state = None
-    if location.casefold() == 'the oasis':
+    expected_country = None
+    parts = location.split(', ')
+    if len(parts) < 3 and parts[-1] == 'USA':
+        return 'Weather unavailable; use a neutral sky.'
+    if len(parts) == 4 or (len(parts) == 3 and parts[-1] == 'USA'):
+        search, state, country = parts[-3:]
+        if search == '—':
+            return 'Weather unavailable; use a neutral sky.'
+        expected_state = None if state == '—' else state
+        expected_country = None if country == '—' else country
+    if location.casefold() in {'the oasis', 'the oasis, dunedin, florida, usa', 'the oasis, dunedin, florida, united states'}:
         # Search the known city, never the private venue's ambiguous name.
         search = 'Dunedin'
         expected_state = 'Florida'
+        expected_country = 'United States'
     if location.casefold() in {'hermosa', 'hermosa beach', 'hermosa beach, ca',
                                'hermosa beach, california'}:
         search = 'Hermosa Beach, California'
         expected_state = 'California'
+        expected_country = 'United States'
     try:
         results = _get_json('https://geocoding-api.open-meteo.com/v1/search',
                             {'name': search, 'count': 5, 'language': 'en'}).get('results') or []
@@ -90,8 +102,11 @@ def recap_weather_context(games):
         city = search.split(',')[0].strip().casefold()
         matches = [row for row in results if str(row.get('name') or '').casefold() == city]
         if expected_state:
-            matches = [row for row in matches if row.get('admin1') == expected_state
-                       and row.get('country_code') == 'US']
+            matches = [row for row in matches if row.get('admin1') == expected_state]
+        if expected_country in ('USA', 'United States'):
+            matches = [row for row in matches if row.get('country_code') == 'US']
+        elif expected_country:
+            matches = [row for row in matches if row.get('country') == expected_country]
         if len(matches) != 1:
             raise ValueError('Location could not be resolved unambiguously')
         place = matches[0]

@@ -65,17 +65,14 @@
     </label>
     {% endif %}
     {% if all_years is defined %}
-    <label class="sr-header-field sr-header-location">
-        <span class="sr-year-select-wrap">
-        <select class="sr-year-select" aria-label="Locations" onchange="window.location.href=this.value">
-            <option value="{{ stats_location_url() }}" {% if not stats_location and not stats_missing_location %}selected{% endif %}>All locations</option>
-            <option value="{{ stats_location_url(missing=true) }}" {% if stats_missing_location %}selected{% endif %}>No location yet</option>
-            {% for place in navigation_locations %}
-            <option value="{{ stats_location_url(location=place) }}" {% if not stats_missing_location and stats_location|lower == place|lower %}selected{% endif %}>{{ place }}</option>
-            {% endfor %}
-        </select>
-        </span>
-    </label>
+    <details class="sr-header-field sr-header-location">
+        <summary class="sr-year-select-wrap sr-year-select" aria-label="Locations">
+            <span>{% if stats_missing_location %}No location yet{% else %}{{ stats_location or 'All locations' }}{% endif %}</span>
+        </summary>
+        <div class="sr-location-panel">
+            {% include 'partials/location_picker.html' %}
+        </div>
+    </details>
     {% endif %}
 </div>
 {% endif %}

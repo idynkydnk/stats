@@ -312,11 +312,9 @@
                     <input type="text" name="comment" id="comment" placeholder="Comment (optional)">
                     <button type="button" class="clear-field-btn" title="Clear" aria-label="Clear comment"><i class="fas fa-times"></i></button>
                 </div>
-                <div class="autocomplete has-clear{% if not last_location %} empty{% endif %}" id="location-wrap">
-                    <input type="text" name="location" id="location" value="{{ last_location }}" placeholder="Location (optional)" autocomplete="off" maxlength="160">
-                    <button type="button" class="clear-field-btn" title="Clear" aria-label="Clear location"><i class="fas fa-times"></i></button>
-                    <div class="autocomplete-list" id="locationList"></div>
-                </div>
+                {% with new_game=true, location_value='' %}
+                {% include 'partials/edit_game_location.html' %}
+                {% endwith %}
                 <div class="form-actions">
                     <button type="submit" class="sr-submit-btn">Submit</button>
                     <button type="button" class="sr-clear-btn" id="clear-form-btn"><i class="fas fa-eraser"></i> Clear form</button>
@@ -586,7 +584,7 @@ function showList(field, list, items) {
     list.innerHTML = '';
     const visible = /^(winner|loser)\d+$/.test(field.id)
         ? rankPlayerSuggestions(items, field.value).slice(0, 8)
-        : (field.id === 'location' ? items : items.slice(0, 10));
+        : items.slice(0, 10);
     visible.forEach(item => {
         const div = document.createElement('div');
         div.textContent = item;
@@ -612,7 +610,6 @@ function focusNextField(currentId) {
     }
 }
 
-setupAutocomplete('location', function() { return {{ locations|tojson }}; });
 
 function setupAutocomplete(fieldId, getItems, onSelect) {
     const field = document.getElementById(fieldId);

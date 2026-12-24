@@ -349,13 +349,16 @@ def register_ios_api(app):
     def api_years():
         from stat_functions import grab_all_years
         from database_functions import saved_game_locations
+        from game_locations import location_tree
         from vollis_functions import all_vollis_years
         from other_functions import all_other_years
+        locations = saved_game_locations()
         return jsonify({
             'doubles': grab_all_years(),
             'vollis': __import__('one_on_one').years() if request.args.get('one_on_one') == '1' else all_vollis_years(),
             'other': all_other_years(),
-            'locations': saved_game_locations(),
+            'locations': locations,
+            'location_tree': location_tree(locations),
         })
 
     # ----- Doubles stats (public) -----
@@ -629,15 +632,12 @@ def register_ios_api(app):
         winner_score = int(data.get('winner_score', col(3)))
         loser = (data.get('loser') or col(4)).strip()
         loser_score = int(data.get('loser_score', col(5)))
-        location = (data.get('location') or '').strip() if data.get('location') is not None else str(col(8)).strip()
+        location = data.get('location')
         if winner_score <= loser_score:
             return jsonify({'error': 'winner_score must be greater than loser_score'}), 400
         before = S.adminfx.snapshot_row('vollis_game', game_id)
-        edit_vollis_game(game_id, game_date, winner, winner_score, loser, loser_score, S.get_user_now(), game_id)
-        conn = connect_data(S._api_get_db())
-        conn.execute('UPDATE vollis_games SET location = ? WHERE id = ?', (location, game_id))
-        conn.commit()
-        conn.close()
+        edit_vollis_game(game_id, game_date, winner, winner_score, loser, loser_score,
+                         S.get_user_now(), game_id, location=location)
         S._remember_game_location(location)
         S.clear_stats_cache()
         S.log_activity(
@@ -907,7 +907,7 @@ def register_ios_api(app):
             p = _other_payload_from_json(data)
         except (ValueError, TypeError) as error:
             return jsonify({'error': str(error)}), 400
-        p['location'] = S._new_game_location(p['location'])
+        p['location'] = S._new_game_location(data.get('location'))
         if not p['game_type'] or not p['game_name'] or not p['winners'] or not p['losers']:
             return jsonify({'error': 'game_type, game_name, winners, and losers required'}), 400
         try:
@@ -983,8 +983,7 @@ def register_ios_api(app):
                 + [(int(s) if s not in ('', None) else None) for s in (p['loser_scores'] + [None] * 15)[:15]]
                 + [aggregate_loser_score, p['comment'], S.get_user_now(), game_id]
             )
-            database_update_other_game(conn, game_data, is_tie=p['is_tie'])
-            conn.execute('UPDATE other_games SET location = ? WHERE id = ?', (p['location'], game_id))
+            database_update_other_game(conn, game_data, is_tie=p['is_tie'], location=data.get('location'))
         S._remember_game_location(p['location'])
         S.clear_stats_cache()
         S.log_activity(

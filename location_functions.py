@@ -1,5 +1,6 @@
 """Browse and edit locations without changing game results."""
 import sqlite3
+from game_locations import game_location
 from player_identity import player_name_identity_key, unique_player_names
 
 TABLES = {'doubles': 'games', 'vollis': 'vollis_games', 'other': 'other_games'}
@@ -33,8 +34,8 @@ def location_games(conn, year, location='', missing=False, player='', kind='', s
         if missing:
             clauses.append("TRIM(COALESCE(location, ''))=''")
         elif location:
-            clauses.append('TRIM(location)=? COLLATE NOCASE')
-            params.append(location)
+            clauses.append('TRIM(location) COLLATE NOCASE IN (?, ?)')
+            params.extend((location, game_location(location)))
         if start:
             clauses.append('date(game_date)>=?')
             params.append(start)
@@ -80,6 +81,7 @@ def location_players(conn):
 
 def assign_locations(conn, keys, location, username):
     """Validate the whole selection before updating; return the number of updated games."""
+    location = game_location(location)
     if len(location) > 160:
         raise ValueError('Use a location of 160 characters or fewer.')
     selection = []

@@ -133,11 +133,9 @@ textarea { resize: vertical; min-height: 60px; }
                     <button type="button" class="clear-field-btn" title="Clear" aria-label="Clear"><i class="fas fa-times"></i></button>
                     <div class="autocomplete-list" id="loser_scoreList"></div>
                 </div>
-                <div class="autocomplete has-clear{% if not last_location %} empty{% endif %}">
-                    <input type="text" name="location" id="location" value="{{ last_location }}" placeholder="Location (optional)" autocomplete="off" maxlength="160">
-                    <button type="button" class="clear-field-btn" title="Clear" aria-label="Clear location"><i class="fas fa-times"></i></button>
-                    <div class="autocomplete-list" id="locationList"></div>
-                </div>
+                {% with new_game=true, location_value='' %}
+                {% include 'partials/edit_game_location.html' %}
+                {% endwith %}
                 <div class="autocomplete has-clear empty">
                     <textarea name="comments" id="comments" placeholder="Comments (optional)" rows="2"></textarea>
                     <button type="button" class="clear-field-btn" title="Clear" aria-label="Clear"><i class="fas fa-times"></i></button>
@@ -372,7 +370,7 @@ function showList(field, list, items) {
     list.innerHTML = '';
     var visible = nameFields.includes(field.id)
         ? rankPlayerSuggestions(items, field.value).slice(0, 8)
-        : (field.id === 'location' ? items : items.slice(0, 12));
+        : items.slice(0, 12);
     visible.forEach(function(item) {
         var div = document.createElement('div');
         div.textContent = item;
@@ -390,7 +388,6 @@ function filterList(field, list, items, filterFn) {
     var filtered = items.filter(filterFn);
     showList(field, list, filtered);
 }
-setupAutocomplete('location', function() { return {{ locations|tojson }}; });
 
 function setupAutocomplete(fieldId, getItems, onSelect) {
     var field = document.getElementById(fieldId);
