@@ -33,6 +33,7 @@ class UniversalLinkTests(unittest.TestCase):
 
     def test_shareable_pages(self):
         for url in [
+            '/2026-in-review/', '/2026-in-review?view=example',
             '/', '/stats', '/stats/', '/stats/2026/?division=women&view=example',
             '/stats/All%20years/2026-03-04/', '/games/All%20years/?page=2',
             '/player/2026/Alex%20T/', '/vollis_stats/2026/?format=Tennis',

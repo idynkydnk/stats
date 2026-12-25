@@ -16,6 +16,7 @@ from shared_game_copies import independently_entered_duplicates, shared_game_lin
 GAME_TABLES = ('games', 'vollis_games', 'other_games')
 SOURCE_ID_STRIDE = 1 << 32
 PERSONAL_WEB_ENDPOINTS = {
+    'review_2026',
     'index', 'stats', 'stats_default', 'stats_by_date', 'games', 'games_default',
     'vollis_stats', 'vollis_stats_default', 'vollis_games', 'vollis_games_default',
     'other_stats', 'other_stats_default', 'other_games', 'other_games_default',

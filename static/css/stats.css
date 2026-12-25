@@ -1955,3 +1955,29 @@ details.sr-header-location { display: block; position: relative; }
 @media (max-width: 600px) {
     .sr-location-panel { right: 0; left: auto; }
 }
+
+/* Holiday feature on the main stats screens. */
+.sr-review-feature {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 20px;
+    margin: 14px 0 0;
+    background: radial-gradient(ellipse 36% 230% at 99% 150%, #fa9059 0 38%, #237576 39% 54%, transparent 55%),
+                linear-gradient(105deg, #092d40, #115962);
+    color: #e4faf4;
+    border-radius: 16px;
+    text-decoration: none;
+    font-size: 14px;
+    line-height: 1.4;
+}
+.sr-review-feature strong { color: #fff9e7; display: block; font-size: 21px; letter-spacing: -.5px; }
+.sr-review-feature i:first-child { color: #ffd17f; font-size: 32px; transform: rotate(-15deg); }
+.sr-review-feature i:last-child {
+    margin-left: auto;
+    background: #fff7df;
+    color: #082d3e;
+    padding: 10px;
+    border-radius: 50%;
+}
+.sr-review-feature:hover strong { text-decoration: underline; text-underline-offset: 3px; }

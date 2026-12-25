@@ -1,0 +1,111 @@
+{% extends base_template %}
+{% block title %}2026 in Review · Stats{% endblock %}
+{% block page_attributes %}data-year-review{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/year-in-review.css') }}">
+{% endblock %}
+{% block content %}
+<header class="sr-header sr-header-compact yr-site-header">
+    <div class="sr-header-actions">
+        {% with header_back_url=url_for('stats', year='2026'), header_back_label='2026 stats' %}
+        {% include 'partials/page_header_actions.html' %}
+        {% endwith %}
+    </div>
+</header>
+<main class="yr" id="review">
+    <header class="yr-cover">
+        <div class="yr-poster">
+            {% include 'partials/review_sunset.html' %}
+            <h1>2026 <em>in review</em></h1>
+        </div>
+        {% if review.games %}
+        <dl class="yr-totals">
+            {% for name, count in [('Games', review.games), ('Players', review.players), ('Days played', review.days)] %}
+            <div><dt>{{ name }}</dt><dd>{{ '{:,}'.format(count) }}</dd></div>
+            {% endfor %}
+        </dl>
+        {% endif %}
+    </header>
+    {% if review.games %}
+    <p class="yr-intro"><strong>{{ review.count }} {{ 'stat' if review.count == 1 else 'stats' }}</strong> · Games through {{ review.latest }} · All locations and divisions</p>
+    <div class="yr-tools" hidden>
+        <label class="yr-find">
+            <i class="fas fa-search" aria-hidden="true"></i>
+            <input id="yr-search" type="search" aria-label="Search stats" placeholder="Player, score or stat" autocomplete="off">
+        </label>
+        <select id="yr-section" aria-label="Filter by section">
+            <option value="">All sections</option>
+            {% for chapter in review.chapters %}<option value="{{ chapter.id }}">{{ chapter.title }}</option>{% endfor %}
+        </select>
+        <button id="yr-picks" type="button" aria-pressed="false"><span aria-hidden="true">★</span> Picks <span id="yr-count">0</span></button>
+    </div>
+    <div class="yr-feedback" hidden>
+        <span role="status" id="yr-status"></span>
+        <button hidden id="yr-copy" type="button">Copy numbers</button>
+    </div>
+    {% for chapter in review.chapters %}
+    <section class="yr-chapter" data-section="{{ chapter.id }}" aria-labelledby="chapter-{{ chapter.id }}">
+        <header>
+            <h2 id="chapter-{{ chapter.id }}">{{ chapter.title }}</h2>
+            <span>{{ chapter.scope }}</span>
+        </header>
+        <div class="yr-grid">
+        {% for card in chapter.cards %}
+        <article class="yr-stat{% if card.chart %} yr-lead{% endif %}" id="stat-{{ card.number }}">
+            <div class="yr-story">
+                <div class="yr-top">
+                    <span class="yr-number">#{{ '%02d'|format(card.number) }}</span>
+                    <h3>{{ card.label }}</h3>
+                    <button hidden class="yr-star" type="button" aria-pressed="false" aria-label="Pick stat {{ card.number }}" title="Add or remove from picks">★</button>
+                </div>
+                <div class="yr-value">{{ card.value }}</div>
+                <p>{{ card.detail }}</p>
+            </div>
+            {% if card.chart %}
+                {% if card.number == 1 %}
+                <ol class="yr-months" aria-label="Games per month">
+                    {% for bar in card.chart %}
+                    <li class="{{ 'yr-peak' if bar.width == 100 else '' }}">
+                        <span>{{ bar.value }}</span>
+                        <i style="height:{{ bar.width }}px" aria-hidden="true"></i>
+                        <abbr title="{{ bar.label }}">{{ bar.label }}</abbr>
+                    </li>
+                    {% endfor %}
+                </ol>
+                {% else %}
+                <ol class="yr-chart" aria-label="{{ 'Win rates' if card.number in (21, 31) else 'Game counts' }}">
+                    {% for bar in card.chart %}
+                    <li>
+                        <span>{{ bar.label }}</span>
+                        <b>{{ bar.value }}{{ '%' if card.number in (21, 31) else '' }}</b>
+                        <i aria-hidden="true" style="width:{{ bar.width }}%"></i>
+                    </li>
+                    {% endfor %}
+                </ol>
+                {% endif %}
+            {% endif %}
+        </article>
+        {% endfor %}
+        </div>
+    </section>
+    {% endfor %}
+    <details class="yr-notes">
+        <summary>How we counted</summary>
+        <p>These stats cover games saved for 2026 in {{ stats_shared_titles|join(', ') or 'your selected stats sources' }}.
+        They include all locations and divisions, regardless of your usual filters. Locations use the exact saved label.
+        The numbers update as games are added or corrected.</p>
+        <p>We use the recorded local date and time, then game ID to break time ties.
+        Player totals skip unnamed spots. Doubles player and partnership stats require four distinct names.
+        Score comparisons need a recorded winning score higher than the losing score. Ties count as games but never as wins.</p>
+        <p>Records show wins first. When leaders tie, we may feature one of them. Rate ties favor more games.
+        Some highlights need enough games to compare, so smaller histories can show fewer than 50 stats.</p>
+    </details>
+    <a href="#review" class="yr-return">Back to top ↑</a>
+    {% else %}
+    <p class="yr-intro">No games were recorded for 2026 in these stats sources.</p>
+    {% endif %}
+</main>
+{% endblock %}
+{% block extra_js %}{% if review.games %}
+<script src="{{ url_for('static', filename='js/year-in-review.js') }}"></script>
+{% endif %}{% endblock %}

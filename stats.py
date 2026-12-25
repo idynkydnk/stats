@@ -21,6 +21,7 @@ from stat_functions import clear_stats_cache
 from datetime import datetime, date, timedelta
 from zoneinfo import ZoneInfo
 from time_display import stats_today
+from year_in_review import featured as review_featured, year_in_review
 from vollis_functions import *
 from other_functions import *
 from game_ratings import attach_other_ratings, vollis_ratings
@@ -1263,9 +1264,11 @@ def inject_base_template():
     from game_locations import game_location, location_tree
     from stats_location_options import picker_options
     from time_display import stats_today
+    today = stats_today() if request.endpoint in {'stats', 'vollis_stats', 'other_stats'} else None
     return {
         'base_template': 'base.html',
-        'stats_today_date': stats_today().isoformat() if request.endpoint in {'stats', 'vollis_stats', 'other_stats'} else None,
+        'review_featured': today is not None and review_featured(today),
+        'stats_today_date': today.isoformat() if today else None,
         'other_navigation_groups': other_navigation_groups,
         'browse_game_year': browse_game_year,
         'one_on_one_formats': LocalProxy(lambda: __import__('one_on_one').formats_by_total_games()),
@@ -1949,6 +1952,13 @@ def stats_by_date(year, date):
 @app.route('/stats/')
 def stats_default():
     return redirect(url_for('stats', year=str(stats_today().year)))
+
+
+@app.get('/2026-in-review/')
+def review_2026():
+    review = year_in_review(_stats_db_path())
+    return render_template('year_in_review.html', review=review,
+                           og_description='Explore 2026 in games, scores, winning streaks and rivalries.')
 
 
 @app.route('/stats/<year>/')

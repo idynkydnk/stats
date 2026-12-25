@@ -70,6 +70,13 @@
             · <a href="{{ stats_date_range_clear_url }}">Clear</a>
         </p>
         {% endif %}
+        {% if review_featured %}
+        <a class="sr-review-feature" href="{{ url_for('review_2026') }}">
+            <i class="fas fa-volleyball-ball" aria-hidden="true"></i>
+            <span><strong>2026 in Review</strong> Explore the year in games</span>
+            <i class="fas fa-arrow-right" aria-hidden="true"></i>
+        </a>
+        {% endif %}
         {% block content %}{% endblock %}
         {% block footer %}
         <footer style="margin-top:32px;padding:16px 0;font-size:13px">
