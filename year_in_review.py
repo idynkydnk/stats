@@ -23,6 +23,7 @@ class ReviewPlace:
     scope: str
     include_coed: bool = False
     extra_owners: tuple = ()
+    show_location_breakdown: bool = True
 
     def includes(self, label):
         # Match entire components so a court shares its city and state, but
@@ -34,7 +35,8 @@ class ReviewPlace:
 FLORIDA_OWNERS = ('kyle', 'dan', 'tyler')
 REVIEW_PLACES = {
     'gainesville': ReviewPlace('Gainesville', 'Gainesville, Florida, USA',
-                               include_coed=True, extra_owners=FLORIDA_OWNERS),
+                               include_coed=True, extra_owners=FLORIDA_OWNERS,
+                               show_location_breakdown=False),
     'california': ReviewPlace('California', 'California, USA'),
     'the-oasis': ReviewPlace('The Oasis', 'The Oasis, Dunedin, Florida, USA',
                              include_coed=True, extra_owners=FLORIDA_OWNERS),
@@ -712,10 +714,10 @@ def _beyond(games, records, add):
             f'{name} had the most days with a win in volleyball and a win in a different category.')
 
 
-def _local_games(games, add):
+def _local_games(games, add, place):
     """A one-place edition compares courts or days within that place."""
     locations = Counter(g.location.removesuffix(', USA') for g in games)
-    if len(locations) > 1:
+    if place.show_location_breakdown and len(locations) > 1:
         labels = locations.most_common(4)
         if len(locations) > 4:
             labels.append(('Other locations', len(games) - sum(count for _, count in labels)))
@@ -799,35 +801,14 @@ def _local_players(games, records, add):
             for name in sorted(records, key=lambda p: (-wins[p], played[p], p.casefold()))]
 
 
-def year_in_review(path, place=None, *, game_format=None):
-    return review_for_games(read_games(path, place), place=place, game_format=game_format)
+def year_in_review(path, place=None):
+    return review_for_games(read_games(path, place), place=place)
 
 
-def review_for_games(games, *, place=None, personal=False, game_format=None):
+def review_for_games(games, *, place=None, personal=False):
     scope = 'Doubles'
-    formats = []
-    results = [g for g in games if g.kind == 'games']
-    if place and place.include_coed:
-        combined = [g for g in games if g.kind == 'games' or
-                    (g.kind == 'other_games' and _is_coed(g.category, g.title))]
-        coed = [g for g in combined if g.kind == 'other_games']
-        # Coed is doubles too. Keep existing filter links working, but don't
-        # offer redundant choices or an empty view when only one group exists.
-        if results and coed:
-            options = {'all': ('All', combined), 'doubles': ('Non-Coed', results), 'coed': ('Coed', coed)}
-            game_format = game_format if game_format in options else 'all'
-            label, results = options[game_format]
-            if game_format != 'all':
-                scope = f'{label} doubles'
-            formats = [dict(key=key, label=title, count=len(group))
-                       for key, (title, group) in options.items()]
-        else:
-            game_format = None
-            results = combined
-            if coed:
-                scope = 'Coed doubles'
-    else:
-        game_format = None
+    results = [g for g in games if g.kind == 'games' or
+               (place and place.include_coed and g.kind == 'other_games' and _is_coed(g.category, g.title))]
     if not personal:
         games = results
     cards = {}
@@ -839,7 +820,7 @@ def review_for_games(games, *, place=None, personal=False, game_format=None):
     if games:
         _calendar(games, add, personal=personal, place=place)
         if place:
-            _local_games(games, add)
+            _local_games(games, add, place)
         else:
             _locations(games, add)
         _scores(results, add)
@@ -867,7 +848,7 @@ def review_for_games(games, *, place=None, personal=False, game_format=None):
         if subset:
             chapters.append(dict(id=i + 1, title=title, scope=chapter_scope, cards=subset))
     return dict(chapters=chapters, count=len(cards), games=len(games), standings=standings,
-                place=place, places=REVIEW_PLACES, scope=scope, formats=formats, game_format=game_format,
+                place=place, places=REVIEW_PLACES, scope=scope,
                 source_counts=Counter(g.source for g in games),
                 days=len({g.day for g in games}), players=len({p for g in games for p in g.players}),
                 latest=_date(games[-1].day) if games else '')

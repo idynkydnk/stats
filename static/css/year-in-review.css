@@ -102,36 +102,6 @@
 .yr-totals div + div { border-left: 1px solid #ffffff2b; }
 .yr-totals dt { font-size: .84em; color: #b4d7d5; font-weight: 550; }
 .yr-totals dd { font-size: clamp(24px, 3.2vw, 37px); font-weight: 760; letter-spacing: -.04em; line-height: 1.2; }
-.yr-formats {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 4px;
-    margin: 14px auto;
-    padding: 4px;
-    border: 1px solid var(--sr-line);
-    border-radius: 16px;
-    background: var(--sr-panel);
-}
-.yr-formats a {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: center;
-    min-height: 44px;
-    gap: 2px 8px;
-    padding: 6px 4px;
-    color: var(--sr-muted);
-    border-radius: 12px;
-    font-weight: 600;
-    text-decoration: none;
-}
-.yr-formats a[aria-current] { color: var(--teal); background: color-mix(in srgb, var(--teal) 14%, var(--sr-panel)); }
-.yr-formats a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.yr-formats strong { font-variant-numeric: tabular-nums; }
-@media (max-width: 480px) {
-    .yr-formats a { flex-direction: column; font-size: .88rem; }
-    .yr-formats strong { font-size: 1.15rem; }
-}
 .yr-highlights { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 12px; }
 .yr-highlights > div { min-width: 0; padding: 24px 8px; text-align: center; }
 .yr-highlights dt, .yr-highlights span, .yr-log span { color: var(--sr-muted); font-size: .88rem; font-weight: 500; }

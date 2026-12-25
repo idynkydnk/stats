@@ -77,8 +77,8 @@ The main and personal reviews link to three standalone pages at
 `/2026-in-review/gainesville/`, `/2026-in-review/california/` and
 `/2026-in-review/the-oasis/`. California follows the main doubles edition.
 Gainesville and The Oasis include volleyball games named Coed in doubles.
-Only locations with both Coed and non-Coed games show filters. Older links
-to an empty filter show the available games when only one group exists.
+Each location shows one combined recap, including on older links with a
+format filter.
 The site resolves duplicate games before filtering by the retained location.
 Gainesville includes the city in Florida and its courts, California includes
 the whole state, and The Oasis covers the venue in Dunedin. The player table

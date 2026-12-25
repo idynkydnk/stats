@@ -50,15 +50,6 @@
         </dl>
         {% endif %}
     </header>
-    {% if review.formats %}
-    <nav class="yr-formats" aria-label="Doubles games">
-        {% for option in review.formats %}
-        <a href="{{ url_for('review_2026', place=request.view_args.place, format=option.key if option.key != 'all' else none) }}"{% if option.key == review.game_format %} aria-current="page"{% endif %}>
-            {{ option.label }} <strong>{{ '{:,}'.format(option.count) }}</strong>
-        </a>
-        {% endfor %}
-    </nav>
-    {% endif %}
     {% if review.games %}
     {% if personal %}{% include 'partials/personal_review.html' %}{% endif %}
     {% if review.standings %}{% include 'partials/review_standings.html' %}{% endif %}
@@ -142,7 +133,7 @@
         <summary>How we counted</summary>
         {% if place %}
         <p>{{ review.count }} {{ 'stat' if review.count == 1 else 'stats' }} · Games through {{ review.latest }}</p>
-        <p>{% if review.formats %}All includes men’s, women’s and Coed doubles.{% elif review.scope == 'Coed doubles' %}These are Coed doubles games.{% else %}These are men’s and women’s doubles games.{% endif %}
+        <p>This recap combines all recorded doubles games for this location.
         {% if request.view_args.place == 'the-oasis' %}Only games recorded at The Oasis in Dunedin, Florida count.
         {% else %}It includes every court in {{ place.scope.removesuffix(', USA') }} and games saved with just that location.{% endif %}
         The numbers update as games are added or corrected.</p>

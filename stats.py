@@ -1959,7 +1959,7 @@ def stats_default():
 @app.get('/2026-in-review/<any(gainesville,california,"the-oasis"):place>/')
 def review_2026(place=None):
     location = REVIEW_PLACES.get(place)
-    review = year_in_review(_stats_db_path(), location, game_format=request.args.get('format'))
+    review = year_in_review(_stats_db_path(), location)
     description = (f'{location.name} {review["scope"]} in 2026 · Explore scores, player records and partnerships.'
                    if location else 'Explore 2026 in doubles, from winning streaks to the closest rivalries.')
     return render_template('year_in_review.html', review=review, og_description=description)

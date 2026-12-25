@@ -278,12 +278,18 @@ class ReviewSourceTests(unittest.TestCase):
                 self.assertIn(REVIEW_PLACES[key].name, doc.h1.text)
                 self.assertEqual(doc.select_one('.yr-name').get_text(strip=True), '2026 · Doubles')
                 self.assertNotIn('Doubles & Coed', doc.text)
-                self.assertEqual(bool(doc.select('.yr-formats')), key == 'the-oasis')
+                self.assertIsNone(doc.select_one('.yr-formats'))
                 self.assertNotIn('Beyond doubles', doc.text)
                 self.assertNotIn('All locations', doc.text)
                 count = len(expected) + int(key == 'the-oasis')
                 self.assertEqual(doc.select_one('.yr-totals dd').text, str(count))
                 self.assertEqual(sum(int(t.text) for t in doc.select('.yr-months span')), count)
+                if key == 'gainesville':
+                    self.assertNotIn('Where the games were played', doc.text)
+                    self.assertIn('Weekend games', doc.select_one('#stat-6').text)
+                    self.assertIn('0 of 3 games', doc.select_one('#stat-6').text)
+                elif key == 'california':
+                    self.assertIn('Where the games were played', doc.select_one('#stat-6').text)
                 self.assertEqual({t.text for t in doc.select('.yr-standings tbody th')}, expected | {'B','C','D'})
                 self.assertIsNone(doc.select_one('.yr-switch, .yr-places, .yr-tools, .yr-feedback, .yr-star, '
                                                  '.yr-chapter, .yr input[type=search], #yr-section, #yr-picks'))
@@ -336,7 +342,7 @@ class ReviewSourceTests(unittest.TestCase):
             client.put('/api/account/stats-sharing', headers=headers, json={'share_stats': True})
         return self.register(self.a, 'viewer')
 
-    def test_florida_signed_in_additions_and_format_filters_preserve_selection(self):
+    def test_florida_signed_in_recaps_combine_all_doubles_and_preserve_selection(self):
         headers = self.florida_sources()
         prefs = '/api/account/stats-sources'
         before = self.a.get(prefs, headers=headers).json
@@ -349,7 +355,7 @@ class ReviewSourceTests(unittest.TestCase):
         response = self.a.get(links['Gainesville'], headers=headers, follow_redirects=True)
         doc = BeautifulSoup(response.data, 'html.parser')
         self.assertEqual(response.headers['Cache-Control'], 'no-store')
-        self.assertEqual([t.text for t in doc.select('.yr-formats strong')], ['5', '2', '3'])
+        self.assertIsNone(doc.select_one('.yr-formats'))
         self.assertEqual([t.text for t in doc.select('.yr-totals dd')], ['5', '7', '3'])
         self.assertEqual(doc.select_one('#stat-13 .yr-value').text, '196')
         self.assertEqual(sum(int(t.text) for t in doc.select('.yr-months span')), 5)
@@ -367,21 +373,18 @@ class ReviewSourceTests(unittest.TestCase):
         self.assertNotIn('Todd', guest.get('/2026-in-review/', query_string=token).text)
         self.assertNotIn('West', guest.get('/2026-in-review/california/', query_string=token).text)
         oasis = BeautifulSoup(guest.get('/2026-in-review/the-oasis/', query_string=token).data, 'html.parser')
-        self.assertEqual([t.text for t in oasis.select('.yr-formats strong')], ['2', '1', '1'])
+        self.assertIsNone(oasis.select_one('.yr-formats'))
+        self.assertEqual(oasis.select_one('.yr-totals dd').text, '2')
         self.assertIn('Dawn', oasis.text)
         self.assertIn('Olive', oasis.text)
-        coed = BeautifulSoup(guest.get(doc.select('.yr-formats a')[2]['href']).data, 'html.parser')
-        self.assertEqual(coed.select_one('.yr-name').text, '2026 · Doubles')
-        self.assertEqual(coed.select_one('.yr-formats a[aria-current]').get_text(strip=True), 'Coed3')
-        self.assertEqual(coed.select_one('.yr-totals dd').text, '3')
-        self.assertEqual(coed.select_one('#stat-13 .yr-value').text, '124')
-        self.assertNotIn('Todd', coed.text)
-        self.assertIn('Gina', coed.select_one('.yr-standings').text)
-        self.assertIn('Coed doubles', coed.select_one('.yr-standings table')['aria-label'])
-        doubles_page = BeautifulSoup(guest.get(doc.select('.yr-formats a')[1]['href']).data, 'html.parser')
-        self.assertEqual(doubles_page.select_one('.yr-totals dd').text, '2')
-        self.assertIn('Todd', doubles_page.text)
-        self.assertNotIn('Gina', doubles_page.text)
+        self.assertEqual(doc.select_one('#stat-6 h2').text, 'Weekend games')
+        self.assertIsNone(doc.select_one('#stat-6 .yr-chart'))
+        for old_format in ('doubles', 'coed'):
+            old_link = guest.get('/2026-in-review/gainesville/', query_string={**token, 'format': old_format})
+            page = BeautifulSoup(old_link.data, 'html.parser')
+            self.assertIsNone(page.select_one('.yr-formats'))
+            for selector in ('.yr-totals', '.yr-standings', '.yr-local-stats', '.yr-sources'):
+                self.assertEqual(page.select_one(selector).text, doc.select_one(selector).text)
 
     def test_guest_florida_recaps_expand_public_links_only_at_these_locations(self):
         # A bookmarked KT link from before Dan and Tyler shared their games
@@ -391,7 +394,7 @@ class ReviewSourceTests(unittest.TestCase):
         self.florida_sources()
         with sqlite3.connect(self.path) as db:
             db.execute("INSERT INTO games VALUES (7,'2026-06-05','K','B',21,'C','D',18,'The Oasis','open')")
-        for index, slug, counts in [(0, 'gainesville', ['5', '2', '3']), (2, 'the-oasis', ['3', '2', '1'])]:
+        for index, slug, total in [(0, 'gainesville', '5'), (2, 'the-oasis', '3')]:
             for url in (nav[index]['href'], f'/2026-in-review/{slug}/'):
                 with self.subTest(url=url):
                     page = self.b.get(url, follow_redirects=True)
@@ -403,12 +406,8 @@ class ReviewSourceTests(unittest.TestCase):
                                      {'KT Stats', 'Dan’s stats', 'Tyler’s stats'})
                     self.assertNotIn('Sign in to include', doc.text)
                     self.assertNotIn('Hidden', doc.text)
-                    self.assertEqual([t.text for t in doc.select('.yr-formats strong')], counts)
-                    for tab, total in zip(doc.select('.yr-formats a'), counts):
-                        filtered = self.b.get(tab['href'])
-                        self.assertEqual(BeautifulSoup(filtered.data, 'html.parser').select_one('.yr-totals dd').text,
-                                         total)
-                    self.assertIsNone(doc.select_one('.yr-switch, .yr-tools, .yr-star, .yr-chapter'))
+                    self.assertEqual(doc.select_one('.yr-totals dd').text, total)
+                    self.assertIsNone(doc.select_one('.yr-formats, .yr-switch, .yr-tools, .yr-star, .yr-chapter'))
                     self.assertTrue(doc.select_one('.yr-notes .yr-sources'))
                     ordinary = self.b.get('/2026-in-review/', query_string=page.request.args)
                     self.assertEqual(BeautifulSoup(ordinary.data, 'html.parser').select_one('.yr-totals dd').text, '2')
@@ -541,22 +540,22 @@ class ReviewSourceTests(unittest.TestCase):
                     db.execute("""INSERT INTO other_games
                         (game_date,game_type,game_name,location,winner1,winner2,loser1,loser2,winner_score,loser_score)
                         VALUES (?,'Volleyball','Coed',?,?,?,?,?,?,?)""", (when, location, *sides, high, low))
-        # Tyler's April game remains a separate result.
-        result = self.a.get('/2026-in-review/gainesville/?format=coed', headers=headers, follow_redirects=True)
+        # Five shared matches plus KT's December 31 game and two April games.
+        result = self.a.get('/2026-in-review/gainesville/', headers=headers, follow_redirects=True)
         doc = BeautifulSoup(result.data, 'html.parser')
-        self.assertEqual(doc.select('.yr-months span')[-1].text, '5')
-        self.assertEqual(doc.select_one('.yr-totals dd').text, '6')
+        self.assertEqual(doc.select('.yr-months span')[-1].text, '6')
+        self.assertEqual(doc.select_one('.yr-totals dd').text, '8')
         self.assertEqual({li.strong.text: li.span.text for li in doc.select('.yr-sources li')},
-                         {'KT Stats': '5 games', 'Tyler’s stats': '1 game'})
+                         {'KT Stats': '6 games', 'Tyler’s stats': '2 games'})
         self.assertIn('Dan’s stats', doc.select_one('.yr-notes .yr-sources').text)
-        self.assertEqual(doc.select_one('#stat-13 .yr-value').text, '242')
-        self.assertIn('5–1', doc.select_one('.yr-standings tbody').text)
+        self.assertEqual(doc.select_one('#stat-13 .yr-value').text, '314')
+        self.assertIn('7–1', doc.select_one('.yr-standings tbody').text)
         frequency = {li.span.text: li.b.text for li in doc.select('#stat-11 .yr-chart li')}
         self.assertEqual(frequency['21–18'], '2')
         public = self.b.get('/2026-in-review/gainesville/?format=coed', follow_redirects=True)
         public_doc = BeautifulSoup(public.data, 'html.parser')
-        self.assertEqual(public_doc.select('.yr-months span')[-1].text, '5')
-        self.assertEqual(public_doc.select_one('.yr-totals dd').text, '6')
+        self.assertEqual(public_doc.select('.yr-months span')[-1].text, '6')
+        self.assertEqual(public_doc.select_one('.yr-totals dd').text, '8')
         self.assertEqual({li.span.text: li.b.text for li in public_doc.select('#stat-11 .yr-chart li')}, frequency)
         for path in (self.path, dan_path):
             with sqlite3.connect(path) as db:
