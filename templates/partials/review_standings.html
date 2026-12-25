@@ -3,11 +3,6 @@
         <strong>Player records</strong>
         <span>{{ review.standings|length }} {{ 'player' if review.standings|length == 1 else 'players' }} · Most wins first</span>
     </summary>
-    <label class="yr-player-search" hidden>
-        <i class="fas fa-search" aria-hidden="true"></i>
-        <input type="search" autocomplete="off" aria-label="Find a player in these records" placeholder="Find a player">
-    </label>
-    <p class="yr-player-empty" role="status" hidden>No matching players.</p>
     <table aria-label="{{ place.name }} {{ review.scope }} records">
         <thead>
             <tr>

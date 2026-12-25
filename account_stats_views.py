@@ -408,7 +408,7 @@ def register_stats_views(app, service, site_path):
         if selection['base'] is None and None in extras:
             include_own = True
             extras = [value for value in extras if value is not None]
-        if include_own and selection['base'] is None and not selection['sources'] and not extras:
+        if include_own and selection['base'] is None and not selection['sources'] and not owners:
             # The public archive has no personal sources to authorize or label.
             # Avoid scanning every account and roster to resolve this common link.
             if 'kyle' in restricted:
@@ -422,7 +422,7 @@ def register_stats_views(app, service, site_path):
                 JOIN site_users u ON u.username=a.username COLLATE NOCASE
                 WHERE u.active=1''')}
 
-        def resolve(account_id, base=False):
+        def resolve(account_id, base=False, *, optional=False):
             if account_id is None:
                 if 'kyle' in restricted:
                     abort(404, description='This stats link is no longer available.')
@@ -430,10 +430,15 @@ def register_stats_views(app, service, site_path):
             account = accounts.get(account_id)
             if (not account or account['username'].casefold() in restricted
                     or (not base and not account['share_stats'])):
+                if optional:
+                    return None
                 abort(404, description='This stats link is no longer available.')
             source = dict(owner=account['username'], title=display_names[account['username'].casefold()] + '’s stats',
                           account_id=account_id, number=account['source_number'] + 1, enabled=True)
-            if not Path(_database_path(site_path, source)).is_file():
+            path = _database_path(site_path, source)
+            if optional:
+                return source if _has_saved_games(path) else None
+            if not Path(path).is_file():
                 abort(404, description='This stats link is no longer available.')
             return source
 
@@ -445,7 +450,23 @@ def register_stats_views(app, service, site_path):
             if source['owner'].casefold() not in owners:
                 abort(404, description='This stats link is no longer available.')
             sources.append(source)
-        if extras:
+        if owners:
+            # Guests arrive with the ordinary public KT link, including when
+            # following the main recap's navigation. Add eligible accounts here,
+            # never to that reusable link or to other endpoints.
+            included = {s['owner'].casefold() for s in [base, *sources] if s['enabled']}
+            missing = set(owners) - included - restricted
+            if 'kyle' in missing:
+                missing.remove('kyle')
+                if selection['base'] is None:
+                    base = resolve(None, base=True)
+                else:
+                    sources.append(resolve(None))
+            for account_id, account in accounts.items():
+                if account['username'].casefold() in missing:
+                    source = resolve(account_id, optional=True)
+                    if source:
+                        sources.append(source)
             # Restore sources_for_user order after splitting out recap-only
             # accounts. Keep the same copy (and location) across redirects.
             sources.sort(key=lambda s: (s['account_id'] is not None, s['owner'].casefold()))
@@ -473,11 +494,18 @@ def register_stats_views(app, service, site_path):
 
     def payload(username):
         from private_accounts import account_for_user
+        from year_in_review import FLORIDA_OWNERS
         own = account_for_user(site_path, username)
         visible_sources = [{k: source[k] for k in ('owner', 'title', 'enabled')}
                            for source in sources_for_user(site_path, username, service.is_admin(username))]
+        notice = None
+        if own and username.casefold() in FLORIDA_OWNERS:
+            notice = ('When sharing is on, your 2026 doubles games, including Coed, contribute to the '
+                      'Gainesville and The Oasis recaps. Anyone can see player names, dates and scores '
+                      'in those highlights and records.')
         return dict(sources=visible_sources,
                     share_stats=bool(own and own['share_stats']), is_private=bool(own),
+                    recap_sharing_notice=notice,
                     can_select_only=username.casefold() == 'kyle')
 
     def save_choices(conn, username, choices, only=False):

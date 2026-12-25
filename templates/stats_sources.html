@@ -28,6 +28,7 @@
 {% endfor %}
 {% if is_private %}
 <hr><p><label><input type="checkbox" name="share_stats" {% if share_stats %}checked{% endif %}> Let anyone signed in include my stats</label></p>
+{% if recap_sharing_notice %}<p>{{ recap_sharing_notice }}</p>{% endif %}
 <p>When sharing is on, your name appears here for others once you save a game. Turning it off removes your stats from their combined views. Kyle can still include them as administrator. Anyone with a link you share to your own stats can still view them without signing in.</p>
 {% endif %}
 <button type="submit">Save choices</button>

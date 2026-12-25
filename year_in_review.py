@@ -811,11 +811,21 @@ def review_for_games(games, *, place=None, personal=False, game_format=None):
         combined = [g for g in games if g.kind == 'games' or
                     (g.kind == 'other_games' and _is_coed(g.category, g.title))]
         coed = [g for g in combined if g.kind == 'other_games']
-        options = {'all': ('Doubles & Coed', combined), 'doubles': ('Doubles', results), 'coed': ('Coed', coed)}
-        game_format = game_format if game_format in options else 'all'
-        scope, results = options[game_format]
-        formats = [dict(key=key, label='All' if key == 'all' else label, count=len(group))
-                   for key, (label, group) in options.items()]
+        # Coed is doubles too. Keep existing filter links working, but don't
+        # offer redundant choices or an empty view when only one group exists.
+        if results and coed:
+            options = {'all': ('All', combined), 'doubles': ('Non-Coed', results), 'coed': ('Coed', coed)}
+            game_format = game_format if game_format in options else 'all'
+            label, results = options[game_format]
+            if game_format != 'all':
+                scope = f'{label} doubles'
+            formats = [dict(key=key, label=title, count=len(group))
+                       for key, (title, group) in options.items()]
+        else:
+            game_format = None
+            results = combined
+            if coed:
+                scope = 'Coed doubles'
     else:
         game_format = None
     if not personal:

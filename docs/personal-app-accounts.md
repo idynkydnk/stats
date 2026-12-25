@@ -13,7 +13,8 @@ appear only while they have at least one saved Doubles, Vollis, or Other game
 of their own. Removing the last game hides the account. Blocks, suspensions,
 and sharing restrictions still apply before any saved choices are used.
 Revoking sharing immediately removes non-admin access through the picker and
-combined views. Public visitors see only KT Stats unless given a stats link.
+combined views. Public visitors see KT Stats unless given a stats link or
+viewing one of the two public Florida recaps described below.
 
 New accounts, including Google and Apple sign-ups, start with KT Stats enabled,
 other accounts unchecked, and their own sharing off. The original one-time
@@ -72,27 +73,32 @@ highlights also include games they recorded for others.
 
 ## 2026 recaps by location
 
-The Gainesville, California and The Oasis links in every review open
+The main and personal reviews link to three standalone pages at
 `/2026-in-review/gainesville/`, `/2026-in-review/california/` and
 `/2026-in-review/the-oasis/`. California follows the main doubles edition.
-Gainesville and The Oasis combine both doubles divisions and volleyball
-games named Coed. Each format can also be viewed separately. The site
-resolves duplicate games before filtering by the retained location.
+Gainesville and The Oasis include volleyball games named Coed in doubles.
+Only locations with both Coed and non-Coed games show filters. Older links
+to an empty filter show the available games when only one group exists.
+The site resolves duplicate games before filtering by the retained location.
 Gainesville includes the city in Florida and its courts, California includes
 the whole state, and The Oasis covers the venue in Dunedin. The player table
 counts decided games with two named players on each side and four distinct names.
 
-The two Florida recaps automatically include KT Stats, Dan’s and Tyler’s
-accounts alongside the signed-in viewer’s selected sources when that viewer
-can include them. Turning KT Stats off elsewhere does not exclude Kyle here.
-This uses the accounts that recorded the games, regardless of who played,
-and leaves saved preferences unchanged. Games by account lists the sources
-checked and credits only the retained copy. Results are paired one for one,
-so two 21–18 wins recorded by both accounts count as two games. A guest sees
-KT Stats unless following a shared link. Extra sources on
-a Florida recap link apply only to these two recaps and are rechecked for
-sharing and access on each visit. An admin view that includes an unshared
-account cannot be shared.
+The two Florida recaps include KT Stats and the shared results from Dan and
+Tyler even without sign-in. Guest links carry the ordinary KT selection.
+Only the two location routes add these accounts, checking sharing, active
+status and restrictions before using a cached view. The sharing settings
+show a notice to the two account holders. Signed-in viewers also see their
+usual authorized sources. Turning KT Stats off elsewhere does not exclude
+Kyle here. The recaps use the accounts that recorded the games, regardless
+of who played, and leave saved preferences unchanged.
+
+Under **How we counted**, the account breakdown lists the sources checked
+and credits only the retained copy. Results are paired one for one, so two
+21–18 wins recorded by both accounts count as two games. Revoking
+sharing removes the account from the public totals. A signed link explicitly
+including a revoked source remains unavailable. An admin view that includes
+an unshared account cannot be shared.
 
 ## Backup and cloud migration
 
