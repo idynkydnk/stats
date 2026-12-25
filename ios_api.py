@@ -307,6 +307,8 @@ def _shared_recap(row):
 
 def register_ios_api(app):
     """Attach iOS JSON routes to the Flask app."""
+    from nearby_venues import register_nearby_venues
+    register_nearby_venues(app, api_login_required)
     _ensure_deleted_table()
 
     @app.route('/api/me')

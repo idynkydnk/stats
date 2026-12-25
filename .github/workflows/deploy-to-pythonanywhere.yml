@@ -32,6 +32,13 @@ jobs:
           python3 scripts/install_passkeys_cloud.py
         fi
 
+    - name: Sync private venue matches
+      env:
+        PA_USERNAME: ${{ secrets.PA_USERNAME }}
+        PA_API_TOKEN: ${{ secrets.PA_API_TOKEN }}
+        STATS_VENUE_CELLS: ${{ secrets.STATS_VENUE_CELLS }}
+      run: python3 scripts/sync_private_venues.py
+
     - name: Deploy to PythonAnywhere
       run: |
         # Send webhook to trigger deployment (authenticated with DEPLOY_TOKEN secret)

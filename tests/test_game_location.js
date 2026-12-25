@@ -6,13 +6,14 @@ const {venues} = require('../data/game_locations.json');
 const script = fs.readFileSync('static/js/edit-game-location.js', 'utf8');
 const park = 'Forest Park, Gainesville, Florida, USA';
 const courts = {latitude: 29.63618, longitude: -82.39129, accuracy: 9};
+const sample = {latitude: 29.65, longitude: -82.34, accuracy: 9};
 
 function element(fields = {}) {
     return Object.assign(new EventTarget(), {value: '', style: {}, classList: {toggle() {}},
         replaceChildren() {}, appendChild() {}, blur() {}}, fields);
 }
 
-function form({edit = false, automatic = true, value = ''} = {}) {
+function form({edit = false, automatic, value = '', match = null} = {}) {
     const field = element({value, maxLength: 160, form: element()});
     const status = element(), clear = element(), toggle = edit ? null : element();
     const button = element({querySelector: () => element()});
@@ -25,10 +26,11 @@ function form({edit = false, automatic = true, value = ''} = {}) {
         navigator: {geolocation: {getCurrentPosition(ok, fail, options) { requests.push({ok, fail, options}); }}},
         window: element({isSecureContext: true}),
         document: element({querySelector: () => wrap, querySelectorAll: () => [], getElementById: () => null}),
-        localStorage: {getItem: () => automatic ? 'yes' : null, setItem: (...args) => preferences.push(args)},
-        Event, AbortController, URL, URLSearchParams, clearTimeout, setTimeout,
+        localStorage: {getItem: () => automatic == null ? null : automatic ? 'yes' : 'no', setItem: (...args) => preferences.push(args)},
+        Event, AbortController, URL, URLSearchParams, clearTimeout, setTimeout, TextEncoder, crypto: require('node:crypto').webcrypto,
         fetch: async (url, opts) => {
             map.push({url, opts});
+            if (url === '/api/game-location/nearby') return {ok:true, json: async () => ({place: await match})};
             return {ok: true, json: async () => ({features: [{properties: {
                 name: '123 Main St', housenumber: '123', street: 'Main St', city: 'Tampa',
                 state: 'Florida', country: 'United States', countrycode: 'US'
@@ -88,6 +90,68 @@ function form({edit = false, automatic = true, value = ''} = {}) {
     assert.equal(coarse.field.value, '');
 
     const elsewhere = form();
+    for (const v of venues.filter(v => v.bounds)) {
+        const [s,w,n,e] = v.bounds;
+        const coords = {latitude: (s+n)/2, longitude: (w+e)/2, accuracy: 12};
+        assert.equal(elsewhere.ctx.nearbyGameVenue(venues,coords).place, v.place);
+        assert.equal(elsewhere.ctx.nearbyGameVenue(venues,{...coords,latitude:n+0.0003}).place, v.place);
+        assert.equal(elsewhere.ctx.nearbyGameVenue([v],{...coords,latitude:n+0.001}), undefined);
+    }
+    const farther = {bounds:[29.6505,-82.34,29.651,-82.33]};
+    const closer = {bounds:[29.649,-82.34,29.6498,-82.33]};
+    assert.equal(elsewhere.ctx.nearbyGameVenue([farther, closer], sample), closer);
+    const oasis = venues.find(v => v.place === 'The Oasis');
+    const [s,w,n,e] = oasis.neighborhood;
+    const inArea = {latitude: (s+n)/2, longitude: (w+e)/2, accuracy: 10};
+    for (const accuracy of [10, 100]) {
+        const neighborhood = form();
+        await neighborhood.requests[0].ok({coords: {...inArea, accuracy}});
+        assert.equal(neighborhood.field.value, 'The Oasis, Dunedin, Florida, USA');
+        assert.match(neighborhood.status.textContent, /general area/);
+        assert.equal(neighborhood.map.length, 0);
+        neighborhood.field.value = 'Another place';
+        event(neighborhood.field, 'input');
+        assert.equal(neighborhood.status.textContent, '');
+        assert.equal(neighborhood.field.value, 'Another place');
+    }
+    const nearby = elsewhere.ctx.nearbyGameVenue;
+    assert.equal(nearby([oasis], {latitude:s, longitude:w, accuracy:10}), oasis);
+    assert.equal(nearby([oasis], {...inArea, latitude:n}), undefined);
+    assert.equal(nearby([oasis], {...inArea, longitude:e}), undefined);
+    assert.equal(nearby([oasis], {...inArea, accuracy:151}), undefined);
+    assert.equal(nearby([{neighborhood:[29.64,-82.35,29.66,-82.33]}, closer], sample), closer);
+    const outside = form();
+    await outside.requests[0].ok({coords: {...inArea, latitude:n+0.001}});
+    assert.equal(outside.map.length, 1);
+    assert.equal(outside.map[0].url.hostname, 'photon.komoot.io');
+    assert.equal(outside.field.value, 'Tampa, Florida, USA');
+    const home = form({match:'Dan’s House'});
+    await home.requests[0].ok({coords: sample});
+    assert.equal(home.field.value,'Dan’s House, Gainesville, Florida, USA');
+    assert.equal(home.map.length,1);
+    assert.equal(home.map[0].url,'/api/game-location/nearby');
+    assert.equal(home.map[0].opts.method,'POST');
+    assert.deepEqual(JSON.parse(home.map[0].opts.body),{cell:'ad8aa1bf40807272de94d3d5e9ddd08ebb7d51f8e32a8bc88436dacca3467b1e'});
+    for (const match of [null, 'The Oasis', 'Unlisted']) {
+        const miss = form({match});
+        await miss.requests[0].ok({coords: sample});
+        assert.equal(miss.map.length,2);
+        assert.equal(miss.field.value,'Tampa, Florida, USA');
+    }
+    const imprecise = form({match:'Dan’s House'});
+    await imprecise.requests[0].ok({coords:{...sample, accuracy:90}});
+    assert.equal(imprecise.map.length,1);
+    assert.equal(imprecise.field.value,'Tampa, Florida, USA');
+    let resolve;
+    const during = form({match:new Promise(r => { resolve=r; })});
+    const lookup = during.requests[0].ok({coords:sample});
+    while (!during.map.length) await new Promise(r => setImmediate(r));
+    during.field.value='My place';
+    event(during.field,'input');
+    resolve('Dan’s House');
+    await lookup;
+    assert.equal(during.field.value,'My place');
+    assert.equal(during.map.length,1);
     await elsewhere.requests[0].ok({coords: {latitude: 27.950623, longitude: -82.457245, accuracy: 9}});
     assert.equal(elsewhere.field.value, 'Tampa, Florida, USA');
     assert.equal(elsewhere.map[0].url.searchParams.get('lat'), '27.9506');

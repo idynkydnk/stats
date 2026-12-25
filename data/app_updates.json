@@ -1,5 +1,11 @@
 [
   {
+    "id": "ios-2026-12-24-nearby-venues",
+    "date": "2026-12-24",
+    "subject": "iPhone: Suggest the nearest saved venue",
+    "body": "With location access on, new games suggest a nearby court or private venue without showing a home address. The app tells you when it used the general area, and you can change or clear the suggestion before saving."
+  },
+  {
     "id": "ios-2026-12-24-game-location",
     "date": "2026-12-24",
     "subject": "iPhone: Fill in where you played",
