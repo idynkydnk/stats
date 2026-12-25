@@ -1522,6 +1522,8 @@ if _stats_db_path() == '/home/Idynkydnk/stats/stats.db':
     correct_clearwater_may_2019(_stats_db_path())
     from migrations.correct_tyler_player_capitalization import migrate as correct_tyler_names
     correct_tyler_names(_stats_db_path())
+    from migrations.frenchys_april_2026 import migrate as correct_frenchys_april
+    correct_frenchys_april(_stats_db_path())
 from migrations.format_game_locations import migrate as format_game_locations
 format_game_locations(_stats_db_path())
 from migrations.normalize_other_game_categories import normalize_other_game_categories
