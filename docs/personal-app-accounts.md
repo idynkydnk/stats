@@ -70,16 +70,29 @@ result. The monthly list shows the source of each retained game. Personal
 records cover only games in which the viewer is named, while the year’s
 highlights also include games they recorded for others.
 
-## 2026 doubles by location
+## 2026 recaps by location
 
 The Gainesville, California and The Oasis links in every review open
 `/2026-in-review/gainesville/`, `/2026-in-review/california/` and
-`/2026-in-review/the-oasis/`. These pages follow the same selected sources
-and shared links as the main doubles edition. The site resolves duplicate games
-before filtering by the retained location. Both doubles divisions count.
+`/2026-in-review/the-oasis/`. California follows the main doubles edition.
+Gainesville and The Oasis combine both doubles divisions and volleyball
+games named Coed. Each format can also be viewed separately. The site
+resolves duplicate games before filtering by the retained location.
 Gainesville includes the city in Florida and its courts, California includes
 the whole state, and The Oasis covers the venue in Dunedin. The player table
-counts games with four distinct named players.
+counts decided games with two named players on each side and four distinct names.
+
+The two Florida recaps automatically include KT Stats, Dan’s and Tyler’s
+accounts alongside the signed-in viewer’s selected sources when that viewer
+can include them. Turning KT Stats off elsewhere does not exclude Kyle here.
+This uses the accounts that recorded the games, regardless of who played,
+and leaves saved preferences unchanged. Games by account lists the sources
+checked and credits only the retained copy. Results are paired one for one,
+so two 21–18 wins recorded by both accounts count as two games. A guest sees
+KT Stats unless following a shared link. Extra sources on
+a Florida recap link apply only to these two recaps and are rechecked for
+sharing and access on each visit. An admin view that includes an unshared
+account cannot be shared.
 
 ## Backup and cloud migration
 

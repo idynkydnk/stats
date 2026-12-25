@@ -242,7 +242,7 @@ class ReviewSourceTests(unittest.TestCase):
         self.assertIn('No 2026 doubles games', empty.text)
         self.assertNotIn('yr-stat', empty.text)
 
-    def test_location_editions_match_whole_places_and_only_the_doubles_table(self):
+    def test_location_editions_match_whole_places_and_their_formats(self):
         with sqlite3.connect(self.path) as db:
             db.executescript('''
                 UPDATE games SET location='TK';
@@ -250,7 +250,12 @@ class ReviewSourceTests(unittest.TestCase):
                 ALTER TABLE other_games ADD COLUMN location TEXT;
                 INSERT INTO vollis_games VALUES (1,'2026-01-01','Singles','Z','TK');
                 INSERT INTO other_games (game_date, game_type, game_name, location)
-                    VALUES ('2026-01-01','Volleyball','Coed','The Oasis');
+                    VALUES ('2026-01-01','Volleyball','Coed','The Oasis'),
+                           ('2026-01-01','Volleyball','Coed','TK'),
+                           ('2026-01-01','Volleyball','Coed kings/queens','UVS'),
+                           ('2026-01-01','Volleyball','No jump','UVS'),
+                           ('2026-01-01','Board games','Coed','The Oasis'),
+                           ('2025-12-31','Volleyball','Coed','UVS');
             ''')
             db.executemany("""INSERT INTO games (game_date,winner1,winner2,winner_score,loser1,loser2,loser_score,location)
                 VALUES ('2026-01-01',?,'B',21,'C','D',19,?)""", [
@@ -271,17 +276,189 @@ class ReviewSourceTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 doc = BeautifulSoup(response.data, 'html.parser')
                 self.assertIn(REVIEW_PLACES[key].name, doc.h1.text)
-                self.assertIn('Doubles only', doc.select_one('.yr-intro').text)
+                scope = 'Doubles only' if key == 'california' else 'Doubles & Coed'
+                self.assertIn(scope, doc.select_one('.yr-intro').text)
                 self.assertNotIn('Beyond doubles', doc.text)
                 self.assertNotIn('All locations', doc.text)
-                self.assertEqual(doc.select_one('.yr-totals dd').text, str(len(expected)))
-                self.assertEqual(sum(int(t.text) for t in doc.select('.yr-months span')), len(expected))
+                count = len(expected) + int(key == 'the-oasis')
+                self.assertEqual(doc.select_one('.yr-totals dd').text, str(count))
+                self.assertEqual(sum(int(t.text) for t in doc.select('.yr-months span')), count)
                 self.assertEqual({t.text for t in doc.select('.yr-standings tbody th')}, expected | {'B','C','D'})
                 self.assertEqual(doc.select_one('.yr-switch [aria-current]')['href'].split('?')[0], path)
                 self.assertTrue(all('view=' in a['href'] for a in doc.select('.yr-switch a')))
                 self.assertEqual(len(doc.select('.yr-places a')), 3)
         self.assertEqual(self.b.get('/2026-in-review/florida/').status_code, 404)
         self.assertEqual(self.b.get('/2026-in-review/the-oasis/?view=invalid').status_code, 404)
+
+    def florida_sources(self):
+        with sqlite3.connect(self.path) as db:
+            db.executescript('''
+                UPDATE games SET location='UVS' WHERE id=2;
+                ALTER TABLE other_games ADD COLUMN location TEXT;
+                ALTER TABLE other_games ADD COLUMN winner1 TEXT;
+                ALTER TABLE other_games ADD COLUMN winner2 TEXT;
+                ALTER TABLE other_games ADD COLUMN loser1 TEXT;
+                ALTER TABLE other_games ADD COLUMN loser2 TEXT;
+                ALTER TABLE other_games ADD COLUMN winner_score INTEGER;
+                ALTER TABLE other_games ADD COLUMN loser_score INTEGER;
+                INSERT INTO other_games VALUES
+                    (1,'2026-04-01','Volleyball','Coed','Forest Park','A','B','C','D',21,19);
+            ''')
+        for name in ('dan', 'tyler', 'unrelated'):
+            client = self.app.test_client()
+            headers = self.register(client, name)
+            database = provision_database(self.path, account_for_user(self.path, name)['id'])
+            with sqlite3.connect(database) as db:
+                if name == 'dan':
+                    db.executescript('''
+                        INSERT INTO other_games (id,game_date,game_type,game_name,location,
+                            winner1,winner2,loser1,loser2,winner_score,loser_score) VALUES
+                            (1,'2026-04-01 10:00','Volleyball','Coed','UVS','B','A','D','C',21,19),
+                            (2,'2026-04-01 11:00','Volleyball','Coed','UVS','A','B','C','D',21,19),
+                            (3,'2026-04-02',' Volleyball ',' COED ','UVS','Gina','B','C','D',23,21);
+                        INSERT INTO games VALUES
+                            (2,'2026-06-01','Dawn','B',21,'C','D',15,'The Oasis','women'),
+                            (3,'2026-06-01','West','B',21,'C','D',15,'TK','open');
+                    ''')
+                elif name == 'tyler':
+                    db.executescript('''
+                        INSERT INTO other_games (id,game_date,game_type,game_name,location,
+                            winner1,winner2,loser1,loser2,winner_score,loser_score) VALUES
+                            (1,'2026-04-01','Volleyball','Coed','UVS','A','B','C','D',21,19),
+                            (2,'2026-04-02','Volleyball','Coed','The Oasis','Olive','B','C','D',21,12);
+                        INSERT INTO games VALUES
+                            (2,'2026-04-02','Todd','B',21,'C','D',9,'Gainesville, FL','open');
+                    ''')
+                else:
+                    db.execute("INSERT INTO games VALUES (1,'2026-04-01','Hidden','B',21,'C','D',17,'UVS','open')")
+            client.put('/api/account/stats-sharing', headers=headers, json={'share_stats': True})
+        return self.register(self.a, 'viewer')
+
+    def test_florida_signed_in_additions_and_format_filters_preserve_selection(self):
+        headers = self.florida_sources()
+        prefs = '/api/account/stats-sources'
+        before = self.a.get(prefs, headers=headers).json
+        self.assertEqual({s['owner'] for s in before['sources'] if s['enabled']}, {'kyle'})
+        main = self.a.get('/2026-in-review/', headers=headers, follow_redirects=True)
+        doc = BeautifulSoup(main.data, 'html.parser')
+        links = {a.text: a['href'] for a in doc.select('.yr-places a')}
+        self.assertEqual(doc.select_one('.yr-totals dd').text, '1')
+        self.assertNotIn('West', self.a.get(links['California']).text)
+        response = self.a.get(links['Gainesville'], headers=headers, follow_redirects=True)
+        doc = BeautifulSoup(response.data, 'html.parser')
+        self.assertEqual(response.headers['Cache-Control'], 'no-store')
+        self.assertEqual([t.text for t in doc.select('.yr-formats strong')], ['5', '2', '3'])
+        self.assertEqual([t.text for t in doc.select('.yr-totals dd')], ['5', '7', '3'])
+        self.assertEqual(doc.select_one('#stat-13 .yr-value').text, '196')
+        self.assertEqual(sum(int(t.text) for t in doc.select('.yr-months span')), 5)
+        self.assertEqual({li.strong.text: li.span.text for li in doc.select('.yr-sources li')},
+                         {'KT Stats': '2 games', 'Dan’s stats': '2 games', 'Tyler’s stats': '1 game'})
+        self.assertNotIn('Hidden', doc.text)
+        self.assertIn('Gina', doc.text)
+        self.assertIn('Todd', doc.text)
+        self.assertEqual(self.a.get(prefs, headers=headers).json, before)
+        # A link can show the two additional histories only inside the Florida recaps.
+        guest = self.app.test_client()
+        self.assertIn('Todd', guest.get(response.request.full_path).text)
+        self.assertNotIn('Todd', guest.get('/2026-in-review/gainesville/', follow_redirects=True).text)
+        self.assertNotIn('Todd', guest.get(doc.select_one('.yr-switch > a:nth-of-type(2)')['href']).text)
+        self.assertNotIn('West', guest.get(doc.select('.yr-places a')[1]['href']).text)
+        oasis = BeautifulSoup(guest.get(doc.select('.yr-places a')[2]['href']).data, 'html.parser')
+        self.assertEqual([t.text for t in oasis.select('.yr-formats strong')], ['2', '1', '1'])
+        self.assertIn('Dawn', oasis.text)
+        self.assertIn('Olive', oasis.text)
+        coed = BeautifulSoup(guest.get(doc.select('.yr-formats a')[2]['href']).data, 'html.parser')
+        self.assertIn('Coed only', coed.select_one('.yr-intro').text)
+        self.assertEqual(coed.select_one('.yr-totals dd').text, '3')
+        self.assertEqual(coed.select_one('#stat-13 .yr-value').text, '124')
+        self.assertNotIn('Todd', coed.text)
+        self.assertIn('Gina', coed.select_one('.yr-standings').text)
+        self.assertTrue(all(t.text == 'Coed' for t in coed.select('.yr-chapter header span')))
+        doubles_page = BeautifulSoup(guest.get(doc.select('.yr-formats a')[1]['href']).data, 'html.parser')
+        self.assertEqual(doubles_page.select_one('.yr-totals dd').text, '2')
+        self.assertIn('Todd', doubles_page.text)
+        self.assertNotIn('Gina', doubles_page.text)
+
+    def test_florida_additions_respect_revocation_and_never_publish_admin_access(self):
+        headers = self.florida_sources()
+        path = '/2026-in-review/gainesville/'
+        original = self.a.get(path, headers=headers, follow_redirects=True)
+        with sqlite3.connect(self.path) as db:
+            db.execute("UPDATE private_accounts SET share_stats=0 WHERE username='dan'")
+        self.assertEqual(self.b.get(original.request.full_path).status_code, 404)
+        page = self.a.get(path, headers=headers, follow_redirects=True)
+        self.assertIn('Todd', page.text)
+        self.assertNotIn('Gina', page.text)
+        admin = self.app.test_client().get(path, headers={'Authorization': 'Bearer shared-token'})
+        self.assertIn('Gina', admin.text)
+        self.assertIn('Todd', admin.text)
+        self.assertNotIn('?view=', admin.text)
+        self.assertEqual(admin.headers['Cache-Control'], 'no-store')
+        with patch('content_safety.restricted_authors', return_value={'tyler'}):
+            self.assertNotIn('Todd', self.a.get(path, headers=headers, follow_redirects=True).text)
+            self.assertEqual(self.b.get(page.request.full_path).status_code, 404)
+
+    def test_both_florida_recaps_include_kt_even_when_disabled_elsewhere(self):
+        viewer_headers = self.florida_sources()
+        admin_headers = {'Authorization': 'Bearer shared-token'}
+        prefs = '/api/account/stats-sources'
+        with sqlite3.connect(self.path) as db:
+            db.execute("INSERT INTO games VALUES (7,'2026-06-05','K','B',21,'C','D',18,'The Oasis','open')")
+        for client, headers in ((self.a, viewer_headers), (self.b, admin_headers)):
+            with self.subTest(admin=client == self.b):
+                client.put(prefs, headers=headers, json={'owner': 'kyle', 'enabled': False})
+                before = client.get(prefs, headers=headers).json
+                main = client.get('/2026-in-review/', headers=headers, follow_redirects=True)
+                self.assertIn('No 2026 doubles games', main.text)
+                nav = BeautifulSoup(main.data, 'html.parser').select('.yr-places a')
+                for ix, count in [(0, '5'), (2, '3')]:
+                    page = client.get(nav[ix]['href'], headers=headers, follow_redirects=True)
+                    doc = BeautifulSoup(page.data, 'html.parser')
+                    self.assertEqual(doc.select_one('.yr-totals dd').text, count)
+                    self.assertEqual({li.strong.text for li in doc.select('.yr-sources li')},
+                                     {'KT Stats', 'Dan’s stats', 'Tyler’s stats'})
+                    guest = self.app.test_client()
+                    self.assertIn('KT Stats', guest.get(page.request.full_path).text)
+                    main_url = doc.select('.yr-switch > a')[-1]['href']
+                    self.assertIn('No 2026 doubles games', guest.get(main_url).text)
+                self.assertEqual(client.get(prefs, headers=headers).json, before)
+
+    def test_december_20_coed_repeats_count_once_per_game_not_once_per_score(self):
+        headers = self.florida_sources()
+        # A saved preference for Dan alone shouldn't change whose copy the
+        # Florida recap keeps when it also loads Kyle's and Tyler's games.
+        for owner, enabled in [('kyle', False), ('dan', True)]:
+            response = self.a.put('/api/account/stats-sources', headers=headers,
+                                  json={'owner': owner, 'enabled': enabled})
+            self.assertEqual(response.status_code, 200)
+        dan_path = provision_database(self.path, account_for_user(self.path, 'dan')['id'])
+        scores = [(21, 18), (25, 23), (21, 15), (21, 18), (21, 19)]
+        for path, location in [(self.path, 'Forest Park'), (dan_path, 'Gainesville, FL')]:
+            with sqlite3.connect(path) as db:
+                db.execute('DELETE FROM other_games')
+                for index, (high, low) in enumerate(scores):
+                    sides = 'CDAB' if high == 25 else 'ABCD'
+                    if path == dan_path:
+                        sides = sides[1] + sides[0] + sides[3] + sides[2]
+                    when = f'2026-12-20 {index + (10 if path == dan_path else 7):02}:30'
+                    db.execute("""INSERT INTO other_games
+                        (game_date,game_type,game_name,location,winner1,winner2,loser1,loser2,winner_score,loser_score)
+                        VALUES (?,'Volleyball','Coed',?,?,?,?,?,?,?)""", (when, location, *sides, high, low))
+        # Tyler's April game remains a separate result.
+        result = self.a.get('/2026-in-review/gainesville/?format=coed', headers=headers, follow_redirects=True)
+        doc = BeautifulSoup(result.data, 'html.parser')
+        self.assertEqual(doc.select('.yr-months span')[-1].text, '5')
+        self.assertEqual(doc.select_one('.yr-totals dd').text, '6')
+        self.assertEqual({li.strong.text: li.span.text for li in doc.select('.yr-sources li')},
+                         {'KT Stats': '5 games', 'Tyler’s stats': '1 game'})
+        self.assertIn('Dan’s stats', doc.select_one('.yr-sources summary').text)
+        self.assertEqual(doc.select_one('#stat-13 .yr-value').text, '242')
+        self.assertIn('5–1', doc.select_one('.yr-standings tbody').text)
+        frequency = {li.span.text: li.b.text for li in doc.select('#stat-11 .yr-chart li')}
+        self.assertEqual(frequency['21–18'], '2')
+        for path in (self.path, dan_path):
+            with sqlite3.connect(path) as db:
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM other_games").fetchone()[0], 5)
 
     def test_location_sharing_uses_authorized_sources_and_merges_before_location_filter(self):
         path = '/2026-in-review/gainesville/'

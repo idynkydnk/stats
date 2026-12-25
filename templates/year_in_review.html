@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% block title %}{% if review.place %}{{ review.place.name }} Doubles · {% elif review.personal %}My {% else %}Doubles · {% endif %}2026 in Review · Stats{% endblock %}
+{% block title %}{% if review.place %}{{ review.place.name }} {{ review.scope }} · {% elif review.personal %}My {% else %}Doubles · {% endif %}2026 in Review · Stats{% endblock %}
 {% block page_attributes %}data-year-review{% endblock %}
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/year-in-review.css') }}">
@@ -20,7 +20,7 @@
         <a href="{{ url_for('my_review_2026') }}"{% if personal %} aria-current="page"{% endif %}>My 2026</a>
         {% endif %}
         <a href="{{ url_for('review_2026') }}"{% if not personal and not place %} aria-current="page"{% endif %}>{{ 'Shared doubles' if stats_shared_read_only and session.logged_in else 'All doubles' }}</a>
-        <div class="yr-places" role="group" aria-label="Doubles by location">
+        <div class="yr-places" role="group" aria-label="Recaps by location">
             <span>By location</span>
             {% for slug, location in review.places.items() %}
             <a href="{{ url_for('review_2026', place=slug) }}"{% if place == location %} aria-current="page"{% endif %}>{{ location.name }}</a>
@@ -32,7 +32,7 @@
             {% include 'partials/review_sunset.html' %}
             <div class="yr-title">
                 {% if place %}
-                <p class="yr-name">2026 · Doubles</p>
+                <p class="yr-name">2026 · {{ review.scope }}</p>
                 <h1>{{ place.name }} <em>in review</em></h1>
                 {% else %}
                 <p class="yr-name">{{ personal.name if personal else 'Doubles' }}</p>
@@ -48,10 +48,38 @@
         </dl>
         {% endif %}
     </header>
+    {% if review.formats %}
+    <nav class="yr-formats" aria-label="Game format">
+        {% for option in review.formats %}
+        <a href="{{ url_for('review_2026', place=request.view_args.place, format=option.key if option.key != 'all' else none) }}"{% if option.key == review.game_format %} aria-current="page"{% endif %}>
+            {{ option.label }} <strong>{{ '{:,}'.format(option.count) }}</strong>
+        </a>
+        {% endfor %}
+    </nav>
+    {% if review.games %}
+    <details class="yr-log yr-sources">
+        <summary>Games by account
+            <span>Checked {{ stats_source_labels.values()|join(' · ') }}</span>
+        </summary>
+        <ul>
+        {% for source, count in review.source_counts.most_common() %}
+            <li><strong>{{ stats_source_labels.get(source, 'Selected stats') }}</strong>
+                <span>{{ '{:,}'.format(count) }} {{ 'game' if count == 1 else 'games' }}</span></li>
+        {% endfor %}
+        </ul>
+        <p>Each game counts once under the account whose copy was kept. We match the date, format, teams and score across accounts.
+        Two games with the same final score still count separately when either account recorded both.</p>
+        {% if not session.logged_in and stats_shared_titles == ['KT Stats'] %}
+        <p>Sign in to include shared games from other accounts.</p>
+        {% endif %}
+    </details>
+    {% endif %}
+    {% endif %}
     {% if review.games %}
     {% if personal %}{% include 'partials/personal_review.html' %}{% endif %}
     {% if review.standings %}{% include 'partials/review_standings.html' %}{% endif %}
-    <p class="yr-intro"><strong>{{ review.count }} {{ 'stat' if review.count == 1 else 'stats' }}</strong> · Games through {{ review.latest }} · {{ 'All locations and divisions' if personal else 'Doubles only' }}</p>
+    <p class="yr-intro"><strong>{{ review.count }} {{ 'stat' if review.count == 1 else 'stats' }}</strong> · Games through {{ review.latest }} ·
+        {% if personal %}All locations and divisions{% elif review.game_format == 'all' %}{{ review.scope }}{% else %}{{ review.scope }} only{% endif %}</p>
     <div class="yr-tools" hidden>
         <label class="yr-find">
             <i class="fas fa-search" aria-hidden="true"></i>
@@ -116,7 +144,13 @@
     <details class="yr-notes">
         <summary>How we counted</summary>
         {% if place %}
+        {% if review.formats %}
+        <p>All combines both doubles divisions and volleyball games saved as Coed in 2026.
+        Choose a format to update the totals, player records and highlights.
+        {% if stats_shared_titles %}Stats sources include {{ stats_shared_titles|join(', ') }}.{% endif %}
+        {% else %}
         <p>This recap counts 2026 men’s and women’s doubles games in {{ stats_shared_titles|join(', ') or 'your selected stats sources' }}.
+        {% endif %}
         {% if request.view_args.place == 'the-oasis' %}Only games recorded at The Oasis in Dunedin, Florida count.
         {% else %}It includes every court in {{ place.scope.removesuffix(', USA') }} and games saved with just that location.{% endif %}
         The numbers update as games are added or corrected.</p>
@@ -137,14 +171,14 @@
         The numbers update as games are added or corrected.</p>
         {% endif %}
         <p>We use the recorded local date and time, then game ID to break time ties.
-        Player totals skip unnamed spots. Doubles player and partnership stats require four distinct names.
+        Player totals skip unnamed spots. The numbered player and partnership highlights require two named players per side and four distinct names.
         Score comparisons need a recorded winning score higher than the losing score. Ties count as games but never as wins.</p>
         <p>Records show wins first. When leaders tie, we may feature one of them. Rate ties favor more games.
         Some highlights need enough games to compare, so smaller histories can show fewer than 50 stats.</p>
     </details>
     <a href="#review" class="yr-return">Back to top ↑</a>
     {% elif place %}
-    <p class="yr-intro">No 2026 doubles games were recorded for {{ place.name }} in these stats sources.</p>
+    <p class="yr-intro">No 2026 {{ 'doubles or Coed' if review.game_format == 'all' else 'Coed' if review.game_format == 'coed' else 'doubles' }} games were recorded for {{ place.name }} in these stats sources.</p>
     {% elif personal %}
     <p class="yr-intro"><strong>No 2026 games yet.</strong> Your review will fill in as you save games.
     {% if personal.include_kt %}We also checked KT Stats for {{ personal.name }}. If you play under another name, ask Kyle to link that name to your account.{% endif %}</p>

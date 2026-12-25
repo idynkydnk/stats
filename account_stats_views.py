@@ -77,7 +77,7 @@ def _has_saved_games(path):
         return False
 
 
-def sources_for_user(path, username, admin=False, *, selected_only=False):
+def sources_for_user(path, username, admin=False, *, selected_only=False, review_owners=()):
     """Resolve authorization before preferences; never accept client database paths."""
     from private_accounts import account_for_user
     if not username:
@@ -100,6 +100,12 @@ def sources_for_user(path, username, admin=False, *, selected_only=False):
                             number=0, account_id=None))
     if own and 'kyle' not in restricted:
         sources.append(dict(owner='kyle', title='KT Stats', enabled=selected.get('kyle', bool(own['show_starter_stats'])), number=1, account_id=None))
+    # A Florida recap also needs KT when the viewer disabled it in ordinary
+    # stats. Keep the override request-local, including for Kyle's own toggle.
+    if 'kyle' in review_owners:
+        for source in sources:
+            if not source['enabled']:
+                source.update(enabled=True, review_only=True)
     for row in rows:
         owner = row['username']
         if owner.casefold() in restricted:
@@ -109,11 +115,14 @@ def sources_for_user(path, username, admin=False, *, selected_only=False):
         if not admin and not row['share_stats']:
             continue
         enabled = selected.get(owner.casefold(), False)
+        review_only = not enabled and owner.casefold() in review_owners
         # Ordinary stats requests only need to open selected personal databases.
-        if selected_only and not enabled:
+        if selected_only and not (enabled or review_only):
             continue
         source = dict(owner=owner, title=display_names[owner.casefold()] + "’s stats", enabled=enabled,
                       number=row['source_number'] + 1, account_id=row['id'])
+        if review_only:
+            source.update(enabled=True, review_only=True)
         if _has_saved_games(_database_path(path, source)):
             sources.append(source)
     return sources
@@ -305,6 +314,14 @@ def register_stats_views(app, service, site_path):
     def current_user():
         return session.get('username') if session.get('logged_in') else None
 
+    def review_owners(endpoint, values):
+        if endpoint == 'review_2026':
+            from year_in_review import REVIEW_PLACES
+            place = REVIEW_PLACES.get(values.get('place'))
+            if place:
+                return place.extra_owners
+        return ()
+
     def prepared_stats(base_path, sources):
         # This runs only after identity, share permissions and selected sources
         # have been resolved. A cache hit can then skip the expensive snapshot.
@@ -364,8 +381,13 @@ def register_stats_views(app, service, site_path):
                 if not account or not account['share_stats']:
                     return None
         selection = dict(base=own['id'] if own else None,
-                         sources=[source['account_id'] for source in selected])
-        if not _includes_own_stats(sources):
+                         sources=[s['account_id'] for s in selected if not s.get('review_only')])
+        # These additions belong only to the two Florida recaps. Reusing a
+        # copied link on another route must not expose the extra game histories.
+        extras = [s['account_id'] for s in sources if s.get('review_only')]
+        if extras:
+            selection['review_sources'] = extras
+        if not _includes_own_stats(sources) or any(s['number'] == 0 and s.get('review_only') for s in sources):
             selection['include_own'] = False
         return signer.dumps(selection)
 
@@ -381,7 +403,12 @@ def register_stats_views(app, service, site_path):
         include_own = selection.get('include_own', True)
         if type(include_own) is not bool:
             abort(404, description='This stats link is invalid or no longer available.')
-        if include_own and selection['base'] is None and not selection['sources']:
+        owners = review_owners(request.endpoint, request.view_args)
+        extras = selection.get('review_sources', []) if owners else []
+        if selection['base'] is None and None in extras:
+            include_own = True
+            extras = [value for value in extras if value is not None]
+        if include_own and selection['base'] is None and not selection['sources'] and not extras:
             # The public archive has no personal sources to authorize or label.
             # Avoid scanning every account and roster to resolve this common link.
             if 'kyle' in restricted:
@@ -412,13 +439,28 @@ def register_stats_views(app, service, site_path):
 
         base = (resolve(selection['base'], base=True) if include_own else
                 dict(owner='kyle', title='KT Stats', account_id=None, number=0, enabled=False))
-        return base, [resolve(value) for value in selection['sources']]
+        sources = [resolve(value) for value in selection['sources']]
+        for value in extras:
+            source = resolve(value)
+            if source['owner'].casefold() not in owners:
+                abort(404, description='This stats link is no longer available.')
+            sources.append(source)
+        if extras:
+            # Restore sources_for_user order after splitting out recap-only
+            # accounts. Keep the same copy (and location) across redirects.
+            sources.sort(key=lambda s: (s['account_id'] is not None, s['owner'].casefold()))
+        return base, sources
 
     @app.url_defaults
     def preserve_shared_stats(endpoint, values):
         if has_request_context() and endpoint in BROWSE_ENDPOINTS:
             token = getattr(g, 'stats_share_token', None)
             if token:
+                # Entering a Florida recap from your own stats resolves its
+                # additional sources. Visitors following a shared view keep it.
+                if (g.get('stats_view_is_own') and review_owners(endpoint, values)
+                        and not review_owners(request.endpoint, request.view_args)):
+                    return
                 values.setdefault('view', token)
 
     @app.context_processor
@@ -426,6 +468,7 @@ def register_stats_views(app, service, site_path):
         return dict(stats_share_token=getattr(g, 'stats_share_token', None),
                     stats_share_available=getattr(g, 'stats_share_available', False),
                     stats_shared_titles=getattr(g, 'stats_shared_titles', []),
+                    stats_source_labels=getattr(g, 'stats_source_labels', {}),
                     stats_shared_read_only=getattr(g, 'stats_shared_read_only', False))
 
     def payload(username):
@@ -460,7 +503,11 @@ def register_stats_views(app, service, site_path):
             g.stats_share_token = token
             g.stats_share_available = True
             g.stats_shared_titles = ([base['title']] if base['enabled'] else []) + [source['title'] for source in sources]
-            g.stats_shared_read_only = not base['enabled'] or base['owner'].casefold() != (current_user() or '').casefold()
+            if review_owners(request.endpoint, request.view_args):
+                g.stats_source_labels = {0: base['title']} if base['enabled'] else {}
+                g.stats_source_labels.update({s['number']: s['title'] for s in sources})
+            g.stats_view_is_own = base['owner'].casefold() == (current_user() or '').casefold()
+            g.stats_shared_read_only = not base['enabled'] or not g.stats_view_is_own
             if base['enabled'] and base['account_id'] is None and not sources:
                 # Public KT links must also override a signed-in recipient's
                 # personal database, without copying the whole public archive.
@@ -495,7 +542,12 @@ def register_stats_views(app, service, site_path):
         if request.path.startswith('/api/') and request.headers.get('X-Stats-Owned') == '1' and request.headers.get('X-Stats-Combined') != '1' and request.headers.get('X-Stats-Preview') != '1':
             return prepared_stats(private_database() or site_path, [])
         username = current_user()
-        sources = sources_for_user(site_path, username, service.is_admin(username), selected_only=True) if username else []
+        owners = review_owners(request.endpoint, request.view_args)
+        sources = sources_for_user(site_path, username, service.is_admin(username), selected_only=True,
+                                   review_owners=owners) if username else []
+        if owners:
+            g.stats_source_labels = {0: 'Your stats' if private_database() else 'KT Stats'}
+            g.stats_source_labels.update({s['number']: s['title'] for s in sources if s['enabled']})
         if not request.path.startswith('/api/'):
             token = share_selection(username, sources)
             g.stats_share_available = bool(token)

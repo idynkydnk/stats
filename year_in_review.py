@@ -7,6 +7,7 @@ from itertools import accumulate, groupby, product
 import calendar
 import sqlite3
 
+from account_stats_views import SOURCE_ID_STRIDE
 from game_locations import CATALOG, game_location
 from player_identity import is_unknown_player, player_name_identity_key
 from private_accounts import connect_data
@@ -20,6 +21,8 @@ def featured(today):
 class ReviewPlace:
     name: str
     scope: str
+    include_coed: bool = False
+    extra_owners: tuple = ()
 
     def includes(self, label):
         # Match entire components so a court shares its city and state, but
@@ -28,10 +31,13 @@ class ReviewPlace:
         return label == scope or label.endswith(', ' + scope) or label == self.name.casefold()
 
 
+FLORIDA_OWNERS = ('kyle', 'dan', 'tyler')
 REVIEW_PLACES = {
-    'gainesville': ReviewPlace('Gainesville', 'Gainesville, Florida, USA'),
+    'gainesville': ReviewPlace('Gainesville', 'Gainesville, Florida, USA',
+                               include_coed=True, extra_owners=FLORIDA_OWNERS),
     'california': ReviewPlace('California', 'California, USA'),
-    'the-oasis': ReviewPlace('The Oasis', 'The Oasis, Dunedin, Florida, USA'),
+    'the-oasis': ReviewPlace('The Oasis', 'The Oasis, Dunedin, Florida, USA',
+                             include_coed=True, extra_owners=FLORIDA_OWNERS),
 }
 
 
@@ -48,6 +54,7 @@ class Game:
     location: str
     tied: bool
     from_kt: bool = False
+    source: int = 0
 
     @property
     def players(self):
@@ -78,10 +85,10 @@ class Game:
 FORMATS = {'games': (2, 'Doubles'), 'vollis_games': (1, 'Vollis'), 'other_games': (15, '')}
 
 
-def year_rows(db, *, doubles_only=False):
+def year_rows(db, *, tables=FORMATS):
     """Keep the original fields until cross-account matches have been resolved."""
     db.row_factory = sqlite3.Row
-    for table in ('games',) if doubles_only else FORMATS:
+    for table in tables:
         rows = db.execute(f"""SELECT * FROM {table}
                 WHERE game_date >= '2026-01-01' AND game_date < '2027-01-01'
                 ORDER BY game_date, id""")
@@ -117,19 +124,28 @@ def games_from_rows(rows, additions=()):
             title = titles.setdefault((table, category.casefold(), title.casefold()), title)
             game = Game(row['day'], table, title, category, team(table, row, 'winner'),
                         team(table, row, 'loser'), row.get('winner_score'), row.get('loser_score'),
-                        game_location(row.get('location')), bool(row.get('is_tie')), from_kt)
+                        game_location(row.get('location')), bool(row.get('is_tie')), from_kt,
+                        row['id'] // SOURCE_ID_STRIDE)
             games.append((row['game_date'], from_kt, row['id'], game))
     return [item[-1] for item in sorted(games, key=lambda item: item[:3])]
 
 
 def read_games(path, place=None):
-    """The main and location recaps both use the authorized doubles results."""
+    """Use the authorized, deduplicated snapshot before applying the place filter."""
     with closing(connect_data(path)) as db:
         db.execute('BEGIN')
-        rows = year_rows(db, doubles_only=True)
+        tables = ('games', 'other_games') if place and place.include_coed else ('games',)
+        rows = year_rows(db, tables=tables)
         if place:
-            rows = ((table, row) for table, row in rows if place.includes(game_location(row.get('location'))))
+            rows = ((table, row) for table, row in rows
+                    if (table == 'games' or _is_coed(row.get('game_type'), row.get('game_name')))
+                    and place.includes(game_location(row.get('location'))))
         return games_from_rows(rows)
+
+
+def _is_coed(category, title):
+    return ((category or '').strip().casefold() == 'volleyball'
+            and (title or '').strip().casefold() == 'coed')
 
 
 def _date(day):
@@ -239,7 +255,7 @@ def _scores(games, add):
     scores = Counter(g.score for g in scored)
     score, n = scores.most_common(1)[0]
     add(11, 'The signature score', score,
-        f'The most common final appeared in {_count(n)}, or {n / len(scored):.1%} of scored doubles games.',
+        f'The most common final appeared in {_count(n)}, or {n / len(scored):.1%} of scored games.',
         _chart(scores.most_common(4)))
     game = max(scored, key=lambda g: g.high + g.low)
     add(12, 'Most points in one game', game.score,
@@ -711,7 +727,7 @@ def _local_games(games, add):
         add(6, 'Weekend games', f'{weekends / len(games):.1%}',
             f'{weekends:,} of {len(games):,} games fell on a Saturday or Sunday.')
     for number, title, game in [(8, 'First game on record', games[0]), (9, 'Latest game on record', games[-1])]:
-        if (number == 9 and len(games) == 1) or len(set(game.players)) < 4:
+        if (number == 9 and len(games) == 1) or len(set(game.players)) < 4 or game.tied:
             continue
         score = f' {game.score}' if game.scored else ''
         add(number, title, _date(game.day),
@@ -724,7 +740,7 @@ def _local_games(games, add):
 
 
 def _local_players(games, records, add):
-    """Use the same complete doubles results for the table and local leaders."""
+    """Use the same complete two-on-two results for the table and local leaders."""
     played = Counter({name: len(results) for name, results in records.items()})
     wins = Counter({name: sum(results) for name, results in records.items()})
     days, partners, opponents = defaultdict(set), defaultdict(set), defaultdict(set)
@@ -783,14 +799,27 @@ def _local_players(games, records, add):
             for name in sorted(records, key=lambda p: (-wins[p], played[p], p.casefold()))]
 
 
-def year_in_review(path, place=None):
-    return review_for_games(read_games(path, place), place=place)
+def year_in_review(path, place=None, *, game_format=None):
+    return review_for_games(read_games(path, place), place=place, game_format=game_format)
 
 
-def review_for_games(games, *, place=None, personal=False):
-    doubles = [g for g in games if g.kind == 'games']
+def review_for_games(games, *, place=None, personal=False, game_format=None):
+    scope = 'Doubles'
+    formats = []
+    results = [g for g in games if g.kind == 'games']
+    if place and place.include_coed:
+        combined = [g for g in games if g.kind == 'games' or
+                    (g.kind == 'other_games' and _is_coed(g.category, g.title))]
+        coed = [g for g in combined if g.kind == 'other_games']
+        options = {'all': ('Doubles & Coed', combined), 'doubles': ('Doubles', results), 'coed': ('Coed', coed)}
+        game_format = game_format if game_format in options else 'all'
+        scope, results = options[game_format]
+        formats = [dict(key=key, label='All' if key == 'all' else label, count=len(group))
+                   for key, (label, group) in options.items()]
+    else:
+        game_format = None
     if not personal:
-        games = doubles
+        games = results
     cards = {}
     standings = []
 
@@ -803,8 +832,9 @@ def review_for_games(games, *, place=None, personal=False):
             _local_games(games, add)
         else:
             _locations(games, add)
-        _scores(doubles, add)
-        complete = [g for g in doubles if len(set(g.players)) == 4 and not g.tied]
+        _scores(results, add)
+        complete = [g for g in results if not g.tied and len(g.winners) == len(g.losers) == 2
+                    and len(set(g.players)) == 4]
         records = _players(complete, add, local=bool(place)) if complete else {}
         if complete:
             matchups = _teams(complete, records, add, local=bool(place))
@@ -815,18 +845,19 @@ def review_for_games(games, *, place=None, personal=False):
         if personal:
             _beyond(games, records, add)
     chapters = []
-    final_chapter = ('Local leaders' if place else 'Rotations & rematches', 'Doubles')
+    final_chapter = ('Local leaders' if place else 'Rotations & rematches', scope)
     if personal:
         final_chapter = ('Beyond doubles', 'Other games & Vollis')
-    for i, (title, scope) in enumerate([
-        ('The calendar', 'All games' if personal else 'Doubles'), ('The scoreboard', 'Doubles'),
-        ('Player highlights', 'Doubles'), ('Partners & rivals', 'Doubles'),
+    for i, (title, chapter_scope) in enumerate([
+        ('The calendar', 'All games' if personal else scope), ('The scoreboard', scope),
+        ('Player highlights', scope), ('Partners & rivals', scope),
         final_chapter,
     ]):
         subset = [cards[n] for n in range(10 * i + 1, 10 * i + 11) if n in cards]
         if subset:
-            chapters.append(dict(id=i + 1, title=title, scope=scope, cards=subset))
+            chapters.append(dict(id=i + 1, title=title, scope=chapter_scope, cards=subset))
     return dict(chapters=chapters, count=len(cards), games=len(games), standings=standings,
-                place=place, places=REVIEW_PLACES,
+                place=place, places=REVIEW_PLACES, scope=scope, formats=formats, game_format=game_format,
+                source_counts=Counter(g.source for g in games),
                 days=len({g.day for g in games}), players=len({p for g in games for p in g.players}),
                 latest=_date(games[-1].day) if games else '')
