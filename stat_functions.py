@@ -719,11 +719,19 @@ def year_games_paginated(year, limit=50, offset=0):
 	row = convert_ampm(row)
 	return row
 
-def _search_like_arg(q):
-	"""LIKE argument for partial match (wrap in %)."""
-	if not q:
-		return None
-	return '%' + q.strip() + '%'
+def _game_date_search_pattern(token):
+	"""Match slash dates against the local YYYY-MM-DD prefix of game timestamps."""
+	if '/' in token:
+		try:
+			if token.count('/') == 1:
+				# Validate against a leap year, then let the year filter scope the search.
+				day = datetime.strptime('2000/' + token, '%Y/%m/%d')
+				return '____-' + day.strftime('%m-%d') + '%'
+			fmt = '%m/%d/%y' if len(token.rsplit('/', 1)[1]) == 2 else '%m/%d/%Y'
+			return datetime.strptime(token, fmt).date().isoformat() + '%'
+		except ValueError:
+			pass
+	return '%' + token + '%'
 
 
 def _search_query_tokens(q):
@@ -738,15 +746,15 @@ def _multi_token_search_clause(tokens, text_columns, date_column='game_date'):
 	if not tokens:
 		return None, []
 	columns = list(text_columns)
-	if date_column:
-		columns.append(date_column)
 	clauses = []
 	params = []
 	for token in tokens:
-		like = '%' + token + '%'
 		or_parts = [f'{col} LIKE ?' for col in columns]
+		params.extend(['%' + token + '%'] * len(columns))
+		if date_column:
+			or_parts.append(f'{date_column} LIKE ?')
+			params.append(_game_date_search_pattern(token))
 		clauses.append('(' + ' OR '.join(or_parts) + ')')
-		params.extend([like] * len(columns))
 	return ' AND '.join(clauses), params
 
 
