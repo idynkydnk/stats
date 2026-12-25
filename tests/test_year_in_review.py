@@ -134,9 +134,25 @@ class HighlightsTests(unittest.TestCase):
         result = review_for(games, personal=True)
         self.assertEqual(result['games'], 2)
         cards = by_number(result)
+        self.assertEqual(cards[10]['detail'], 'Game #1 of 2 · A & B beat C & D.')
         for number in (11, 12, 13, 21, 22, 25, 31, 44, 50):
             self.assertNotIn(number, cards)
         self.assertEqual(cards[41]['value'], '1 format')
+
+    def test_personal_halfway_game_uses_recorded_result_for_other_formats(self):
+        day = date(2026, 10, 5)
+        for game, detail in [
+            (Game(day, 'other_games', 'Chess', 'Board games', ('A',), ('B',), 1, 1, '', True),
+             '(Chess) · A tied B 1–1.'),
+            (Game(day, 'other_games', 'Golf', 'Sports', ('A',), ('B',), 72, 75, '', False),
+             '(Golf) · A beat B 72–75.'),
+            (Game(day, 'vollis_games', 'Vollis', 'Volleyball', ('A',), ('B',), None, None, '', False),
+             '(Vollis) · A beat B.'),
+        ]:
+            with self.subTest(game=game.title):
+                card = by_number(review_for([game], personal=True))[10]
+                self.assertEqual(card['value'], 'Oct 5')
+                self.assertEqual(card['detail'], f'Game #1 of 1 {detail}')
 
     def test_streaks_cross_days_but_rematches_do_not(self):
         first = date(2026, 2, 1)
@@ -203,6 +219,8 @@ class ReviewSourceTests(unittest.TestCase):
         self.assertNotIn('<Alice>', combined.text)
         soup = BeautifulSoup(combined.data, 'html.parser')
         self.assertEqual([tag.text for tag in soup.select('.yr-totals dd')], ['3', '5', '3'])
+        self.assertEqual(soup.select_one('#stat-10 p').text,
+                         'Game #2 of 3 · <Alice> & an unnamed partner beat B & C 21–11.')
         self.assertNotIn('Alice', self.b.get(path, follow_redirects=True).text)
         self.a.put('/api/account/stats-sources', headers=headers, json={'owner': 'kyle', 'enabled': False})
         private = self.a.get(path, headers=headers, follow_redirects=True)
@@ -233,6 +251,7 @@ class ReviewSourceTests(unittest.TestCase):
         self.assertIn('through Mar 31', doc.select_one('.yr-intro').text)
         self.assertIn('Doubles only', doc.select_one('.yr-intro').text)
         self.assertIn('TK, Hermosa Beach', doc.select_one('#stat-6').text)
+        self.assertEqual(doc.select_one('#stat-10 p').text, 'Game #1 of 2 · A & B beat C & D 21–18.')
         self.assertEqual(doc.select_one('#stat-13 .yr-value').text, '81')
         for word in ['Beyond doubles', 'Solo', 'Vollis', 'Coed', 'Chess']:
             self.assertNotIn(word, doc.text)
@@ -266,9 +285,9 @@ class ReviewSourceTests(unittest.TestCase):
                 ('Venue', 'The Oasis'), ('Legacy', 'Dunedin, FL'),
                 ('City only', 'Dunedin, Florida, USA'), ('Next door', 'Other court, Dunedin, FL'),
                 ('Misleading', 'Not The Oasis, Dunedin, Florida, USA'), ('Unset', None)])
-        for key, expected in [('gainesville', {'City', 'Park', 'Campus'}),
-                              ('california', {'Beach', 'State', 'Public'}),
-                              ('the-oasis', {'Venue', 'Legacy'})]:
+        for key, expected, halfway_player in [('gainesville', {'City', 'Park', 'Campus'}, 'Park'),
+                                              ('california', {'Beach', 'State', 'Public'}, 'State'),
+                                              ('the-oasis', {'Venue', 'Legacy'}, 'Venue')]:
             with self.subTest(key=key):
                 path = f'/2026-in-review/{key}/'
                 response = self.b.get(path + '?division=women&location=Largo&start_date=2026-05-01',
@@ -283,6 +302,8 @@ class ReviewSourceTests(unittest.TestCase):
                 self.assertNotIn('All locations', doc.text)
                 count = len(expected) + int(key == 'the-oasis')
                 self.assertEqual(doc.select_one('.yr-totals dd').text, str(count))
+                self.assertEqual(doc.select_one('#stat-10 p').text,
+                                 f'Game #2 of 3 · B & {halfway_player} beat C & D 21–19.')
                 self.assertEqual(sum(int(t.text) for t in doc.select('.yr-months span')), count)
                 if key == 'gainesville':
                     self.assertNotIn('Where the games were played', doc.text)
@@ -375,6 +396,7 @@ class ReviewSourceTests(unittest.TestCase):
         oasis = BeautifulSoup(guest.get('/2026-in-review/the-oasis/', query_string=token).data, 'html.parser')
         self.assertIsNone(oasis.select_one('.yr-formats'))
         self.assertEqual(oasis.select_one('.yr-totals dd').text, '2')
+        self.assertEqual(oasis.select_one('#stat-10 p').text, 'Game #1 of 2 · B & Olive beat C & D 21–12.')
         self.assertIn('Dawn', oasis.text)
         self.assertIn('Olive', oasis.text)
         self.assertEqual(doc.select_one('#stat-6 h2').text, 'Weekend games')
@@ -676,6 +698,7 @@ class ReviewSourceTests(unittest.TestCase):
         page = BeautifulSoup(response.data, 'html.parser')
         self.assertEqual(page.select_one('.yr-name').text, 'Alice Lake')
         self.assertEqual(page.select_one('.yr-totals dd').text, '8')
+        self.assertEqual(page.select_one('#stat-10 p').text, 'Game #4 of 8 · C & D beat Alice Lake & B 21–18.')
         self.assertEqual(len(page.select('.yr-log li')), 8)
         self.assertEqual(sum(int(tag.text) for tag in page.select('.yr-months span')), 8)
         self.assertIn('4 from your account · 4 added from KT Stats · 3 matches counted once', page.get_text())

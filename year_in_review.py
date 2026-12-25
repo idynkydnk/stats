@@ -76,12 +76,14 @@ class Game:
         return f'{self.high}–{self.low}'
 
     @property
-    def result_label(self):
+    def has_recorded_score(self):
         # Some formats award the win to the lower score. A 0–0 placeholder
         # for an unscored win should never look like a draw in the game log.
-        if self.high is not None and self.low is not None and (self.tied or self.high != self.low):
-            return self.score
-        return 'Tie' if self.tied else '—'
+        return self.high is not None and self.low is not None and (self.tied or self.high != self.low)
+
+    @property
+    def result_label(self):
+        return self.score if self.has_recorded_score else ('Tie' if self.tied else '—')
 
 
 FORMATS = {'games': (2, 'Doubles'), 'vollis_games': (1, 'Vollis'), 'other_games': (15, '')}
@@ -156,6 +158,22 @@ def _date(day):
 
 def _team(names):
     return ' & '.join(names) or 'An unnamed team'
+
+
+def _match_result(game):
+    if not game.players:
+        if game.has_recorded_score:
+            return f'Final score {game.score}. The players weren’t recorded.'
+        return 'The game ended in a tie.' if game.tied else 'The players and score weren’t recorded.'
+
+    def side(names):
+        if len(names) == 1 and (game.kind == 'games' or _is_coed(game.category, game.title)):
+            return f'{names[0]} & an unnamed partner'
+        return _team(names) if names else 'an unnamed team'
+
+    outcome = 'tied' if game.tied else 'beat'
+    score = f' {game.score}' if game.has_recorded_score else ''
+    return f'{side(game.winners)} {outcome} {side(game.losers)}{score}.'
 
 
 def _count(n, unit='game'):
@@ -242,12 +260,10 @@ def _calendar(games, add, *, personal, place):
                 f'The lineup on {_date(day)} included {_list(variety[day][:3])}.')
     halfway = (len(games) + 1) // 2
     game = games[halfway - 1]
-    if not personal and not place and len(set(game.players)) == 4 and not game.tied:
-        score = f' {game.score}' if game.scored else ''
-        detail = f'In game #{halfway:,}, {_team(game.winners)} beat {_team(game.losers)}{score}.'
-    else:
-        detail = f'Game #{halfway:,} was {game.title}. That’s when the tally reached half the year’s total.'
-    add(10, 'Halfway through the games', _date(game.day), detail)
+    label = f'Game #{halfway:,} of {len(games):,}'
+    if personal and game.kind != 'games':
+        label += f' ({game.title})'
+    add(10, 'Halfway through the games', _date(game.day), f'{label} · {_match_result(game)}')
 
 
 def _scores(games, add):
@@ -731,9 +747,7 @@ def _local_games(games, add, place):
     for number, title, game in [(8, 'First game on record', games[0]), (9, 'Latest game on record', games[-1])]:
         if (number == 9 and len(games) == 1) or len(set(game.players)) < 4 or game.tied:
             continue
-        score = f' {game.score}' if game.scored else ''
-        add(number, title, _date(game.day),
-            f'{_team(game.winners)} beat {_team(game.losers)}{score}.')
+        add(number, title, _date(game.day), _match_result(game))
     margins = Counter(g.margin for g in games if g.scored)
     if margins:
         margin, count = margins.most_common(1)[0]
