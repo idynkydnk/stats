@@ -71,9 +71,14 @@
         </p>
         {% endif %}
         {% if review_featured %}
-        <a class="sr-review-feature" href="{{ url_for('review_2026') }}">
+        {% set my_year = session.logged_in and not stats_shared_read_only %}
+        <a class="sr-review-feature" href="{{ url_for('my_review_2026' if my_year else 'review_2026') }}">
             <i class="fas fa-volleyball-ball" aria-hidden="true"></i>
-            <span><strong>2026 in Review</strong> Explore the year in games</span>
+            {% if my_year %}
+            <span><strong>My 2026 in Review</strong> Your games, partners and rivals</span>
+            {% else %}
+            <span><strong>2026 in Review</strong> Explore the year in doubles</span>
+            {% endif %}
             <i class="fas fa-arrow-right" aria-hidden="true"></i>
         </a>
         {% endif %}

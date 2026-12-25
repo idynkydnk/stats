@@ -1,0 +1,33 @@
+<details class="yr-log yr-standings">
+    <summary>
+        <strong>Player records</strong>
+        <span>{{ review.standings|length }} {{ 'player' if review.standings|length == 1 else 'players' }} · Most wins first</span>
+    </summary>
+    <label class="yr-player-search" hidden>
+        <i class="fas fa-search" aria-hidden="true"></i>
+        <input type="search" autocomplete="off" aria-label="Find a player in these records" placeholder="Find a player">
+    </label>
+    <p class="yr-player-empty" role="status" hidden>No matching players.</p>
+    <table aria-label="{{ place.name }} doubles records">
+        <thead>
+            <tr>
+                <th scope="col">Player</th>
+                <th scope="col">Days</th>
+                <th scope="col">Games</th>
+                <th scope="col"><abbr title="Wins and losses">W–L</abbr></th>
+                <th scope="col">Win %</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for row in review.standings %}
+            <tr>
+                <th scope="row">{{ row.name }}</th>
+                <td>{{ row.days }}</td>
+                <td>{{ row.played }}</td>
+                <td>{{ row.wins }}–{{ row.losses }}</td>
+                <td>{{ row.rate }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</details>

@@ -25,6 +25,7 @@ DATA_TABLES = {
 }
 GOOGLE_IOS_CLIENT_ID = '195048170299-63t84plh4cae8a7r5nk70d8l8hkr3t8p.apps.googleusercontent.com'
 PRIVATE_ENDPOINTS = {
+    'my_review_2026',
     'seasons_list', 'season_create', 'season_detail', 'season_edit', 'season_delete',
     'season_share', 'season_public', 'season_preview_image', 'api_seasons', 'api_season', 'api_season_share',
     'api_shared_season', 'api_shared_publication',

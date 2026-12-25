@@ -17,6 +17,25 @@ def featured(today):
 
 
 @dataclass(frozen=True)
+class ReviewPlace:
+    name: str
+    scope: str
+
+    def includes(self, label):
+        # Match entire components so a court shares its city and state, but
+        # another town named Gainesville or a nearby venue is never included.
+        label, scope = label.casefold(), self.scope.casefold()
+        return label == scope or label.endswith(', ' + scope) or label == self.name.casefold()
+
+
+REVIEW_PLACES = {
+    'gainesville': ReviewPlace('Gainesville', 'Gainesville, Florida, USA'),
+    'california': ReviewPlace('California', 'California, USA'),
+    'the-oasis': ReviewPlace('The Oasis', 'The Oasis, Dunedin, Florida, USA'),
+}
+
+
+@dataclass(frozen=True)
 class Game:
     day: date
     kind: str
@@ -28,6 +47,7 @@ class Game:
     low: int
     location: str
     tied: bool
+    from_kt: bool = False
 
     @property
     def players(self):
@@ -46,42 +66,70 @@ class Game:
     def score(self):
         return f'{self.high}–{self.low}'
 
+    @property
+    def result_label(self):
+        # Some formats award the win to the lower score. A 0–0 placeholder
+        # for an unscored win should never look like a draw in the game log.
+        if self.high is not None and self.low is not None and (self.tied or self.high != self.low):
+            return self.score
+        return 'Tie' if self.tied else '—'
 
-def read_games(path):
-    """Read the authorized snapshot once, using saved local dates and game order."""
-    games, names, titles = [], {}, {}
 
-    def side(row, prefix, count):
-        team = []
-        for i in range(count):
-            name = (row.get(prefix + str(i + 1) if count > 1 else prefix) or '').strip()
-            if name and not is_unknown_player(name):
-                team.append(names.setdefault(player_name_identity_key(name), name))
-        return tuple(sorted(set(team)))
+FORMATS = {'games': (2, 'Doubles'), 'vollis_games': (1, 'Vollis'), 'other_games': (15, '')}
 
-    with closing(connect_data(path)) as db:
-        db.row_factory = sqlite3.Row
-        db.execute('BEGIN')
-        for table, slots, label in [('games', 2, 'Doubles'), ('vollis_games', 1, 'Vollis'),
-                                    ('other_games', 15, '')]:
-            rows = db.execute(f"""SELECT * FROM {table}
+
+def year_rows(db, *, doubles_only=False):
+    """Keep the original fields until cross-account matches have been resolved."""
+    db.row_factory = sqlite3.Row
+    for table in ('games',) if doubles_only else FORMATS:
+        rows = db.execute(f"""SELECT * FROM {table}
                 WHERE game_date >= '2026-01-01' AND game_date < '2027-01-01'
                 ORDER BY game_date, id""")
-            for raw in rows:
-                row = dict(raw)
-                stamp = row['game_date']
-                try:
-                    day = date.fromisoformat(stamp[:10])
-                except ValueError:
-                    continue
-                category = 'Volleyball' if label else (row.get('game_type') or 'Other').strip()
-                title = label or (row.get('game_name') or 'Other').strip()
-                title = titles.setdefault((table, category.casefold(), title.casefold()), title)
-                game = Game(day, table, title, category, side(row, 'winner', slots),
-                            side(row, 'loser', slots), row.get('winner_score'), row.get('loser_score'),
-                            game_location(row.get('location')), bool(row.get('is_tie')))
-                games.append((stamp, row['id'], game))
-    return [item[2] for item in sorted(games, key=lambda item: item[:2])]
+        for raw in rows:
+            row = dict(raw)
+            try:
+                row['day'] = date.fromisoformat(row['game_date'][:10])
+            except ValueError:
+                continue
+            yield table, row
+
+
+def side_names(table, row, side):
+    slots, _ = FORMATS[table]
+    for i in range(1, slots + 1):
+        name = (row.get(f'{side}{i}' if slots > 1 else side) or '').strip()
+        if name and not is_unknown_player(name):
+            yield name
+
+
+def games_from_rows(rows, additions=()):
+    games, names, titles = [], {}, {}
+
+    def team(table, row, side):
+        return tuple(sorted({names.setdefault(player_name_identity_key(name), name)
+                             for name in side_names(table, row, side)}))
+
+    for from_kt, source in ((False, rows), (True, additions)):
+        for table, row in source:
+            _, label = FORMATS[table]
+            category = 'Volleyball' if label else (row.get('game_type') or 'Other').strip()
+            title = label or (row.get('game_name') or 'Other').strip()
+            title = titles.setdefault((table, category.casefold(), title.casefold()), title)
+            game = Game(row['day'], table, title, category, team(table, row, 'winner'),
+                        team(table, row, 'loser'), row.get('winner_score'), row.get('loser_score'),
+                        game_location(row.get('location')), bool(row.get('is_tie')), from_kt)
+            games.append((row['game_date'], from_kt, row['id'], game))
+    return [item[-1] for item in sorted(games, key=lambda item: item[:3])]
+
+
+def read_games(path, place=None):
+    """The main and location recaps both use the authorized doubles results."""
+    with closing(connect_data(path)) as db:
+        db.execute('BEGIN')
+        rows = year_rows(db, doubles_only=True)
+        if place:
+            rows = ((table, row) for table, row in rows if place.includes(game_location(row.get('location'))))
+        return games_from_rows(rows)
 
 
 def _date(day):
@@ -125,7 +173,7 @@ def _chart(pairs, percent=False):
             for key, value in pairs]
 
 
-def _calendar(games, add):
+def _calendar(games, add, *, personal, place):
     days = _by_day(games)
     months = Counter(g.day.month for g in games)
     month, n = months.most_common(1)[0]
@@ -134,9 +182,16 @@ def _calendar(games, add):
         f'{_count(n)} across {_count(active, "day")} made up {n / len(games):.0%} of the year’s games.',
         _chart([(calendar.month_abbr[m], months[m]) for m in range(1, 13)]))
     day = max(days, key=lambda d: len(days[d]))
-    top = Counter(g.title for g in days[day]).most_common(1)[0]
-    add(2, 'Busiest day', _count(len(days[day])),
-        f'{day:%A}, {_date(day)} led the calendar. {top[0]} accounted for {top[1]} of them.')
+    if not personal:
+        points = sum(g.high + g.low for g in days[day] if g.scored)
+        add(2, 'Busiest day', _count(len(days[day])),
+            f'{day:%A}, {_date(day)} led the calendar.'
+            + (f' The teams scored {points:,} points that day.' if points else ''))
+    else:
+        top = Counter(g.title for g in days[day]).most_common(1)[0]
+        add(2, 'Busiest day', _count(len(days[day])),
+            f'{day:%A}, {_date(day)} led the calendar. {top[0]} accounted for {top[1]} of them.'
+            if len(days[day]) > 1 else f'{top[0]} was played on {day:%A}, {_date(day)}.')
     weekday, n = Counter(g.day.strftime('%A') for g in games).most_common(1)[0]
     add(3, 'Favorite day of the week', weekday,
         f'{_count(n)} fell on a {weekday}, the most of any day of the week.')
@@ -146,6 +201,10 @@ def _calendar(games, add):
         add(4, 'Without a day off', _count(len(streak), 'day'),
             f'Every day from {_date(streak[0][1])} to {_date(streak[-1][1])} had a game. '
             f'That stretch packed in {_count(sum(len(days[d]) for _, d in streak))}.')
+    elif place and len(days) > 1:
+        a, b = max(zip(days, list(days)[1:]), key=lambda pair: pair[1] - pair[0])
+        add(4, 'Longest break', _count((b - a).days - 1, 'day'),
+            f'The longest pause between game days ran from {_date(a)} to {_date(b)}.')
     starts = {min(day, date(2026, 12, 25)) for day in days}
     week, start = max((sum(len(days.get(d + timedelta(days=i), ())) for i in range(7)), d)
                       for d in starts)
@@ -157,15 +216,20 @@ def _calendar(games, add):
     if players[day]:
         add(7, 'Biggest turnout', _count(len(players[day]), 'player'),
             f'{_date(day)} brought together the most different players across {_count(len(days[day]))}.')
-    variety = {d: list(dict.fromkeys(g.title for g in group)) for d, group in days.items()}
-    day = max(variety, key=lambda d: len(variety[d]))
-    if len(variety[day]) > 1:
-        add(8, 'Most variety in a day', _count(len(variety[day]), 'format'),
-            f'The lineup on {_date(day)} included {_list(variety[day][:3])}.')
+    if personal:
+        variety = {d: list(dict.fromkeys(g.title for g in group)) for d, group in days.items()}
+        day = max(variety, key=lambda d: len(variety[d]))
+        if len(variety[day]) > 1:
+            add(8, 'Most variety in a day', _count(len(variety[day]), 'format'),
+                f'The lineup on {_date(day)} included {_list(variety[day][:3])}.')
     halfway = (len(games) + 1) // 2
     game = games[halfway - 1]
-    add(10, 'Halfway through the games', _date(game.day),
-        f'Game #{halfway:,} was {game.title}. That’s when the tally reached half the year’s total.')
+    if not personal and not place and len(set(game.players)) == 4 and not game.tied:
+        score = f' {game.score}' if game.scored else ''
+        detail = f'In game #{halfway:,}, {_team(game.winners)} beat {_team(game.losers)}{score}.'
+    else:
+        detail = f'Game #{halfway:,} was {game.title}. That’s when the tally reached half the year’s total.'
+    add(10, 'Halfway through the games', _date(game.day), detail)
 
 
 def _scores(games, add):
@@ -175,7 +239,7 @@ def _scores(games, add):
     scores = Counter(g.score for g in scored)
     score, n = scores.most_common(1)[0]
     add(11, 'The signature score', score,
-        f'The most common final appeared {n:,} times, or {n / len(scored):.1%} of scored doubles games.',
+        f'The most common final appeared in {_count(n)}, or {n / len(scored):.1%} of scored doubles games.',
         _chart(scores.most_common(4)))
     game = max(scored, key=lambda g: g.high + g.low)
     add(12, 'Most points in one game', game.score,
@@ -208,7 +272,8 @@ def _scores(games, add):
     if once:
         rare = _list([g.score for g in once[:3]])
         add(19, 'One of a kind', _count(len(once), 'score'),
-            f'These finals appeared just once all year, including {rare}.')
+            f'{rare} appeared just once all year.' if len(once) <= 3
+            else f'Finals that appeared just once all year included {rare}.')
 
 
 def _locations(games, add):
@@ -245,7 +310,7 @@ def _locations(games, add):
             'finished within two points. That led locations with 30+ scored games.')
 
 
-def _players(games, add):
+def _players(games, add, *, local=False):
     records, margins, deuce = defaultdict(list), defaultdict(list), defaultdict(list)
     runs, starts = Counter(), {}
     longest = 0
@@ -306,6 +371,11 @@ def _players(games, add):
             name, rate = rates[0]
             add(number, title, f'{rate:.1%}',
                 f'{name} went {_record(values[name])} {detail}, the best rate with {minimum}+ chances.')
+        elif local and number in (28, 29) and values:
+            name = max(values, key=lambda p: sum(values[p]))
+            if sum(values[name]) > 1:
+                add(number, title, _count(sum(values[name]), 'win'),
+                    f'{name} recorded the most wins {detail}, going {_record(values[name])}.')
     swings = [(sum(b) / len(b) - sum(a) / len(a), name) for name, (a, b) in halves.items()
               if min(len(a), len(b)) >= 12]
     if swings and max(swings)[0] > 0:
@@ -314,6 +384,12 @@ def _players(games, add):
         add(27, 'Second-half surge', f'{_record(a)} → {_record(b)}',
             f'{name} improved by {100 * diff:.1f} percentage points after June, the biggest jump in win rate '
             '(12+ games per half).')
+    elif local:
+        active = Counter(name for name, month in {(name, day.month) for name, day in daily})
+        name = max(records, key=lambda p: (active[p], len(records[p])))
+        if active[name] > 1:
+            add(27, 'Most active months', _count(active[name], 'month'),
+                f'{name} appeared in the most months, playing {_count(len(records[name]))} in all.')
     partners = defaultdict(set)
     for g in games:
         for a, b in (g.winners, g.winners[::-1]):
@@ -325,7 +401,7 @@ def _players(games, add):
     return records
 
 
-def _teams(games, records, add):
+def _teams(games, records, add, *, local=False):
     teams, rivals = defaultdict(list), defaultdict(list)
     matchups, rotations = defaultdict(list), defaultdict(set)
     for g in games:
@@ -401,6 +477,124 @@ def _teams(games, records, add):
         add(40, 'Against the top ten', f'{rate:.1%}',
             f'{name} went {_record(against[name])} when facing at least one of the top ten by win rate '
             '(30+ games). That led players with 20+ such matchups.')
+    elif local and len(matchups) > 1:
+        opponents = Counter(team for matchup in matchups for team in matchup)
+        team, n = opponents.most_common(1)[0]
+        add(40, 'Widest field', _count(n, 'team'),
+            f'{_team(team)} faced the most different opposing teams and went {_record(teams[team])}.')
+    return matchups
+
+
+def _doubles_stories(games, matchups, add):
+    """Follow partnerships in game order, even when the players switch teams."""
+    teams, fours = defaultdict(list), defaultdict(list)
+    daily, venues = defaultdict(set), defaultdict(Counter)
+    partners, winning = defaultdict(set), defaultdict(set)
+    previous, switches = {}, defaultdict(list)
+    for g in games:
+        fours[g.day, tuple(sorted(g.players))].append(g)
+        if g.location:
+            venues[g.winners][g.location] += 1
+        for team, opponents in ((g.winners, g.losers), (g.losers, g.winners)):
+            teams[team].append(g)
+            daily[g.day].add(team)
+            for player, partner in (team, team[::-1]):
+                partners[player].add(partner)
+                if team == g.winners:
+                    winning[player].add(partner)
+                day, last = previous.get(player, (None, None))
+                if day == g.day and last in opponents:
+                    switches[player].append(team == g.winners)
+                previous[player] = (g.day, partner)
+
+    day = max(daily, key=lambda d: len(daily[d]))
+    n = sum(g.day == day for g in games)
+    add(8, 'Most teams in a day', _count(len(daily[day]), 'team'),
+        f'{_date(day)} had the most distinct partnerships across {_count(n)}. Each pair counts once.')
+    sizes = Counter(len(results) for results in teams.values())
+    add(41, 'How often teams played together', _count(len(teams), 'team'),
+        f'{len(teams) - sizes[1]:,} of the year’s partnerships played together more than once.',
+        _chart([('1 game', sizes[1]), ('2–4 games', sum(sizes[n] for n in range(2, 5))),
+                ('5–9 games', sum(sizes[n] for n in range(5, 10))),
+                ('10+ games', sum(count for n, count in sizes.items() if n >= 10))]))
+    name = max(winning, key=lambda p: len(winning[p]))
+    add(42, 'Most winning partners', _count(len(winning[name]), 'partner'),
+        f'{name} won with {len(winning[name])} of {len(partners[name])} teammates, the most different winning partners all year.')
+    if venues:
+        team = max(venues, key=lambda t: len(venues[t]))
+        if len(venues[team]) > 1:
+            location, n = venues[team].most_common(1)[0]
+            add(43, 'Wins in the most places', _count(len(venues[team]), 'location'),
+                f'{_team(team)} won together in the most places, including {_count(n, "win")} '
+                f'at {location.removesuffix(", USA")}.')
+
+    _team_streaks(teams, add)
+    rates = _rates(switches, 12)
+    if rates:
+        name, rate = rates[0]
+        add(47, 'Facing a former partner', f'{rate:.1%}',
+            f'{name} went {_record(switches[name])} when their last partner became their next opponent '
+            'on the same day. That led players with 12+ chances.')
+    _rematches(matchups, fours, add)
+
+
+def _team_streaks(teams, add):
+    reunions = [(b.day - a.day, team, a, b) for team, results in teams.items()
+                for a, b in zip(results, results[1:]) if a.day != b.day]
+    if reunions:
+        gap, team, a, b = max(reunions, key=lambda r: r[0])
+        outcome = 'won' if team == b.winners else 'lost'
+        if b.scored:
+            outcome += f' {b.score}' if team == b.winners else f' {b.low}–{b.high}'
+        add(44, 'Longest wait for a reunion', _count(gap.days, 'day'),
+            f'{_team(team)} played together on {_date(a.day)}, then teamed up again on {_date(b.day)}. '
+            f'They {outcome} on their return.')
+    runs, close = Counter(), Counter()
+    for team, results in teams.items():
+        for won, group in groupby(results, key=lambda g: g.winners == team):
+            if won:
+                runs[team] = max(runs[team], len(list(group)))
+        for tight, group in groupby(results, key=lambda g: g.scored and g.margin <= 2):
+            if tight:
+                close[team] = max(close[team], len(list(group)))
+    team, n = runs.most_common(1)[0]
+    if n > 1:
+        add(45, 'Longest team winning streak', _count(n, 'win'),
+            f'{_team(team)} won {n} straight together. Games with other partners don’t break a team’s streak.')
+    if close:
+        team, n = close.most_common(1)[0]
+        if n > 1:
+            add(46, 'One close finish after another', _count(n),
+                f'{_team(team)} had the longest run of games together decided by two points or fewer.')
+
+
+def _rematches(matchups, fours, add):
+    rematches = [a.winners != b.winners for results in matchups.values()
+                 for a, b in zip(results, results[1:]) if a.day == b.day]
+    if rematches:
+        add(48, 'Revenge in the rematch', f'{sum(rematches) / len(rematches):.1%}',
+            f'In {sum(rematches):,} of {len(rematches):,} same-day rematches, the losing team '
+            'won the next time the two pairs met.')
+    rotations = [group[:3] for group in fours.values()
+                 if len({tuple(sorted((g.winners, g.losers))) for g in group[:3]}) == 3]
+    if rotations:
+        sweeps = sum(bool(set(a.winners) & set(b.winners) & set(c.winners)) for a, b, c in rotations)
+        add(49, 'Sweeping the rotation', f'{sweeps / len(rotations):.1%}',
+            f'One player won with every partner in {sweeps:,} of {len(rotations):,} rotations. '
+            'We counted a foursome’s first three games each day if they used all three pairings.')
+    series = []
+    for (a, b), results in matchups.items():
+        if len(results) < 4 or not all(g.scored for g in results):
+            continue
+        points_a = sum(g.high if g.winners == a else g.low for g in results)
+        points_b = sum(g.high if g.winners == b else g.low for g in results)
+        series.append((abs(points_a - points_b), -len(results), a, b, points_a, points_b))
+    if series:
+        _, _, a, b, points_a, points_b = min(series)
+        record = _record([g.winners == a for g in matchups[a, b]])
+        add(50, 'Closest rivalry on points', f'{points_a:,}–{points_b:,}',
+            f'{_team(a)} went {record} against {_team(b)}. Their point totals were the closest '
+            'among teams that met at least four times with every score recorded.')
 
 
 def _beyond(games, records, add):
@@ -502,32 +696,137 @@ def _beyond(games, records, add):
             f'{name} had the most days with a win in volleyball and a win in a different category.')
 
 
-def year_in_review(path):
-    games = read_games(path)
+def _local_games(games, add):
+    """A one-place edition compares courts or days within that place."""
+    locations = Counter(g.location.removesuffix(', USA') for g in games)
+    if len(locations) > 1:
+        labels = locations.most_common(4)
+        if len(locations) > 4:
+            labels.append(('Other locations', len(games) - sum(count for _, count in labels)))
+        add(6, 'Where the games were played', _count(len(locations), 'location'),
+            'Each label counts separately. A city alone means the court wasn’t recorded.',
+            _chart(labels))
+    else:
+        weekends = sum(g.day.weekday() >= 5 for g in games)
+        add(6, 'Weekend games', f'{weekends / len(games):.1%}',
+            f'{weekends:,} of {len(games):,} games fell on a Saturday or Sunday.')
+    for number, title, game in [(8, 'First game on record', games[0]), (9, 'Latest game on record', games[-1])]:
+        if (number == 9 and len(games) == 1) or len(set(game.players)) < 4:
+            continue
+        score = f' {game.score}' if game.scored else ''
+        add(number, title, _date(game.day),
+            f'{_team(game.winners)} beat {_team(game.losers)}{score}.')
+    margins = Counter(g.margin for g in games if g.scored)
+    if margins:
+        margin, count = margins.most_common(1)[0]
+        add(20, 'Most common winning margin', _count(margin, 'point'),
+            f'{_count(count)} ended with this gap, or {count / sum(margins.values()):.1%} of scored games.')
+
+
+def _local_players(games, records, add):
+    """Use the same complete doubles results for the table and local leaders."""
+    played = Counter({name: len(results) for name, results in records.items()})
+    wins = Counter({name: sum(results) for name, results in records.items()})
+    days, partners, opponents = defaultdict(set), defaultdict(set), defaultdict(set)
+    close, pair_wins, pair_points = Counter(), Counter(), Counter()
+    together, apart = Counter(), Counter()
+    for g in games:
+        pair_wins[g.winners] += 1
+        if g.scored and g.margin <= 2:
+            close.update(g.winners)
+        for pair, other, points in ((g.winners, g.losers, g.high), (g.losers, g.winners, g.low)):
+            together[pair] += 1
+            if g.scored:
+                pair_points[pair] += points
+            for name, partner in (pair, pair[::-1]):
+                days[name].add(g.day)
+                partners[name].add(partner)
+                opponents[name].update(other)
+        apart.update(tuple(sorted(pair)) for pair in product(g.winners, g.losers))
+
+    name, n = played.most_common(1)[0]
+    add(41, 'Most games played', _count(n),
+        f'{name} played in {n / len(games):.1%} of games with four named players.',
+        _chart(played.most_common(4)))
+    name, n = wins.most_common(1)[0]
+    add(42, 'Most wins', _count(n, 'win'), f'{name} finished {_record(records[name])}.')
+    name = max(days, key=lambda p: len(days[p]))
+    if len(days[name]) > 1:
+        add(43, 'Most days on court', _count(len(days[name]), 'day'),
+            f'{name} played from {_date(min(days[name]))} through {_date(max(days[name]))}.')
+    name = max(partners, key=lambda p: len(partners[p]))
+    add(44, 'Most partners', _count(len(partners[name]), 'partner'),
+        f'{name} teamed up with the most different players across {_count(played[name])}.')
+    name = max(opponents, key=lambda p: len(opponents[p]))
+    add(45, 'Most opponents', _count(len(opponents[name]), 'opponent'),
+        f'{name} faced the widest range of players across the net.')
+    if close:
+        name, n = close.most_common(1)[0]
+        add(46, 'Close wins', _count(n, 'win'), f'{name} won the most games decided by two points or fewer.')
+    pair, n = pair_wins.most_common(1)[0]
+    add(47, 'Most wins together', _count(n, 'win'),
+        f'{_team(pair)} put up the most team wins with a record of {n}–{together[pair] - n}.')
+    if pair_points:
+        pair, n = pair_points.most_common(1)[0]
+        add(48, 'Most points as a team', f'{n:,}', f'{_team(pair)} scored the most points together, including losses.')
+    shared = together.keys() & apart.keys()
+    if shared:
+        pair = max(shared, key=lambda p: (min(together[p], apart[p]), together[p] + apart[p], p))
+        add(49, 'On both sides of the net', _count(min(together[pair], apart[pair])),
+            f'{_team(pair)} played {_count(together[pair])} together and {_count(apart[pair])} against each other. '
+            'No other pair reached this many games in both roles.')
+        add(50, 'Partners and rivals', _count(len(shared), 'pair'),
+            f'In {len(shared) / len(together):.1%} of the {len(together)} partnerships, the players also faced each other as opponents.')
+
+    return [dict(name=name, played=played[name], wins=wins[name], losses=played[name] - wins[name],
+                 rate=f'{wins[name] / played[name]:.1%}', days=len(days[name]))
+            for name in sorted(records, key=lambda p: (-wins[p], played[p], p.casefold()))]
+
+
+def year_in_review(path, place=None):
+    return review_for_games(read_games(path, place), place=place)
+
+
+def review_for_games(games, *, place=None, personal=False):
+    doubles = [g for g in games if g.kind == 'games']
+    if not personal:
+        games = doubles
     cards = {}
+    standings = []
 
     def add(number, label, value, detail, chart=None):
         cards[number] = dict(number=number, label=label, value=value, detail=detail, chart=chart)
 
     if games:
-        _calendar(games, add)
-        _locations(games, add)
-        doubles = [g for g in games if g.kind == 'games']
+        _calendar(games, add, personal=personal, place=place)
+        if place:
+            _local_games(games, add)
+        else:
+            _locations(games, add)
         _scores(doubles, add)
-        complete = [g for g in doubles if len(set(g.players)) == 4]
-        records = _players(complete, add) if complete else {}
+        complete = [g for g in doubles if len(set(g.players)) == 4 and not g.tied]
+        records = _players(complete, add, local=bool(place)) if complete else {}
         if complete:
-            _teams(complete, records, add)
-        _beyond(games, records, add)
+            matchups = _teams(complete, records, add, local=bool(place))
+            if place:
+                standings = _local_players(complete, records, add)
+            elif not personal:
+                _doubles_stories(complete, matchups, add)
+        if personal:
+            _beyond(games, records, add)
     chapters = []
+    final_chapter = ('Local leaders' if place else 'Rotations & rematches', 'Doubles')
+    if personal:
+        final_chapter = ('Beyond doubles', 'Other games & Vollis')
     for i, (title, scope) in enumerate([
-        ('The calendar', 'All games'), ('The scoreboard', 'Doubles'),
+        ('The calendar', 'All games' if personal else 'Doubles'), ('The scoreboard', 'Doubles'),
         ('Player highlights', 'Doubles'), ('Partners & rivals', 'Doubles'),
-        ('Beyond doubles', 'Other games & Vollis'),
+        final_chapter,
     ]):
         subset = [cards[n] for n in range(10 * i + 1, 10 * i + 11) if n in cards]
         if subset:
             chapters.append(dict(id=i + 1, title=title, scope=scope, cards=subset))
-    return dict(chapters=chapters, count=len(cards), games=len(games),
+    return dict(chapters=chapters, count=len(cards), games=len(games), standings=standings,
+                place=place, places=REVIEW_PLACES,
                 days=len({g.day for g in games}), players=len({p for g in games for p in g.players}),
                 latest=_date(games[-1].day) if games else '')

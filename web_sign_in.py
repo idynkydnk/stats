@@ -153,6 +153,10 @@ def register_web_sign_in(app, service, site_path):
     def prompt_for_missing_email():
         # Prompt browser visits, including restored sessions, without interrupting
         # native app/API requests or asset downloads. Login itself stays public.
+        # The iPhone review reader requests HTML with its already validated app token.
+        if (request.endpoint in {'my_review_2026', 'review_2026'}
+                and request.headers.get('Authorization', '').startswith('Bearer ')):
+            return
         if (request.method == 'GET' and request.endpoint and
                 request.endpoint not in {'login', 'logout', 'static', 'privacy_policy',
                                          'support_page', 'community_guidelines', 'personal_links',

@@ -1,0 +1,36 @@
+{% if personal.highlights %}
+<dl class="yr-highlights" aria-label="Personal highlights">
+    {% for stat in personal.highlights %}
+    <div>
+        <dt>{{ stat.label }}</dt>
+        <dd>{{ stat.value }}<span>{{ stat.detail }}</span></dd>
+    </div>
+    {% endfor %}
+</dl>
+{% endif %}
+<details class="yr-log">
+    <summary>
+        <strong>Games by month</strong>
+        <span>{{ '{:,}'.format(personal.owned) }} from your account{% if personal.include_kt %} · {{ '{:,}'.format(personal.added) }} added from KT Stats{% endif %}{% if personal.overlap %} · {{ personal.overlap }} {{ 'match' if personal.overlap == 1 else 'matches' }} counted once{% endif %}</span>
+    </summary>
+    {% for month, games in personal.months %}
+    <details class="yr-log-month">
+        <summary>{{ month }} · {{ games|length }} {{ 'game' if games|length == 1 else 'games' }}</summary>
+        <ol>
+            {% for game in games %}
+            <li>
+                <time datetime="{{ game.day.isoformat() }}">{{ game.day.strftime('%b') }} {{ game.day.day }}</time>
+                <div>
+                    <span>{{ game.title }}{% if game.location %} · {{ game.location.removesuffix(', USA') }}{% endif %}</span>
+                    <div>{{ game.winners|join(' & ') or 'Unnamed' }} {{ 'tied' if game.tied else 'beat' }} {{ game.losers|join(' & ') or 'Unnamed' }}</div>
+                </div>
+                <div class="yr-result">
+                    <b>{{ game.result_label }}</b>
+                    <span>{{ 'KT Stats' if game.from_kt else 'Your account' }}</span>
+                </div>
+            </li>
+            {% endfor %}
+        </ol>
+    </details>
+    {% endfor %}
+</details>

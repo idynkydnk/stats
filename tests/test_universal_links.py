@@ -33,7 +33,9 @@ class UniversalLinkTests(unittest.TestCase):
 
     def test_shareable_pages(self):
         for url in [
-            '/2026-in-review/', '/2026-in-review?view=example',
+            '/2026-in-review/', '/2026-in-review?view=example', '/2026-in-review/mine/',
+            '/2026-in-review/gainesville/', '/2026-in-review/california?view=signed',
+            '/2026-in-review/the-oasis/',
             '/', '/stats', '/stats/', '/stats/2026/?division=women&view=example',
             '/stats/All%20years/2026-03-04/', '/games/All%20years/?page=2',
             '/player/2026/Alex%20T/', '/vollis_stats/2026/?format=Tennis',
@@ -50,7 +52,8 @@ class UniversalLinkTests(unittest.TestCase):
 
     def test_unrelated_pages_and_actions_stay_on_web(self):
         for url in [
-            '/admin/', '/api/doubles/stats', '/login', '/logout', '/links',
+            '/admin/', '/api/doubles/stats', '/login', '/logout', '/links', '/2026-in-review/mine/alice/',
+            '/2026-in-review/florida/', '/2026-in-review/gainesville/edit/',
             '/opt_out_ai_emails?token=example', '/static/image.jpg', '/stats-time-frame/',
             '/recap/', '/recap/x/og.jpg', '/recap/x/instagram.zip', '/recap/x/remake-image/',
             '/flyer/y/download.jpg', '/season/s/z/image.png', '/seasons/new/',

@@ -1,5 +1,6 @@
 """Public iPhone link association for the Stats sharing host."""
 from flask import jsonify
+from year_in_review import REVIEW_PLACES
 
 
 def association():
@@ -8,7 +9,8 @@ def association():
              'other_games', 'volleyball_stats')
     details = ('player', 'vollis_player', 'other_player', 'volleyball_player',
                'game_name_stats', 'single_game_stats', 'player_game_stats')
-    indexes = ('ai-recaps', 'flyers', 'seasons', 'ai_summary', 'player_list', 'tournaments', '2026-in-review')
+    indexes = ('ai-recaps', 'flyers', 'seasons', 'ai_summary', 'player_list', 'tournaments',
+               '2026-in-review', '2026-in-review/mine', *(f'2026-in-review/{slug}' for slug in REVIEW_PLACES))
     components = [{'/': '/'}]
     for name in (*pages, *indexes):
         components.append({'/': '/' + name})

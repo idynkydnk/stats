@@ -10,6 +10,22 @@
     const status = root.querySelector('#yr-status');
     const copy = root.querySelector('#yr-copy');
     const normalize = value => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[–—]/g, '-');
+    const standings = root.querySelector('.yr-standings');
+    if (standings) {
+        const field = standings.querySelector('.yr-player-search');
+        const input = field.querySelector('input');
+        const empty = standings.querySelector('.yr-player-empty');
+        const players = Array.from(standings.querySelectorAll('tbody tr'), row => ({
+            row, name: normalize(row.querySelector('th').textContent)
+        }));
+        input.addEventListener('input', () => {
+            const query = normalize(input.value.trim());
+            for (const {row, name} of players) row.hidden = !name.includes(query);
+            empty.hidden = players.some(({row}) => !row.hidden);
+            standings.querySelector('table').hidden = !empty.hidden;
+        });
+        field.hidden = false;
+    }
     const chapters = Array.from(root.querySelectorAll('.yr-chapter'), chapter => ({
         chapter,
         cards: Array.from(chapter.querySelectorAll('.yr-stat'), card => ({

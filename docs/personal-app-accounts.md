@@ -50,6 +50,37 @@ builds. The updated app sends `X-Stats-Combined: 1` for browsing and
 `X-Stats-Preview: 1` reads also use the user's selected combined view, while
 signed-out previews remain KT-only.
 
+## My 2026 in Review
+
+The website and iPhone app open `/2026-in-review/mine/` for the signed-in
+account. The page is private, has no share token and ignores browsing filters
+and source preferences. The main `/2026-in-review/` follows the selected
+sources or a shared stats link. It counts only men's and women's doubles
+for the entire page, including the totals, calendar and location highlights.
+
+The personal edition counts every game saved to that account in 2026. For
+legacy users who still share the site database, the original entrant identifies
+the owner. Uncredited site records belong to KT Stats. When permitted, the
+review adds Kyle’s games with the viewer on either side, using the linked
+roster name, then the account display name or the usual unique roster match.
+Names are compared after normalizing whitespace, capitalization and Unicode.
+Names only filter public participation and never select an account database.
+The shared game rules above keep the viewer’s copy when both sources have a
+result. The monthly list shows the source of each retained game. Personal
+records cover only games in which the viewer is named, while the year’s
+highlights also include games they recorded for others.
+
+## 2026 doubles by location
+
+The Gainesville, California and The Oasis links in every review open
+`/2026-in-review/gainesville/`, `/2026-in-review/california/` and
+`/2026-in-review/the-oasis/`. These pages follow the same selected sources
+and shared links as the main doubles edition. The site resolves duplicate games
+before filtering by the retained location. Both doubles divisions count.
+Gainesville includes the city in Florida and its courts, California includes
+the whole state, and The Oasis covers the venue in Dunedin. The player table
+counts games with four distinct named players.
+
 ## Backup and cloud migration
 
 Stop website and AI writers during migration. Run from the deployed repository:

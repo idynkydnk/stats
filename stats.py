@@ -21,7 +21,8 @@ from stat_functions import clear_stats_cache
 from datetime import datetime, date, timedelta
 from zoneinfo import ZoneInfo
 from time_display import stats_today
-from year_in_review import featured as review_featured, year_in_review
+from year_in_review import REVIEW_PLACES, featured as review_featured, year_in_review
+from personal_review import personal_year_in_review
 from vollis_functions import *
 from other_functions import *
 from game_ratings import attach_other_ratings, vollis_ratings
@@ -1955,10 +1956,24 @@ def stats_default():
 
 
 @app.get('/2026-in-review/')
-def review_2026():
-    review = year_in_review(_stats_db_path())
-    return render_template('year_in_review.html', review=review,
-                           og_description='Explore 2026 in games, scores, winning streaks and rivalries.')
+@app.get('/2026-in-review/<any(gainesville,california,"the-oasis"):place>/')
+def review_2026(place=None):
+    location = REVIEW_PLACES.get(place)
+    review = year_in_review(_stats_db_path(), location)
+    description = (f'{location.name} doubles in 2026 · Explore scores, player records and partnerships.'
+                   if location else 'Explore 2026 in doubles, from winning streaks to the closest rivalries.')
+    return render_template('year_in_review.html', review=review, og_description=description)
+
+
+@app.get('/2026-in-review/mine/')
+@login_required
+def my_review_2026():
+    username = session['username']
+    review = personal_year_in_review(_stats_db_path(), username, adminfx.site_user_display_name(username))
+    response = make_response(render_template('year_in_review.html', review=review))
+    response.headers['Cache-Control'] = 'no-store'
+    response.vary.add('Authorization')
+    return response
 
 
 @app.route('/stats/<year>/')

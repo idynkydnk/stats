@@ -1,8 +1,8 @@
 <svg class="yr-sunset" aria-hidden="true" viewBox="0 0 670 360" xmlns="http://www.w3.org/2000/svg">
     <defs>
         <linearGradient id="sky" x2="0" y2="1">
-            <stop stop-color="#214e68"/><stop offset=".38" stop-color="#e77770"/>
-            <stop offset=".68" stop-color="#ffb767"/><stop offset="1" stop-color="#fce1a1"/>
+            <stop style="stop-color:var(--sky-top,#214e68)"/><stop offset=".38" style="stop-color:var(--sky-mid,#e77770)"/>
+            <stop offset=".68" style="stop-color:var(--sky-low,#ffb767)"/><stop offset="1" stop-color="#fce1a1"/>
         </linearGradient>
         <linearGradient id="sea" x2="0" y2="1">
             <stop stop-color="#219897"/><stop offset="1" stop-color="#103d56"/>
@@ -32,13 +32,31 @@
         <use href="#gull" transform="translate(389 46) scale(.65)"/>
         <use href="#gull" transform="translate(410 79) rotate(12) scale(.46)"/>
     </g>
+    {% if request.view_args.place == 'gainesville' %}
+    <path fill="#497862" d="M0 174H318q25 -40 42 7q31 -20 46 11q28 -36 49 6q26 -12 39 13q13 -30 42 -19q18 -54 66 -20q16 -47 68 -26V320H0Z"/>
+    <path fill="#15544f" d="M0 190H351q23 -24 40 21q19 -17 47 7q12 -11 24 1h69q19 -23 36 -12q12 -32 44 -27l59 -5v111H0Z"/>
+    <path fill="#e6c288" d="M0 245q380 -45 670 1v114H0Z"/>
+    <path fill="#c99456" d="M280 298l287 -32l-27 7l-166 22l152 11Z"/>
+    {% else %}
     <path fill="#425369" d="M0 230l85 -73l71 39l70 -7l59 9l18 7l23 2l20 8l39 3l24 11Z"/>
     <path fill="url(#sea)" d="M0 227h670v133H0z"/>
     <path fill="#ffc683" d="M438 227h125l-35 6h-61ZM459 238h79l-13 3h-46ZM476 247h74l-20 4h-69ZM447 257h102l-74 5ZM481 270h77l-43 3Z"/>
     <path fill="#a5e1cf" d="M214 251l217 -4l-70 5ZM322 272l142 -4l-51 5ZM234 310l119 -6l33 2ZM444 291l125 -7l-45 6Z"/>
     <path fill="#fbd294" d="M202 360q80 -41 187 -49q85 -6 147 -27l134 -20v96Z"/>
     <path fill="#ec926a" d="M333 360q76 -34 185 -53l152 -33v86Z"/>
+    {% if request.view_args.place == 'california' %}
+    <g fill="#143549">
+        <path d="M270 213h193v5H270zM401 213v-12h27v12zM396 202l18 -10l19 10z"/>
+        {% for x in range(302, 463, 22) %}<path d="M{{ x }} 216h3v19h-3z"/>{% endfor %}
+    </g>
+    {% endif %}
+    {% endif %}
     <g fill="#082e3d">
+        {% if request.view_args.place == 'gainesville' %}
+        <path d="M606 320q42 -107 6 -213l-54 -55l12 -4l55 44l19 -45h12l-18 66q32 105 -11 207Z"/>
+        <path d="M670 0H503q-26 23 13 33q-15 40 38 35q13 18 27 6q31 31 53 -1q13 29 36 24Z"/>
+        <path d="M543 57l2 59l4 -59l6 34l2 -32l21 7l3 38l2 -38l19 13l2 49l5 -52Z"/>
+        {% else %}
         <path d="M624 326Q675 180 629 49Q687 163 647 326Z"/>
         <g transform="translate(631 58)">
             <use href="#frond" transform="rotate(199) scale(1.16)"/>
@@ -49,6 +67,7 @@
             <use href="#frond" transform="rotate(13)"/>
             <use href="#frond" transform="rotate(62) scale(.9)"/>
         </g>
+        {% endif %}
         <path d="M342 360q92 -30 203 -46l125 -23v69Z"/>
         <path d="M371 187h6v143h-6zM582 153h8v159h-8z"/>
         <g transform="matrix(1 -.14 0 1 374 202)">
