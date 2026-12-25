@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
-const {venues} = require('../data/game_locations.json');
+const {venues, states} = require('../data/game_locations.json');
 const script = fs.readFileSync('static/js/edit-game-location.js', 'utf8');
 const park = 'Forest Park, Gainesville, Florida, USA';
 const courts = {latitude: 29.63618, longitude: -82.39129, accuracy: 9};
@@ -43,6 +43,53 @@ function form({edit = false, automatic, value = '', match = null} = {}) {
 
 (async function run() {
     const event = (target, type) => target.dispatchEvent(new Event(type));
+    const uvs = 'University Village South Sand Volleyball Courts, Gainesville, Florida, USA';
+    const town = 'Gainesville, Florida, USA';
+    const {ctx} = form({automatic: false});
+    const review = (value, history = []) => ctx.venueReviewChoices(value, history, venues, states);
+    assert.equal(review(town).cityOnly, true);
+    assert.equal(review(uvs).cityOnly, false);
+    assert.deepEqual([...review('').choices], []);
+    assert.deepEqual([...review('', [town]).choices], [park, uvs]);
+    assert.deepEqual([...review('Gainesville').choices], [park, uvs]);
+    assert.deepEqual([...review('', ['Gainesville']).choices], [park, uvs]);
+    assert.deepEqual([...review('Gainesville, FL').choices], [park, uvs]);
+    assert.equal(review('Gainesville, fl, US').current, town);
+    assert.equal(review('TK').cityOnly, false);
+    assert.equal(review('Dunedin, FL').current, 'Dunedin, Florida, USA');
+    assert.deepEqual([...review('Gainesville, GA').choices], []);
+    assert.deepEqual([...review(town, [uvs, uvs, town]).choices], [uvs, park]);
+    assert.deepEqual([...review(park, [town]).choices], [uvs]);
+    assert.deepEqual([...review('Tampa, Florida, USA', [park]).choices], []);
+    const reviewOptions = element({items: [], replaceChildren() { this.items = []; },
+        appendChild(item) { this.items.push(item); }});
+    const edit = element(), cancel = element();
+    const dialog = element({open: false, showModal() { this.open = true; }, close() { this.open = false; },
+        querySelector(name) { return ({'.venue-review-options': reviewOptions, '.venue-review-edit': edit,
+            '.venue-review-cancel': cancel})[name] || element(); }});
+    ctx.document.createElement = () => element();
+    const submit = () => field.form.dispatchEvent(new Event('submit', {cancelable: true}));
+    const field = element({value: town, form: element({dataset: {}, requestSubmit: submit})});
+    let saves = 0;
+    ctx.installVenueReview(dialog, field, venues, () => {});
+    field.form.addEventListener('submit', () => saves++);
+    assert.equal(submit(), false);
+    assert.equal(dialog.open, true);
+    assert.equal(saves, 0);
+    event(cancel, 'click');
+    assert.equal(saves, 0);
+    submit();
+    event(reviewOptions.items.find(item => item.textContent.endsWith(uvs)), 'click');
+    assert.equal(field.value, uvs);
+    assert.equal(saves, 1);
+    submit();
+    assert.equal(saves, 2);
+    field.value = '';
+    event(field, 'change');
+    assert.equal(submit(), false);
+    event(reviewOptions.items.at(-1), 'click');
+    assert.equal(field.value, '');
+    assert.equal(saves, 3);
     const disabled = form({automatic: false});
     assert.equal(disabled.requests.length, 0);
     disabled.toggle.checked = true;
@@ -64,10 +111,15 @@ function form({edit = false, automatic, value = '', match = null} = {}) {
     assert.equal(rockaway.field.value, frenchys);
     assert.equal(rockaway.map.length, 0);
     for (const [latitude, longitude, label] of [
+        [27.72020, -82.74110, 'Chris’ Beachside Bar, St. Pete Beach, Florida, USA'],
+        [27.96522, -82.77330, 'Crest Lake Park, Clearwater, Florida, USA'],
+        [27.96501, -82.77373, 'Crest Lake Park, Clearwater, Florida, USA'],
         [33.84122, -118.33932, 'South Bay Table Tennis, Torrance, California, USA'],
+        [29.63794, -82.36998, uvs],
         [33.85380, -118.39881, 'TK, Hermosa Beach, California, USA'],
         [33.85414, -118.39912, 'TK, Hermosa Beach, California, USA'],
         [33.85910, -118.40110, '8th Street Courts, Hermosa Beach, California, USA'],
+        [33.86202, -118.39504, 'Kelly Courts, Hermosa Beach, California, USA'],
         [33.86210, -118.40209, 'Hermosa Beach Pier Courts, Hermosa Beach, California, USA'],
         [33.88350, -118.41200, 'Manhattan Beach Pier Courts, Manhattan Beach, California, USA'],
         [33.89162, -118.41645, 'Marine Ave, Manhattan Beach, California, USA'],

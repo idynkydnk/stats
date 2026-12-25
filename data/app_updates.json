@@ -1,5 +1,23 @@
 [
   {
+    "id": "ios-2026-12-25-florida-beach-volleyball",
+    "date": "2026-12-25",
+    "subject": "iPhone: Recognize two more Florida volleyball spots",
+    "body": "With location access on, the app can suggest the courts at Crest Lake Park in Clearwater or the beach by Chris’ Beachside Bar in St. Pete Beach."
+  },
+  {
+    "id": "ios-2026-12-25-confirm-game-venue",
+    "date": "2026-12-25",
+    "subject": "iPhone: Confirm where you played",
+    "body": "When adding a game, confirm the suggested place, choose another venue or skip the location. In Gainesville, the app recognizes both Forest Park and the University Village South sand volleyball courts."
+  },
+  {
+    "id": "ios-2026-12-24-kelly-courts",
+    "date": "2026-12-24",
+    "subject": "iPhone: Recognize Kelly Courts",
+    "body": "With location access on, the app can suggest Kelly Courts when you record a game near the basketball courts in Hermosa Beach."
+  },
+  {
     "id": "ios-2026-12-24-stats-location-choices",
     "date": "2026-12-24",
     "subject": "iPhone: Show locations for the current stats",

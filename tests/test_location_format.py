@@ -3,11 +3,12 @@ from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from flask import Flask, render_template
 
-from game_locations import CATALOG, game_location
+from game_locations import CATALOG, game_location, recent_game_locations
 from location_functions import location_games
 from migrations.format_game_locations import format_history, migrate
 from stats_location_filter import active_location_filter, filter_stats_connection
@@ -18,6 +19,58 @@ BEACH = "Frenchy's Rockaway Grill, Clearwater, Florida, USA"
 
 
 class LocationFormatTests(unittest.TestCase):
+    def test_recent_location_route_uses_session_and_private_database(self):
+        import ios_api
+        from flask import g
+        from private_accounts import PRIVATE_ENDPOINTS
+        self.assertIn('api_recent_game_locations', PRIVATE_ENDPOINTS)
+        app = Flask(__name__)
+        app.secret_key = 'test'
+        with tempfile.TemporaryDirectory() as tmp:
+            shared = Path(tmp) / 'shared.db'
+            personal = Path(tmp) / 'personal.db'
+            for db_path, place in [(shared, 'TK'), (personal, 'Forest Park')]:
+                with sqlite3.connect(db_path) as db:
+                    db.execute('CREATE TABLE games (entered_by TEXT, location TEXT, game_date TEXT)')
+                    db.execute("INSERT INTO games VALUES ('sam', ?, '2026-10-02')", (place,))
+                    db.execute("INSERT INTO games VALUES ('other', 'Bayhead', '2026-10-03')")
+                db.close()
+            server = SimpleNamespace(_stats_db_path=lambda: shared, note_user_presence=lambda _: None)
+            with patch('ios_api._ensure_deleted_table'), patch('ios_api._S', return_value=server):
+                ios_api.register_ios_api(app)
+                @app.before_request
+                def private_account():
+                    g.private_database = str(personal)
+                client = app.test_client()
+                url = '/api/game-location/recent?username=other'
+                self.assertEqual(client.get(url).status_code, 401)
+                with client.session_transaction() as state:
+                    state.update(logged_in=True, username='sam')
+                result = client.get(url)
+                self.assertEqual(result.json, {'locations': [PARK]})
+                self.assertIn('no-store', result.headers['Cache-Control'])
+
+    def test_recent_places_are_the_current_entrants_own_choices(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'test.db'
+            with sqlite3.connect(path) as db:
+                for table in ('games', 'other_games', 'vollis_games'):
+                    db.execute(f'CREATE TABLE {table}(entered_by TEXT, game_date TEXT, location TEXT)')
+                db.executemany('INSERT INTO games VALUES (?,?,?)', [
+                    ('Sam', '2026-09-03', 'Gainesville, Florida, USA'),
+                    ('Dan', '2026-09-04', 'Private club, Gainesville, Florida, USA'),
+                    ('sam', '2026-09-01', 'Forest Park'),
+                    ('sam', '2026-09-05', ''),
+                    (None, '2026-09-05', 'TK')])
+                db.execute("INSERT INTO other_games VALUES ('Sam', '2026-09-02', 'UVS')")
+                db.execute("INSERT INTO vollis_games VALUES ('Sam', '2026-09-06', 'Abby Wambach Park')")
+            db.close()
+            self.assertEqual(recent_game_locations(path, 'sam'), [
+                PARK, 'Gainesville, Florida, USA',
+                'University Village South Sand Volleyball Courts, Gainesville, Florida, USA'])
+            self.assertEqual(recent_game_locations(path, 'someone else'), [])
+            self.assertEqual(recent_game_locations(path, None), [])
+
     def test_aliases_and_partial_history_are_stable(self):
         cases = {
             None: '', '  ': '', ', , ,': '',
@@ -33,6 +86,8 @@ class LocationFormatTests(unittest.TestCase):
             'Hermosa Beach, ca': 'Hermosa Beach, California, USA',
             'tk': 'TK, Hermosa Beach, California, USA',
             '1st Street, Hermosa Beach, CA': 'TK, Hermosa Beach, California, USA',
+            'Kelly Courts — Basketball Courts': 'Kelly Courts, Hermosa Beach, California, USA',
+            'Kelly Courts, Hermosa Beach, CA': 'Kelly Courts, Hermosa Beach, California, USA',
             '1st Street, Manhattan Beach, CA': '1st Street, Manhattan Beach, California, USA',
             'Marine Avenue Courts': 'Marine Ave, Manhattan Beach, California, USA',
             'Marine Ave, Manhattan Beach': 'Marine Ave, Manhattan Beach, California, USA',
@@ -41,6 +96,8 @@ class LocationFormatTests(unittest.TestCase):
             'Redondo Beach, CA': 'Redondo Beach, California, USA',
             'Manhattan Beach, California, USA': 'Manhattan Beach, California, USA',
             'Gainesville, Florida': 'Gainesville, Florida, USA',
+            'Crest Lake': 'Crest Lake Park, Clearwater, Florida, USA',
+            "Chris' Beachside Bar, St. Pete Beach, FL": 'Chris’ Beachside Bar, St. Pete Beach, Florida, USA',
             'Club, West, London, England, United Kingdom': 'Club / West, London, England, United Kingdom',
             'Court  1, Montréal, QC, Canada': 'Court 1, Montréal, QC, Canada',
         }
@@ -121,6 +178,7 @@ class LocationFormatTests(unittest.TestCase):
                                        game_location_catalog=CATALOG, locations=[PARK],
                                        location_value='' if new else PARK)
                 self.assertEqual('id="location-auto"' in html, new)
+                self.assertEqual('class="venue-review"' in html, new)
                 self.assertIn('id="location-find"', html)
                 self.assertIn('Abby Wambach Park', html)
                 self.assertEqual('value="' + PARK + '"' in html, not new)

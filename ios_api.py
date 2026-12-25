@@ -311,6 +311,13 @@ def register_ios_api(app):
     register_nearby_venues(app, api_login_required)
     _ensure_deleted_table()
 
+    @app.get('/api/game-location/recent')
+    @api_login_required
+    def api_recent_game_locations():
+        from game_locations import recent_game_locations
+        labels = recent_game_locations(_S()._stats_db_path(), session.get('username'))
+        return jsonify(locations=labels), 200, {'Cache-Control': 'private, no-store'}
+
     @app.route('/api/me')
     @api_login_required
     def api_me():

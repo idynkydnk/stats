@@ -1,5 +1,6 @@
 """One location label for game entry, old links, and saved statistics."""
 import json
+from contextlib import closing
 from pathlib import Path
 
 CATALOG = json.loads((Path(__file__).parent / 'data' / 'game_locations.json').read_text(encoding='utf8'))
@@ -46,6 +47,28 @@ def game_location(value, *, historical=True):
 
 def _is_us(value):
     return value.casefold().replace('.', '') in {'us', 'usa', 'united states', 'united states of america'}
+
+
+def recent_game_locations(database, username):
+    """Only the signed-in entrant's own labels, including towns without a venue."""
+    from private_accounts import connect_data
+    if not username or not username.strip():
+        return []
+    recent = {}
+    with closing(connect_data(database)) as conn:
+        for table in ('games', 'vollis_games', 'other_games'):
+            columns = {row[1] for row in conn.execute(f'PRAGMA table_info({table})')}
+            if not {'entered_by', 'game_date', 'location'} <= columns:
+                continue
+            rows = conn.execute(f'''SELECT location, MAX(game_date) AS last_played
+                FROM {table} WHERE entered_by = ? COLLATE NOCASE AND TRIM(location) != ''
+                GROUP BY location ORDER BY last_played DESC LIMIT 20''', (username.strip(),))
+            for location, date in rows:
+                label = game_location(location, historical=False)
+                key = label.casefold()
+                if label and len(label) <= 160 and (key not in recent or (date or '') > recent[key][0]):
+                    recent[key] = (date or '', label)
+    return [label for _, label in sorted(recent.values(), reverse=True)[:20]]
 
 
 def location_tree(locations):

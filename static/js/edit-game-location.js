@@ -102,6 +102,95 @@ async function lookupGameLocation(coords, venues, signal) {
     return {label: gameLocationLabel((await response.json()).features, coords, venues)};
 }
 
+function venueReviewChoices(value, recent, venues, states = {}) {
+    const clean = text => {
+        const parts = text.split(',').map(s => s.trim()).filter(Boolean);
+        const us = /^(usa|us|united states( of america)?)$/i.test(parts.at(-1));
+        if (us) parts.pop();
+        const state = parts.at(-1);
+        const name = parts.length >= 2 && (states[state.toUpperCase()] ||
+            Object.values(states).find(s => s.toLowerCase() === state.toLowerCase()));
+        if (name) parts[parts.length - 1] = name;
+        if (us || name) parts.push('USA');
+        return parts.join(', ');
+    };
+    const current = clean(value);
+    const parts = current.split(', ');
+    const townFor = text => venues.find(v => v.town.toLowerCase() === text.toLowerCase());
+    const cityOnly = !current || (parts.length < 4 && parts.at(-1) === 'USA') || Boolean(townFor(current));
+    const history = recent.map(clean).filter(Boolean);
+    const scope = (current || history.find(item => item.includes(',') || townFor(item)) || '')
+        .split(', ').slice(-3).join(', ').toLowerCase();
+    const known = townFor(scope);
+    const area = known ? [known.town, known.state, 'USA'].join(', ').toLowerCase() : scope;
+    const mapped = venues.filter(v => v.bounds).map(v => [v.place, v.town, v.state, 'USA'].join(', '));
+    const seen = new Set([current.toLowerCase()]);
+    const choices = [];
+    for (const label of history.concat(mapped)) {
+        const key = label.toLowerCase();
+        if (label.split(', ').length < 4 || seen.has(key)) continue;
+        if (!area ? !history.includes(label) : !key.endsWith(', ' + area)) continue;
+        seen.add(key);
+        choices.push(label);
+        if (choices.length === 4) break;
+    }
+    return {cityOnly, choices, current};
+}
+
+function installVenueReview(dialog, field, venues, stopLookup, states) {
+    if (!dialog?.showModal || !field.form.requestSubmit) return;
+    const form = field.form;
+    const options = dialog.querySelector('.venue-review-options');
+    let recent = [], confirmed, manual = false;
+    fetch('/api/game-location/recent', {cache: 'no-store', credentials: 'same-origin'})
+        .then(response => response.ok ? response.json() : null)
+        .then(data => { if (Array.isArray(data?.locations)) recent = data.locations; })
+        .catch(() => {}); // The bundled public courts still work offline.
+    for (const event of ['input', 'change']) field.addEventListener(event, () => {
+        confirmed = undefined;
+        manual = true;
+    });
+    dialog.querySelector('.venue-review-edit').addEventListener('click', () => {
+        dialog.close();
+        field.focus();
+        field.select();
+    });
+    dialog.querySelector('.venue-review-cancel').addEventListener('click', () => dialog.close());
+    form.addEventListener('submit', event => {
+        const value = field.value.trim();
+        if (value === confirmed || event.defaultPrevented || form.dataset.saving === 'true') return;
+        const {cityOnly, choices, current} = venueReviewChoices(value, recent, venues, states);
+        if (manual && !cityOnly) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (dialog.open) return;
+        stopLookup();
+        dialog.querySelector('p').textContent = current
+            ? 'Check the venue before saving this game.'
+            : 'Choose a venue or continue without a location.';
+        options.replaceChildren();
+        function add(title, value) {
+            const option = document.createElement('button');
+            option.type = 'button';
+            option.textContent = title;
+            option.addEventListener('click', () => {
+                if (!dialog.open) return;
+                dialog.close();
+                field.value = value;
+                field.dispatchEvent(new Event('change', {bubbles: true}));
+                confirmed = value;
+                form.requestSubmit(event.submitter || undefined);
+            });
+            options.appendChild(option);
+        }
+        if (!cityOnly) add('Save at ' + current, current);
+        for (const label of choices) add('Save at ' + label, label);
+        if (cityOnly) add(current ? 'Save with just ' + current : 'Save without a location', current);
+        dialog.showModal();
+    }, true);
+    return () => { manual = false; confirmed = undefined; };
+}
+
 (() => {
     const wrap = document.querySelector('.game-location');
     if (!wrap) return;
@@ -154,16 +243,18 @@ async function lookupGameLocation(coords, venues, signal) {
     const automatic = root.querySelector('#location-auto');
     const venues = JSON.parse(root.dataset.venues);
     const preference = 'stats.location.auto.' + root.dataset.account;
+    let pending;
+    let timeout;
+    let applied = '';
+    const resetReview = automatic && installVenueReview(root.querySelector('.venue-review'), field, venues, () => {
+        if (pending) finish('Choose a place or refresh your location.');
+    }, JSON.parse(root.dataset.states || '{}'));
     if (!window.isSecureContext || !navigator.geolocation) {
         status.textContent = 'Location unavailable. Choose a saved place or enter one.';
         return;
     }
     root.querySelector('.location-actions').hidden = false;
     root.querySelector('.location-credit').hidden = false;
-
-    let pending;
-    let timeout;
-    let applied = '';
     function finish(message = '') {
         pending?.abort();
         pending = null;
@@ -181,6 +272,7 @@ async function lookupGameLocation(coords, venues, signal) {
 
     function locate() {
         finish();
+        resetReview?.();
         const controller = new AbortController();
         const initial = field.value;
         pending = controller;

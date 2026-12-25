@@ -1,6 +1,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/edit-game-location.css') }}">
 <div class="game-location-field" data-venues="{{ (game_location_catalog|default({})).get('venues', [])|tojson|forceescape }}"
-     {% if new_game|default(false) %}data-account="{{ session.get('username', '') }}"{% endif %}>
+     {% if new_game|default(false) %}data-account="{{ session.get('username', '') }}"
+     data-states="{{ (game_location_catalog|default({})).get('states', {})|tojson|forceescape }}"{% endif %}>
     <div class="autocomplete game-location{% if not location_value %} empty{% endif %}" id="location-wrap" data-locations="{{ locations|default([])|tojson|forceescape }}">
         <input type="text" name="location" id="location" aria-label="Game location (optional)" placeholder="Place, town, state, country" autocomplete="off" maxlength="160" value="{{ location_value }}">
         <button type="button" class="clear-field-btn" title="Clear" aria-label="Clear location"><i class="fas fa-times"></i></button>
@@ -13,6 +14,15 @@
         <button type="button" id="location-find"><i class="fas fa-map-marker-alt" aria-hidden="true"></i> <span>Use my location</span></button>
     </div>
     <div class="location-status" role="status"></div>
+    {% if new_game|default(false) %}
+    <dialog class="venue-review" aria-labelledby="venue-review-title" aria-describedby="venue-review-description">
+        <h2 id="venue-review-title">Where did you play?</h2>
+        <p id="venue-review-description"></p>
+        <div class="venue-review-options"></div>
+        <button type="button" class="venue-review-edit">Enter a different place</button>
+        <button type="button" class="venue-review-cancel">Cancel</button>
+    </dialog>
+    {% endif %}
     <small class="location-credit" hidden>Your device checks nearby courts and saved neighborhoods first. In supported towns, it can then send Stats an area code to find a venue. If there’s no match, Photon uses your rounded position. Only the label is saved with the game. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></small>
 </div>
 <script src="{{ url_for('static', filename='js/edit-game-location.js') }}" defer></script>
