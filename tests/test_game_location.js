@@ -63,6 +63,21 @@ function form({edit = false, automatic, value = '', match = null} = {}) {
     const frenchys = "Frenchy's Rockaway Grill, Clearwater, Florida, USA";
     assert.equal(rockaway.field.value, frenchys);
     assert.equal(rockaway.map.length, 0);
+    for (const [latitude, longitude, label] of [
+        [33.84122, -118.33932, 'South Bay Table Tennis, Torrance, California, USA'],
+        [33.85380, -118.39881, 'TK, Hermosa Beach, California, USA'],
+        [33.85414, -118.39912, 'TK, Hermosa Beach, California, USA'],
+        [33.85910, -118.40110, '8th Street Courts, Hermosa Beach, California, USA'],
+        [33.86210, -118.40209, 'Hermosa Beach Pier Courts, Hermosa Beach, California, USA'],
+        [33.88350, -118.41200, 'Manhattan Beach Pier Courts, Manhattan Beach, California, USA'],
+        [33.89162, -118.41645, 'Marine Ave, Manhattan Beach, California, USA'],
+        [33.89302, -118.41695, 'Marine Ave, Manhattan Beach, California, USA']
+    ]) {
+        const beachCourt = form();
+        await beachCourt.requests[0].ok({coords: {latitude, longitude, accuracy: 12}});
+        assert.equal(beachCourt.field.value, label);
+        assert.equal(beachCourt.map.length, 0);
+    }
     const beach = {properties: {city: 'Clearwater Beach', country: 'United States', state: 'Florida'}};
     assert.equal(rockaway.ctx.gameLocationLabel([beach], courts, venues), frenchys);
     const existing = form({edit: true, value: 'Previous place'});
@@ -115,6 +130,16 @@ function form({edit = false, automatic, value = '', match = null} = {}) {
         assert.equal(neighborhood.field.value, 'Another place');
     }
     const nearby = elsewhere.ctx.nearbyGameVenue;
+    const wecksteins = venues.find(v => v.place === 'Wecksteins’ House');
+    const [south, west, north, east] = wecksteins.neighborhood;
+    const areaCenter = {latitude: (south+north)/2, longitude: (west+east)/2, accuracy: 100};
+    const redondo = form();
+    await redondo.requests[0].ok({coords: areaCenter});
+    assert.equal(redondo.field.value, 'Wecksteins’ House, Redondo Beach, California, USA');
+    assert.match(redondo.status.textContent, /general area/);
+    assert.equal(redondo.map.length, 0);
+    assert.equal(nearby(venues, {...areaCenter, longitude:east}), undefined);
+    assert.equal(nearby(venues, {...areaCenter, accuracy:151}), undefined);
     assert.equal(nearby([oasis], {latitude:s, longitude:w, accuracy:10}), oasis);
     assert.equal(nearby([oasis], {...inArea, latitude:n}), undefined);
     assert.equal(nearby([oasis], {...inArea, longitude:e}), undefined);

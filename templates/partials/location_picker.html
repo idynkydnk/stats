@@ -1,3 +1,7 @@
+{% if stats_location_options is defined %}
+    {% set options = stats_location_options(display_year|default(none)) %}
+    {% set navigation_location_tree = options.location_tree %}
+{% endif %}
 <nav class="sr-location-tree" aria-label="Filter stats by location">
     <a href="{{ stats_location_url() }}" {% if not stats_location and not stats_missing_location %}aria-current="true"{% endif %}>All locations</a>
     {% for node in navigation_location_tree recursive %}
@@ -15,5 +19,7 @@
         {% endif %}
     </div>
     {% endfor %}
-    <a href="{{ stats_location_url(missing=true) }}" {% if stats_missing_location %}aria-current="true"{% endif %}>No location yet</a>
+    {% if options is not defined or options.has_missing_location %}
+        <a href="{{ stats_location_url(missing=true) }}" {% if stats_missing_location %}aria-current="true"{% endif %}>No location yet</a>
+    {% endif %}
 </nav>

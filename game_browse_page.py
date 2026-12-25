@@ -15,15 +15,9 @@ def game_page(conn, table):
     if table == 'other_games' and request.args.get('game_name'):
         clauses.append('game_name=?')
         values.append(request.args['game_name'])
-    candidates = [f'{side}{number}' for side in ('winner', 'loser') for number in range(1, 16)]
-    candidates += ['winner', 'loser', 'game_name', 'comment', 'comments']
-    searchable = [column for column in candidates if column in columns]
-    conn.create_function('browse_casefold', 1, lambda value: str(value or '').casefold(), deterministic=True)
-    haystack = " || ' ' || ".join(f"COALESCE({c}, '')" for c in searchable) or "''"
-    for token in re.split(r'[\s,]+', request.args.get('q', '').strip().casefold()):
-        if token:
-            clauses.append(f'instr(browse_casefold({haystack}), ?) > 0')
-            values.append(token)
+    search, tokens = browse_search(conn, columns, request.args.get('q', ''))
+    clauses.extend(search)
+    values.extend(tokens)
     where = ' WHERE ' + ' AND '.join(clauses) if clauses else ''
     limit = min(100, max(1, request.args.get('limit', 50, type=int)))
     offset = max(0, request.args.get('offset', 0, type=int))
@@ -31,3 +25,15 @@ def game_page(conn, table):
     rows = conn.execute(f'SELECT * FROM {table}' + where + ' ORDER BY game_date DESC, id DESC LIMIT ? OFFSET ?',
                         values + [limit, offset]).fetchall()
     return rows, dict(total=total, next_offset=offset + len(rows) if offset + len(rows) < total else None)
+
+
+def browse_search(conn, columns, query):
+    tokens = [t for t in re.split(r'[\s,]+', query.strip().casefold()) if t]
+    if not tokens:
+        return [], []
+    candidates = [f'{side}{number}' for side in ('winner', 'loser') for number in range(1, 16)]
+    candidates += ['winner', 'loser', 'game_name', 'comment', 'comments']
+    searchable = [column for column in candidates if column in columns]
+    conn.create_function('browse_casefold', 1, lambda value: str(value or '').casefold(), deterministic=True)
+    haystack = " || ' ' || ".join(f"COALESCE({c}, '')" for c in searchable) or "''"
+    return [f'instr(browse_casefold({haystack}), ?) > 0'] * len(tokens), tokens

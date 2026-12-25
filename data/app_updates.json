@@ -1,5 +1,17 @@
 [
   {
+    "id": "ios-2026-12-24-stats-location-choices",
+    "date": "2026-12-24",
+    "subject": "iPhone: Show locations for the current stats",
+    "body": "The location filter lists places used for the game, division, and dates you’re viewing. For example, a venue used only for board games stays out of the doubles list."
+  },
+  {
+    "id": "ios-2026-12-24-tk-marine",
+    "date": "2026-12-24",
+    "subject": "iPhone: Recognize more South Bay locations",
+    "body": "The app can suggest TK in Hermosa Beach, Marine Ave in Manhattan Beach, South Bay Table Tennis in Torrance, or a saved venue in Redondo Beach using its general area. You can change or clear the suggestion before saving."
+  },
+  {
     "id": "ios-2026-12-24-nearby-venues",
     "date": "2026-12-24",
     "subject": "iPhone: Suggest the nearest saved venue",

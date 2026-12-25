@@ -349,6 +349,9 @@ def register_ios_api(app):
 
     @app.route('/api/years')
     def api_years():
+        if 'location_section' in request.args:
+            from stats_location_options import picker_options
+            return jsonify(picker_options(_S()._stats_db_path()))
         from stat_functions import grab_all_years
         from database_functions import saved_game_locations
         from game_locations import location_tree

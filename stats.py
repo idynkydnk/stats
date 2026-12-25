@@ -1261,6 +1261,7 @@ def inject_base_template():
     """Inject base template and admin flag for shared navigation."""
     from werkzeug.local import LocalProxy
     from game_locations import game_location, location_tree
+    from stats_location_options import picker_options
     from time_display import stats_today
     return {
         'base_template': 'base.html',
@@ -1272,7 +1273,9 @@ def inject_base_template():
         'doubles_division_url': doubles_division_url,
         'doubles_label': DIVISIONS[active_doubles_division() or entry_division()],
         'navigation_locations': LocalProxy(lambda: saved_game_locations()),
-        'navigation_location_tree': LocalProxy(lambda: location_tree(saved_game_locations())),
+        'stats_location_options': lambda year: (picker_options(_stats_db_path(), year)
+            if request.endpoint in STATS_ENDPOINTS else
+            dict(location_tree=location_tree(saved_game_locations()), has_missing_location=True)),
         'stats_location': game_location(active_location_filter()[0], historical=False),
         'stats_missing_location': active_location_filter()[1],
         'stats_location_url': stats_location_url,
