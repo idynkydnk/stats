@@ -1,10 +1,11 @@
-"""Signed state-only edits for historical games in the site owner's stats database."""
+"""Signed location edits for historical games in the site owner's stats database."""
 import base64
 import json
 import time
 from datetime import date
 
 from game_locations import CATALOG
+import unicodedata
 
 # Public verifier only. The signing key stays in the owner's private Worker.
 PUBLIC_KEY = 'eid09fbSQv52H8h_Trsi9tjzP2IErrS-4HSCi3YtmX4'
@@ -28,6 +29,31 @@ def verified_request(raw, signature):
     return obj
 
 
+def allowed_place(label):
+    return (isinstance(label, str) and 0 < len(label) <= 160
+            and label == ' '.join(label.split()) and label.strip(' ,—-')
+            and not any(c in '<>' or unicodedata.category(c) in ('Cc', 'Cs')
+                        or unicodedata.bidirectional(c) in ('RLO', 'LRO', 'RLE', 'LRE', 'PDF', 'RLI', 'LRI', 'FSI', 'PDI')
+                        for c in label))
+
+
+def place_choices(conn):
+    """Return labels only, from the shared stats tables and the KT venue list."""
+    places = set()
+    for table in TABLES.values():
+        if 'location' not in {r[1] for r in conn.execute(f'PRAGMA table_info({table})')}:
+            continue
+        for (raw,) in conn.execute(f"SELECT DISTINCT location FROM {table} WHERE location IS NOT NULL"):
+            label = ' '.join(str(raw).split())
+            if allowed_place(label):
+                places.add(label)
+    for venue in CATALOG['venues']:
+        label = ', '.join([venue['place'], venue['town'], venue['state'], 'USA'])
+        if allowed_place(label):
+            places.add(label)
+    return sorted(places, key=str.casefold)
+
+
 def validate(obj):
     kind, rev, games = obj['kind'], obj['revision'], obj['games']
     day = date.fromisoformat(obj['date'])
@@ -38,7 +64,12 @@ def validate(obj):
     for g in games:
         if (type(g['id']) is not int or not 0 < g['id'] < 2**32 or g['id'] in ids
                 or not isinstance(g['original'], str) or len(g['original']) > 256
-                or g['state'] != 'keep' and g['state'] not in STATES):
+                or not isinstance(g['state'], str)):
+            raise ValueError
+        if g['state'] == 'place':
+            if not allowed_place(g.get('place')):
+                raise ValueError
+        elif 'place' in g or g['state'] != 'keep' and g['state'] not in STATES:
             raise ValueError
         ids.add(g['id'])
 
@@ -87,7 +118,7 @@ def apply(conn, obj):
                     previous and (day != previous[0] or row[1] != previous[2] or rev < previous[3])):
                 results.append('changed')
                 continue
-            target = destination(original, g['state'])
+            target = g['place'] if g['state'] == 'place' else destination(original, g['state'])
             if previous and rev == previous[3] and target != previous[2]:
                 results.append('changed')
                 continue

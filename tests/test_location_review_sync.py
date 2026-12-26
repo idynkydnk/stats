@@ -66,3 +66,25 @@ class LocationReview(unittest.TestCase):
             self.assertIsNone(sync.verified_request(raw+b' ',sig))
             with patch('time.time',return_value=time.time()+500):
                 self.assertIsNone(sync.verified_request(raw,sig))
+
+    def test_places_and_originals(self):
+        a = dict(self.obj, games=[dict(g, state='place', place="Parque de Málaga, España")
+                                 for g in self.obj['games']])
+        self.assertEqual(sync.apply(self.db, a), ['applied','applied','unverified','unverified','changed','changed','changed'])
+        self.assertIn('Parque de Málaga, España', sync.place_choices(self.db))
+        self.assertIn('Park, Florida, USA', sync.place_choices(self.db))
+        self.assertIn('Forest Park, Gainesville, Florida, USA', sync.place_choices(self.db))
+        self.assertNotIn('', sync.place_choices(self.db))
+        with self.db:
+            self.db.execute("UPDATE games SET location='Someone else changed this' WHERE id=1")
+        b = dict(self.obj,revision=2)
+        self.assertEqual(sync.apply(self.db,b)[:2],['changed','kept'])
+        self.assertEqual(self.db.execute('SELECT location FROM games WHERE id=2').fetchone()[0],'Park, Florida, USA')
+
+    def test_reject_bad_places(self):
+        for label in ['', '  ', None, 'a'*161, '<i>bad</i>', 'a\nb', 'a\x00b', 'a\u202eb', ' — ', {}, ' a', ',,']:
+            g = dict(self.obj['games'][0],state='place',place=label)
+            with self.assertRaises(ValueError):
+                sync.apply(self.db,dict(self.obj,games=[g]))
+        with self.assertRaises(ValueError):
+            sync.apply(self.db,dict(self.obj,games=[dict(self.obj['games'][0],place='Unrequested')]))

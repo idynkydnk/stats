@@ -2013,11 +2013,11 @@ def stats(year):
 
 @app.route('/api/location-review/v1', methods=['POST'])
 def sync_location_review():
-    """Only authenticated, narrow state decisions can reach the owner database."""
+    """Only authenticated, scoped location decisions can reach the owner database."""
     from contextlib import closing
-    from location_review_sync import apply, verified_request
+    from location_review_sync import apply, place_choices, verified_request
 
-    if (request.content_length is None or request.content_length > 24576
+    if (request.content_length is None or request.content_length > 65536
             or request.mimetype != 'application/json'):
         return jsonify(error='Invalid request'), 400
     try:
@@ -2027,6 +2027,8 @@ def sync_location_review():
         if packet.get('probe') is True:
             return jsonify(ready=True)
         with closing(sqlite3.connect(_stats_db_path(), timeout=4)) as conn:
+            if packet.get("list_places") is True:
+                return jsonify(places=place_choices(conn))
             results = apply(conn, packet)
     except (TypeError, KeyError, ValueError):
         return jsonify(error='Invalid request'), 400
