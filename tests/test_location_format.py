@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 import sqlite3
@@ -10,12 +11,14 @@ from flask import Flask, render_template
 
 from game_locations import CATALOG, game_location, recent_game_locations
 from location_functions import location_games
-from migrations.format_game_locations import format_history, migrate
+from migrations.format_game_locations import NAME, EIGHTH_STREET_RENAME, format_history, migrate
 from stats_location_filter import active_location_filter, filter_stats_connection
 
 
 PARK = 'Forest Park, Gainesville, Florida, USA'
 BEACH = "Frenchy's Rockaway Grill, Clearwater, Florida, USA"
+EIGHTH = '8th Street, Hermosa Beach, California, USA'
+OLD_EIGHTH = '8th Street Courts, Hermosa Beach, California, USA'
 
 
 class LocationFormatTests(unittest.TestCase):
@@ -86,6 +89,8 @@ class LocationFormatTests(unittest.TestCase):
             'Hermosa Beach, ca': 'Hermosa Beach, California, USA',
             'tk': 'TK, Hermosa Beach, California, USA',
             '1st Street, Hermosa Beach, CA': 'TK, Hermosa Beach, California, USA',
+            '8th Street': EIGHTH, '8th Street Courts': EIGHTH, OLD_EIGHTH: EIGHTH,
+            '8th Street Courts, Manhattan Beach, CA': '8th Street Courts, Manhattan Beach, California, USA',
             'Kelly Courts — Basketball Courts': 'Kelly Courts, Hermosa Beach, California, USA',
             'Kelly Courts, Hermosa Beach, CA': 'Kelly Courts, Hermosa Beach, California, USA',
             '1st Street, Manhattan Beach, CA': '1st Street, Manhattan Beach, California, USA',
@@ -105,6 +110,68 @@ class LocationFormatTests(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertEqual(game_location(value), label)
                 self.assertEqual(game_location(label), label)
+
+    def test_eighth_street_in_previously_formatted_histories(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, STATS_PRIVATE_DATA_DIR=directory):
+            site = Path(directory) / 'stats.db'
+            private = site.with_name('a' * 32 + '.db')
+            tables = ('games', 'other_games', 'vollis_games')
+            other_city = '8th Street Courts, Manhattan Beach, California, USA'
+            for path in (site, private):
+                with sqlite3.connect(path) as db:
+                    db.execute('CREATE TABLE location_migrations (name TEXT PRIMARY KEY)')
+                    db.execute('INSERT INTO location_migrations VALUES (?)', (NAME,))
+                    if path == site:
+                        db.execute('CREATE TABLE private_accounts (id TEXT)')
+                        db.execute('INSERT INTO private_accounts VALUES (?)', (private.stem,))
+                        db.execute('CREATE TABLE site_users (id INTEGER PRIMARY KEY, last_location TEXT)')
+                        db.execute('INSERT INTO site_users VALUES (1, ?)', (OLD_EIGHTH,))
+                    for table in tables:
+                        db.execute(f'''CREATE TABLE {table} (id INTEGER PRIMARY KEY, location TEXT,
+                            game_date TEXT, updated_at TEXT, winner_score INTEGER, entered_by TEXT)''')
+                        db.executemany(f"INSERT INTO {table} VALUES (?, ?, ?, 'old', 21, 'sam')", [
+                            (1, OLD_EIGHTH, '2026-03-14'), (2, '8th street courts', '2018-06-01'),
+                            (3, EIGHTH, '2026-02-01'), (4, other_city, '2026-01-01'),
+                            (5, '16th Street', '2026-02-01'), (6, None, '2020-02-01')])
+                db.close()
+            self.assertEqual(migrate(site), 13)
+            self.assertEqual(migrate(site), 0)
+            app = Flask(__name__)
+            app.add_url_rule('/stats', endpoint='stats', view_func=lambda: '')
+            for path in (site, private):
+                with sqlite3.connect(path) as db:
+                    if path == site:
+                        self.assertEqual(db.execute('SELECT last_location FROM site_users').fetchone()[0], EIGHTH)
+                    for table in tables:
+                        rows = db.execute(f'SELECT location, updated_at, winner_score, entered_by FROM {table} ORDER BY id').fetchall()
+                        self.assertEqual([r[0] for r in rows], [EIGHTH]*3 + [other_city, '16th Street', None])
+                        self.assertEqual([r[1] != 'old' for r in rows], [True, True] + [False]*4)
+                        self.assertTrue(all(r[2:] == (21, 'sam') for r in rows))
+                        audit = db.execute('SELECT before_json FROM location_migration_audit WHERE migration=? AND game_key=?',
+                                           (EIGHTH_STREET_RENAME, f'{table}:1')).fetchone()
+                        self.assertEqual(json.loads(audit[0]), {'location': OLD_EIGHTH, 'updated_at': 'old'})
+                        for label in ('8th Street', '8th Street Courts', OLD_EIGHTH, EIGHTH):
+                            with app.test_request_context('/stats', query_string={'location': label}):
+                                filter_stats_connection(db, table)
+                                self.assertEqual(db.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0], 3)
+                                db.execute(f'DROP VIEW temp.{table}')
+                db.close()
+
+    def test_eighth_street_failure_preserves_games_and_allows_retry(self):
+        db = sqlite3.connect(':memory:')
+        self.addCleanup(db.close)
+        db.execute('CREATE TABLE location_migrations(name TEXT PRIMARY KEY)')
+        db.execute('INSERT INTO location_migrations VALUES (?)', (NAME,))
+        db.execute('CREATE TABLE games(id INTEGER PRIMARY KEY, location TEXT)')
+        db.executemany('INSERT INTO games VALUES (?, ?)', [(1, OLD_EIGHTH), (2, OLD_EIGHTH)])
+        db.execute("""CREATE TRIGGER stop BEFORE UPDATE ON games WHEN old.id=2
+                      BEGIN SELECT raise(ABORT, 'test failure'); END""")
+        db.commit()
+        with self.assertRaises(sqlite3.IntegrityError):
+            format_history(db)
+        self.assertEqual(db.execute('SELECT location FROM games').fetchall(), [(OLD_EIGHTH,)] * 2)
+        db.execute('DROP TRIGGER stop')
+        self.assertEqual(format_history(db), 2)
 
     def test_database_audit_and_filters_across_game_types(self):
         conn = sqlite3.connect(':memory:')

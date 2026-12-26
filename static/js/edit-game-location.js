@@ -102,6 +102,13 @@ async function lookupGameLocation(coords, venues, signal) {
     return {label: gameLocationLabel((await response.json()).features, coords, venues)};
 }
 
+function savedVenueLabel(label, venues) {
+    const [place, ...area] = label.toLowerCase().split(/\s*,\s*/);
+    const venue = venues.find(v => v.aliases.some(name => name.toLowerCase() === place)
+        && area.every((part, i) => part === [v.town.toLowerCase(), v.state.toLowerCase(), 'usa'][i]));
+    return venue ? [venue.place, venue.town, venue.state, 'USA'].join(', ') : label;
+}
+
 function venueReviewChoices(value, recent, venues, states = {}) {
     const clean = text => {
         const parts = text.split(',').map(s => s.trim()).filter(Boolean);
@@ -112,7 +119,7 @@ function venueReviewChoices(value, recent, venues, states = {}) {
             Object.values(states).find(s => s.toLowerCase() === state.toLowerCase()));
         if (name) parts[parts.length - 1] = name;
         if (us || name) parts.push('USA');
-        return parts.join(', ');
+        return savedVenueLabel(parts.join(', '), venues);
     };
     const current = clean(value);
     const parts = current.split(', ');
@@ -197,6 +204,8 @@ function installVenueReview(dialog, field, venues, stopLookup, states) {
     const field = wrap.querySelector('input');
     const list = wrap.querySelector('.autocomplete-list');
     const locations = JSON.parse(wrap.dataset.locations);
+    const root = wrap.closest('.game-location-field');
+    const venues = JSON.parse(root.dataset.venues);
     const updateClear = () => wrap.classList.toggle('empty', !field.value.trim());
     function show(items) {
         document.querySelectorAll('.autocomplete-list').forEach(other => {
@@ -219,7 +228,8 @@ function installVenueReview(dialog, field, venues, stopLookup, states) {
     field.addEventListener('focus', () => show(locations));
     field.addEventListener('input', () => {
         const query = field.value.trim().toLowerCase();
-        show(query ? locations.filter(location => location.toLowerCase().includes(query)) : []);
+        const alias = savedVenueLabel(query, venues);
+        show(query ? locations.filter(location => location === alias || location.toLowerCase().includes(query)) : []);
         updateClear();
     });
     field.addEventListener('change', updateClear);
@@ -237,11 +247,9 @@ function installVenueReview(dialog, field, venues, stopLookup, states) {
     updateClear();
 
 
-    const root = wrap.closest('.game-location-field');
     const status = root.querySelector('.location-status');
     const button = root.querySelector('#location-find');
     const automatic = root.querySelector('#location-auto');
-    const venues = JSON.parse(root.dataset.venues);
     const preference = 'stats.location.auto.' + root.dataset.account;
     let pending;
     let timeout;

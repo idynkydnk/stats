@@ -13,19 +13,22 @@ function element(fields = {}) {
         replaceChildren() {}, appendChild() {}, blur() {}}, fields);
 }
 
-function form({edit = false, automatic, value = '', match = null} = {}) {
+function form({edit = false, automatic, value = '', match = null, locations = []} = {}) {
     const field = element({value, maxLength: 160, form: element()});
     const status = element(), clear = element(), toggle = edit ? null : element();
     const button = element({querySelector: () => element()});
     const root = element({dataset: {account: 'test', venues: JSON.stringify(venues)},
         querySelector: name => ({'#location-find': button, '#location-auto': toggle, '.location-status': status})[name] ?? (name === '#location-auto' ? null : element())});
-    const wrap = element({dataset: {locations: '[]'}, closest: () => root, querySelector: name =>
-        ({input: field, '.clear-field-btn': clear})[name] || element()});
+    const list = element({items: [], replaceChildren() { this.items = []; },
+        appendChild(item) { this.items.push(item); }});
+    const wrap = element({dataset: {locations: JSON.stringify(locations)}, closest: () => root, querySelector: name =>
+        ({input: field, '.clear-field-btn': clear, '.autocomplete-list': list})[name] || element()});
     const requests = [], map = [], preferences = [];
     const ctx = {
         navigator: {geolocation: {getCurrentPosition(ok, fail, options) { requests.push({ok, fail, options}); }}},
         window: element({isSecureContext: true}),
-        document: element({querySelector: () => wrap, querySelectorAll: () => [], getElementById: () => null}),
+        document: element({querySelector: () => wrap, querySelectorAll: () => [], getElementById: () => null,
+            createElement: () => element()}),
         localStorage: {getItem: () => automatic == null ? null : automatic ? 'yes' : 'no', setItem: (...args) => preferences.push(args)},
         Event, AbortController, URL, URLSearchParams, clearTimeout, setTimeout, TextEncoder, crypto: require('node:crypto').webcrypto,
         fetch: async (url, opts) => {
@@ -38,7 +41,7 @@ function form({edit = false, automatic, value = '', match = null} = {}) {
         }
     };
     vm.runInNewContext(script, ctx);
-    return {field, status, clear, toggle, button, requests, map, preferences, ctx};
+    return {field, list, status, clear, toggle, button, requests, map, preferences, ctx};
 }
 
 (async function run() {
@@ -47,6 +50,20 @@ function form({edit = false, automatic, value = '', match = null} = {}) {
     const town = 'Gainesville, Florida, USA';
     const {ctx} = form({automatic: false});
     const review = (value, history = []) => ctx.venueReviewChoices(value, history, venues, states);
+    const eighth = '8th Street, Hermosa Beach, California, USA';
+    const oldEighth = '8th Street Courts, Hermosa Beach, California, USA';
+    const picker = form({edit: true, locations: [park, eighth]});
+    picker.field.value = '8th Street Courts';
+    event(picker.field, 'input');
+    assert.deepEqual(picker.list.items.map(item => item.textContent), [eighth]);
+    event(picker.list.items[0], 'click');
+    assert.equal(picker.field.value, eighth);
+    assert.equal(review('8th Street Courts, Hermosa Beach, CA').current, eighth);
+    assert.equal(review('8th Street Courts, Manhattan Beach, CA').current,
+        '8th Street Courts, Manhattan Beach, California, USA');
+    const hermosa = review('Hermosa Beach, CA', [oldEighth, eighth]);
+    assert.equal(hermosa.choices[0], eighth);
+    assert.equal(hermosa.choices.filter(label => label.startsWith('8th Street')).length, 1);
     assert.equal(review(town).cityOnly, true);
     assert.equal(review(uvs).cityOnly, false);
     assert.deepEqual([...review('').choices], []);
@@ -118,7 +135,7 @@ function form({edit = false, automatic, value = '', match = null} = {}) {
         [29.63794, -82.36998, uvs],
         [33.85380, -118.39881, 'TK, Hermosa Beach, California, USA'],
         [33.85414, -118.39912, 'TK, Hermosa Beach, California, USA'],
-        [33.85910, -118.40110, '8th Street Courts, Hermosa Beach, California, USA'],
+        [33.85910, -118.40110, eighth],
         [33.86202, -118.39504, 'Kelly Courts, Hermosa Beach, California, USA'],
         [33.86210, -118.40209, 'Hermosa Beach Pier Courts, Hermosa Beach, California, USA'],
         [33.88350, -118.41200, 'Manhattan Beach Pier Courts, Manhattan Beach, California, USA'],
