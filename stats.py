@@ -2011,6 +2011,30 @@ def stats(year):
         today_stats_by_game=[] if request.args.get('view') else todays_other_stats_for_home())
 
 
+@app.route('/api/location-review/v1', methods=['POST'])
+def sync_location_review():
+    """Only authenticated, narrow state decisions can reach the owner database."""
+    from contextlib import closing
+    from location_review_sync import apply, verified_request
+
+    if (request.content_length is None or request.content_length > 24576
+            or request.mimetype != 'application/json'):
+        return jsonify(error='Invalid request'), 400
+    try:
+        packet = verified_request(request.get_data(), request.headers.get('X-Review-Signature', ''))
+        if not packet or not (adminfx.get_site_user('kyle') or {}).get('active'):
+            return jsonify(error='Unauthorized'), 403
+        if packet.get('probe') is True:
+            return jsonify(ready=True)
+        with closing(sqlite3.connect(_stats_db_path(), timeout=4)) as conn:
+            results = apply(conn, packet)
+    except (TypeError, KeyError, ValueError):
+        return jsonify(error='Invalid request'), 400
+    clear_stats_cache()
+    return jsonify(results=results, revision=packet['revision'])
+
+
+
 @app.route('/locations/', methods=['GET', 'POST'])
 def locations_page():
     from itsdangerous import URLSafeTimedSerializer, BadSignature
