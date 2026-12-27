@@ -6,13 +6,14 @@ from pathlib import Path
 import re
 import sqlite3
 
-from game_locations import game_location, short_court_label
+from game_locations import game_location, canonical_review_venue
 from location_functions import TABLES
 
 NAME = 'game-location-format-2026-12-24'
 EIGHTH_STREET_RENAME = 'hermosa-eighth-street-2026-12-25'
 EIGHTH_STREET = '8th Street, Hermosa Beach, California, USA'
 SHORT_COURT_LABELS = 'short-court-labels-2026-12-26'
+KELLY_AND_UVS = 'kelly-courts-university-village-south-v1'
 
 
 def _complete(conn, name=NAME):
@@ -24,7 +25,16 @@ def format_history(conn):
     count = _initial_format(conn)
     count += _rename_venues(conn, EIGHTH_STREET_RENAME, '8th%',
                             lambda old: EIGHTH_STREET if game_location(old) == EIGHTH_STREET else old)
-    return count + _rename_venues(conn, SHORT_COURT_LABELS, '%courts%', short_court_label)
+    count += _rename_venues(conn, SHORT_COURT_LABELS, '%courts%', canonical_review_venue)
+    # Histories that ran the original shortening need a separate, idempotent pass.
+    return count + _rename_venues(conn, KELLY_AND_UVS, '%', _kelly_and_uvs)
+
+
+def _kelly_and_uvs(value):
+    label = canonical_review_venue(value)
+    if label.split(',', 1)[0] in ('Kelly Courts', 'University Village South'):
+        return label
+    return value
 
 
 def _initial_format(conn):
