@@ -18,6 +18,11 @@ class GameSearchTests(unittest.TestCase):
             (3, '2026-04-06 00:00:00', 'Alex'),
             (4, '2026-05-04 12:30:00', 'Alex'),
             (5, '2025-04-05', 'Alex'),
+            (6, '2025-06-01 00:00:00', 'Alex'),
+            (7, '2025-06-30 23:59:59.999', 'Taylor'),
+            (8, '2025-07-06 06:00:00', 'Alex'),
+            (9, '2026-06-15', 'Alex'),
+            (10, '2025-09-01', 'Taylor'),
         ])
         cursor = patch.object(doubles, 'set_cur', side_effect=db.cursor)
         cursor.start()
@@ -30,7 +35,7 @@ class GameSearchTests(unittest.TestCase):
                 rows = doubles.year_games_paginated_search('All years', query, limit=1, offset=1)
                 self.assertEqual([row[0] for row in rows], [1])
 
-    def test_day_respects_year_and_player_filters(self):
+    def test_dates_respect_year_and_player_filters(self):
         for year, query, expected in [
             ('2026', '4/5/26', [2, 1]),
             ('2025', '4/5/26', []),
@@ -38,6 +43,13 @@ class GameSearchTests(unittest.TestCase):
             ('2026', '4/5', [2, 1]),
             ('All years', '4/5', [2, 1, 5]),
             ('2026', '4/31/26', []),
+            ('2025', 'june', [7, 6]),
+            ('2025', 'JUN', [7, 6]),
+            ('2025', 'Jun. Taylor', [7]),
+            ('All years', 'June', [9, 7, 6]),
+            ('All years', 'june 2025, alex', [6]),
+            ('2026', 'May', [4]),
+            ('2025', 'Sept.', [10]),
         ]:
             with self.subTest(year=year, query=query):
                 self.assertEqual(doubles.year_games_search_count(year, query), len(expected))

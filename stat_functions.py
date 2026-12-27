@@ -7,6 +7,7 @@ from stats_location_filter import active_location_filter, filter_stats_connectio
 from database_functions import *
 from datetime import datetime, date
 from functools import lru_cache, wraps
+import calendar
 import re
 import time
 from time_display import format_game_time, stats_today
@@ -719,8 +720,19 @@ def year_games_paginated(year, limit=50, offset=0):
 	row = convert_ampm(row)
 	return row
 
+_SEARCH_MONTHS = {
+	name.casefold(): month
+	for month in range(1, 13)
+	for name in (calendar.month_name[month], calendar.month_abbr[month])
+}
+_SEARCH_MONTHS['sept'] = 9
+
+
 def _game_date_search_pattern(token):
-	"""Match slash dates against the local YYYY-MM-DD prefix of game timestamps."""
+	"""Match named months and slash dates against the local YYYY-MM-DD prefix."""
+	month = _SEARCH_MONTHS.get(token.casefold().removesuffix('.'))
+	if month:
+		return f'____-{month:02d}-%'
 	if '/' in token:
 		try:
 			if token.count('/') == 1:
