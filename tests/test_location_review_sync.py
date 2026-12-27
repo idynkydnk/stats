@@ -29,11 +29,11 @@ class LocationReview(unittest.TestCase):
     def test_scope(self):
         for kind, table in sync.TABLES.items():
             self.obj['kind'] = kind
-            expected = ['applied','kept','unverified','unverified','changed','changed','changed']
+            expected = ['applied','kept','applied','applied','changed','changed','changed']
             self.assertEqual(sync.apply(self.db, self.obj),expected)
             self.assertEqual(sync.apply(self.db, self.obj),expected)
             self.assertEqual(self.db.execute(f'SELECT location FROM {table} ORDER BY id').fetchall(),
-                             [('Florida, USA',),('Park, Florida, USA',),('',),('',),('',),('Elsewhere',)])
+                             [('Florida, USA',),('Park, Florida, USA',),('Florida, USA',),('Florida, USA',),('',),('Elsewhere',)])
             self.assertEqual(self.db.execute(f'SELECT sum(score) FROM {table}').fetchone()[0],126)
 
     def test_undo_and_conflicts(self):
@@ -70,7 +70,7 @@ class LocationReview(unittest.TestCase):
     def test_places_and_originals(self):
         a = dict(self.obj, games=[dict(g, state='place', place="Parque de Málaga, España")
                                  for g in self.obj['games']])
-        self.assertEqual(sync.apply(self.db, a), ['applied','applied','unverified','unverified','changed','changed','changed'])
+        self.assertEqual(sync.apply(self.db, a), ['applied','applied','applied','applied','changed','changed','changed'])
         self.assertIn('Parque de Málaga, España', sync.place_choices(self.db))
         self.assertIn('Park, Florida, USA', sync.place_choices(self.db))
         self.assertIn('Forest Park, Gainesville, Florida, USA', sync.place_choices(self.db))
@@ -88,3 +88,28 @@ class LocationReview(unittest.TestCase):
                 sync.apply(self.db,dict(self.obj,games=[g]))
         with self.assertRaises(ValueError):
             sync.apply(self.db,dict(self.obj,games=[dict(self.obj['games'][0],place='Unrequested')]))
+
+    def test_owner_fills_blanks_without_changing_who_entered_scores(self):
+        for kind, table in sync.TABLES.items():
+            games = [dict(g, state='place', place='8th Street, Hermosa Beach, California, USA')
+                     for g in self.obj['games'] if g['id'] in (3, 4)]
+            request = dict(self.obj, kind=kind, games=games)
+            self.assertEqual(sync.apply(self.db, request), ['applied', 'applied'])
+            self.assertEqual(sync.apply(self.db, request), ['applied', 'applied'])
+            self.assertEqual(self.db.execute(
+                f'SELECT location,entered_by,score FROM {table} WHERE id IN (3,4) ORDER BY id'
+            ).fetchall(), [(g['place'], who, 21) for g, who in zip(games, ['other', None])])
+            with self.db:
+                self.db.execute(f"UPDATE {table} SET location='Revised' WHERE id=3")
+            undo = dict(request, revision=2, games=[dict(id=i, original='', state='keep') for i in (3, 4)])
+            self.assertEqual(sync.apply(self.db, undo), ['changed', 'kept'])
+            self.assertEqual(self.db.execute(
+                f'SELECT location,entered_by FROM {table} WHERE id IN (3,4) ORDER BY id'
+            ).fetchall(), [('Revised', 'other'), ('', None)])
+
+    def test_legacy_table_without_scorekeeper(self):
+        self.db.execute('ALTER TABLE vollis_games DROP COLUMN entered_by')
+        request = dict(self.obj, kind='vollis', games=[self.obj['games'][2]])
+        self.assertEqual(sync.apply(self.db, request), ['applied'])
+        self.assertEqual(self.db.execute('SELECT location FROM vollis_games WHERE id=3').fetchone()[0],
+                         'Florida, USA')

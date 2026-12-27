@@ -94,22 +94,18 @@ def apply(conn, obj):
     results = []
     with conn:
         conn.execute('BEGIN IMMEDIATE')
-        columns = {r[1] for r in conn.execute(f'PRAGMA table_info({table})')}
-        if 'entered_by' not in columns:
-            return ['unverified'] * len(obj['games'])
+        # The signed owner request authorizes this location edit. Historical
+        # scorekeeper attribution is optional and must remain unchanged.
         conn.execute('''CREATE TABLE IF NOT EXISTS location_review_versions (
             kind TEXT NOT NULL, game_id INTEGER NOT NULL, day TEXT NOT NULL,
             original TEXT, applied TEXT, revision INTEGER NOT NULL,
             PRIMARY KEY (kind, game_id))''')
         for g in obj['games']:
             gid = g['id']
-            row = conn.execute(f'SELECT game_date, location, entered_by FROM {table} WHERE id=?',
+            row = conn.execute(f'SELECT game_date, location FROM {table} WHERE id=?',
                                (gid,)).fetchone()
             if row is None or str(row[0])[:10] != day:
                 results.append('changed')
-                continue
-            if (row[2] or '').strip().casefold() != 'kyle':
-                results.append('unverified')
                 continue
             previous = conn.execute('''SELECT day,original,applied,revision
                 FROM location_review_versions WHERE kind=? AND game_id=?''', (kind, gid)).fetchone()
