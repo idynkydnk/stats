@@ -45,6 +45,19 @@ def game_location(value, *, historical=True):
     return ', '.join(part for part in (place, town, state, country) if part)
 
 
+def short_court_label(value):
+    """Resolve old venue labels without reformatting unrelated custom locations."""
+    if not value:
+        return value
+    name = ' '.join(value.split(',', 1)[0].split()).casefold()
+    if 'courts' not in name or name not in _VENUES:
+        return value
+    venue = _VENUES[name]
+    label = game_location(value, historical=False)
+    # Honor a different town even when the venue name is identical.
+    return label if label == ', '.join((venue['place'], venue['town'], venue['state'], USA)) else value
+
+
 def _is_us(value):
     return value.casefold().replace('.', '') in {'us', 'usa', 'united states', 'united states of america'}
 

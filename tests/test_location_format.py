@@ -70,7 +70,7 @@ class LocationFormatTests(unittest.TestCase):
             db.close()
             self.assertEqual(recent_game_locations(path, 'sam'), [
                 PARK, 'Gainesville, Florida, USA',
-                'University Village South Sand Volleyball Courts, Gainesville, Florida, USA'])
+                'University Village South Sand Volleyball, Gainesville, Florida, USA'])
             self.assertEqual(recent_game_locations(path, 'someone else'), [])
             self.assertEqual(recent_game_locations(path, None), [])
 
@@ -91,8 +91,8 @@ class LocationFormatTests(unittest.TestCase):
             '1st Street, Hermosa Beach, CA': 'TK, Hermosa Beach, California, USA',
             '8th Street': EIGHTH, '8th Street Courts': EIGHTH, OLD_EIGHTH: EIGHTH,
             '8th Street Courts, Manhattan Beach, CA': '8th Street Courts, Manhattan Beach, California, USA',
-            'Kelly Courts — Basketball Courts': 'Kelly Courts, Hermosa Beach, California, USA',
-            'Kelly Courts, Hermosa Beach, CA': 'Kelly Courts, Hermosa Beach, California, USA',
+            'Kelly Courts — Basketball Courts': 'Kelly, Hermosa Beach, California, USA',
+            'Kelly Courts, Hermosa Beach, CA': 'Kelly, Hermosa Beach, California, USA',
             '1st Street, Manhattan Beach, CA': '1st Street, Manhattan Beach, California, USA',
             'Marine Avenue Courts': 'Marine Ave, Manhattan Beach, California, USA',
             'Marine Ave, Manhattan Beach': 'Marine Ave, Manhattan Beach, California, USA',
@@ -110,6 +110,47 @@ class LocationFormatTests(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertEqual(game_location(value), label)
                 self.assertEqual(game_location(label), label)
+
+    def test_short_names_across_formatted_histories_with_saved_reviews(self):
+        from location_review_sync import apply, place_choices
+        conn = sqlite3.connect(':memory:')
+        self.addCleanup(conn.close)
+        conn.executescript("""
+            CREATE TABLE location_migrations (name TEXT PRIMARY KEY);
+            CREATE TABLE site_users (last_location TEXT);
+            CREATE TABLE location_review_versions (kind TEXT, game_id INTEGER, day TEXT, original TEXT,
+                applied TEXT, revision INTEGER, PRIMARY KEY(kind, game_id));
+        """)
+        conn.executemany('INSERT INTO location_migrations VALUES (?)', [(NAME,), (EIGHTH_STREET_RENAME,)])
+        names = ['Hermosa Beach Pier', 'Manhattan Beach Pier', 'Kelly', 'University Village South Sand Volleyball']
+        labels = [game_location(name) for name in names]
+        old = [label.replace(',', ' Courts,', 1) for label in labels]
+        conn.execute('INSERT INTO site_users VALUES (?)', (old[1],))
+        for table in ('games', 'other_games', 'vollis_games'):
+            conn.execute(f"""CREATE TABLE {table} (id INTEGER PRIMARY KEY, location TEXT, updated_at TEXT,
+                game_date TEXT DEFAULT '2025-01-02', score INTEGER DEFAULT 21, updated_by TEXT)""")
+            conn.executemany(f"INSERT INTO {table} (id,location,updated_at) VALUES (?,?,'old')",
+                             enumerate(old + ['Kelly Courts, Miami, Florida, USA', 'Custom place'], 1))
+        conn.execute("INSERT INTO location_review_versions VALUES ('doubles',1,'2025-01-02','',?,4)", (old[0],))
+        conn.commit()
+        self.assertEqual(format_history(conn), 13)
+        self.assertEqual(format_history(conn), 0)
+        self.assertEqual(conn.execute('SELECT last_location FROM site_users').fetchone()[0], labels[1])
+        for table in ('games', 'other_games', 'vollis_games'):
+            rows = conn.execute(f'SELECT location,score,updated_at FROM {table} ORDER BY id').fetchall()
+            self.assertEqual([r[0] for r in rows[:4]], labels)
+            self.assertTrue(all(r[1] == 21 for r in rows))
+            self.assertEqual(rows[4:], [('Kelly Courts, Miami, Florida, USA', 21, 'old'), ('Custom place', 21, 'old')])
+        for before, after in zip(old, labels):
+            self.assertEqual(game_location(before), after)
+            self.assertNotIn(before, place_choices(conn))
+            self.assertIn(after, place_choices(conn))
+        request = dict(kind='doubles', date='2025-01-02', revision=4,
+                       games=[dict(id=1, state='place', original='', place=old[0])])
+        self.assertEqual(apply(conn, request), ['applied'])
+        self.assertEqual(conn.execute('SELECT location FROM games WHERE id=1').fetchone()[0], labels[0])
+        self.assertEqual(apply(conn, dict(request, revision=5, games=[dict(id=1, state='keep', original='')])), ['kept'])
+        self.assertEqual(conn.execute('SELECT location FROM games WHERE id=1').fetchone()[0], '')
 
     def test_eighth_street_in_previously_formatted_histories(self):
         with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, STATS_PRIVATE_DATA_DIR=directory):

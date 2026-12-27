@@ -46,11 +46,19 @@ function form({edit = false, automatic, value = '', match = null, locations = []
 
 (async function run() {
     const event = (target, type) => target.dispatchEvent(new Event(type));
-    const uvs = 'University Village South Sand Volleyball Courts, Gainesville, Florida, USA';
+    const uvs = 'University Village South Sand Volleyball, Gainesville, Florida, USA';
     const town = 'Gainesville, Florida, USA';
     const {ctx} = form({automatic: false});
     const review = (value, history = []) => ctx.venueReviewChoices(value, history, venues, states);
     const eighth = '8th Street, Hermosa Beach, California, USA';
+    for (const name of ['Hermosa Beach Pier', 'Manhattan Beach Pier', 'Kelly', 'University Village South Sand Volleyball']) {
+        const venue = venues.find(v => v.place === name);
+        const label = [name, venue.town, venue.state, 'USA'].join(', ');
+        const old = label.replace(name, name + ' Courts');
+        assert.equal(review(old).current, label);
+        assert.equal(review(name + ' Courts').current, label);
+        assert.equal(review(venue.town, [old, label]).choices.filter(x => x === label).length, 1);
+    }
     const oldEighth = '8th Street Courts, Hermosa Beach, California, USA';
     const picker = form({edit: true, locations: [park, eighth]});
     picker.field.value = '8th Street Courts';
@@ -136,9 +144,9 @@ function form({edit = false, automatic, value = '', match = null, locations = []
         [33.85380, -118.39881, 'TK, Hermosa Beach, California, USA'],
         [33.85414, -118.39912, 'TK, Hermosa Beach, California, USA'],
         [33.85910, -118.40110, eighth],
-        [33.86202, -118.39504, 'Kelly Courts, Hermosa Beach, California, USA'],
-        [33.86210, -118.40209, 'Hermosa Beach Pier Courts, Hermosa Beach, California, USA'],
-        [33.88350, -118.41200, 'Manhattan Beach Pier Courts, Manhattan Beach, California, USA'],
+        [33.86202, -118.39504, 'Kelly, Hermosa Beach, California, USA'],
+        [33.86210, -118.40209, 'Hermosa Beach Pier, Hermosa Beach, California, USA'],
+        [33.88350, -118.41200, 'Manhattan Beach Pier, Manhattan Beach, California, USA'],
         [33.89162, -118.41645, 'Marine Ave, Manhattan Beach, California, USA'],
         [33.89302, -118.41695, 'Marine Ave, Manhattan Beach, California, USA']
     ]) {

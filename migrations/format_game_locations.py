@@ -6,12 +6,13 @@ from pathlib import Path
 import re
 import sqlite3
 
-from game_locations import game_location
+from game_locations import game_location, short_court_label
 from location_functions import TABLES
 
 NAME = 'game-location-format-2026-12-24'
 EIGHTH_STREET_RENAME = 'hermosa-eighth-street-2026-12-25'
 EIGHTH_STREET = '8th Street, Hermosa Beach, California, USA'
+SHORT_COURT_LABELS = 'short-court-labels-2026-12-26'
 
 
 def _complete(conn, name=NAME):
@@ -20,7 +21,10 @@ def _complete(conn, name=NAME):
 
 
 def format_history(conn):
-    return _initial_format(conn) + _rename_eighth_street(conn)
+    count = _initial_format(conn)
+    count += _rename_venues(conn, EIGHTH_STREET_RENAME, '8th%',
+                            lambda old: EIGHTH_STREET if game_location(old) == EIGHTH_STREET else old)
+    return count + _rename_venues(conn, SHORT_COURT_LABELS, '%courts%', short_court_label)
 
 
 def _initial_format(conn):
@@ -53,19 +57,20 @@ def _initial_format(conn):
         return count
 
 
-def _rename_eighth_street(conn):
+def _rename_venues(conn, migration, pattern, rename):
     """Update already-formatted histories and remembered venues, across all years."""
-    if _complete(conn, EIGHTH_STREET_RENAME):
+    if _complete(conn, migration):
         return 0
     with conn:
         conn.execute('BEGIN IMMEDIATE')
-        if _complete(conn, EIGHTH_STREET_RENAME):
+        if _complete(conn, migration):
             return 0
         conn.execute('''CREATE TABLE IF NOT EXISTS location_migration_audit (
             migration TEXT, game_key TEXT, before_json TEXT, new_location TEXT,
             PRIMARY KEY (migration, game_key))''')
         count = 0
-        for table in (*TABLES.values(), 'site_users'):
+        reviews = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='location_review_versions'").fetchone()
+        for kind, table in (*TABLES.items(), (None, 'site_users')):
             field = 'last_location' if table == 'site_users' else 'location'
             columns = {r[1] for r in conn.execute(f'PRAGMA table_info({table})')}
             if field not in columns:
@@ -73,19 +78,25 @@ def _rename_eighth_street(conn):
             touch = table != 'site_users' and 'updated_at' in columns
             timestamp = 'updated_at' if touch else 'NULL'
             rows = conn.execute(f"""SELECT rowid, {field}, {timestamp} FROM {table}
-                WHERE trim({field}) LIKE '8th%' AND {field} != ?""", (EIGHTH_STREET,)).fetchall()
+                WHERE trim({field}) LIKE ?""", (pattern,)).fetchall()
             for key, old, modified in rows:
-                if game_location(old) != EIGHTH_STREET:
+                new = rename(old)
+                if new == old:
                     continue
                 before = {field: old}
                 if touch:
                     before['updated_at'] = modified
                 conn.execute('INSERT INTO location_migration_audit VALUES (?,?,?,?)',
-                             (EIGHTH_STREET_RENAME, f'{table}:{key}', json.dumps(before), EIGHTH_STREET))
+                             (migration, f'{table}:{key}', json.dumps(before), new))
                 extra = ", updated_at=datetime('now')" if touch else ''
-                conn.execute(f'UPDATE {table} SET {field}=?{extra} WHERE rowid=?', (EIGHTH_STREET, key))
+                conn.execute(f'UPDATE {table} SET {field}=?{extra} WHERE rowid=?', (new, key))
+                if reviews and kind:
+                    # Only the matching applied value follows the rename. Keep the
+                    # original for undo and never accept a concurrent location edit.
+                    conn.execute("""UPDATE location_review_versions SET applied=?
+                        WHERE kind=? AND game_id=? AND applied=?""", (new, kind, key, old))
                 count += 1
-        conn.execute('INSERT INTO location_migrations VALUES (?)', (EIGHTH_STREET_RENAME,))
+        conn.execute('INSERT INTO location_migrations VALUES (?)', (migration,))
         return count
 
 

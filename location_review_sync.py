@@ -4,7 +4,7 @@ import json
 import time
 from datetime import date
 
-from game_locations import CATALOG
+from game_locations import CATALOG, short_court_label
 import unicodedata
 
 # Public verifier only. The signing key stays in the owner's private Worker.
@@ -46,11 +46,11 @@ def place_choices(conn):
         for (raw,) in conn.execute(f"SELECT DISTINCT location FROM {table} WHERE location IS NOT NULL"):
             label = ' '.join(str(raw).split())
             if allowed_place(label):
-                places.add(label)
+                places.add(short_court_label(label))
     for venue in CATALOG['venues']:
         label = ', '.join([venue['place'], venue['town'], venue['state'], 'USA'])
         if allowed_place(label):
-            places.add(label)
+            places.add(short_court_label(label))
     return sorted(places, key=str.casefold)
 
 
@@ -110,11 +110,12 @@ def apply(conn, obj):
             previous = conn.execute('''SELECT day,original,applied,revision
                 FROM location_review_versions WHERE kind=? AND game_id=?''', (kind, gid)).fetchone()
             original = previous[1] if previous else row[1]
-            if ((original or '') != g['original'] or
+            if (short_court_label(original or '') != short_court_label(g['original']) or
                     previous and (day != previous[0] or row[1] != previous[2] or rev < previous[3])):
                 results.append('changed')
                 continue
             target = g['place'] if g['state'] == 'place' else destination(original, g['state'])
+            target = short_court_label(target)
             if previous and rev == previous[3] and target != previous[2]:
                 results.append('changed')
                 continue
@@ -128,5 +129,5 @@ def apply(conn, obj):
                 (kind,game_id,day,original,applied,revision) VALUES(?,?,?,?,?,?)
                 ON CONFLICT(kind,game_id) DO UPDATE SET applied=excluded.applied, revision=excluded.revision''',
                          (kind, gid, day, original, target, rev))
-            results.append('kept' if target == original else 'applied')
+            results.append('kept' if target == short_court_label(original) else 'applied')
     return results
