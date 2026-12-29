@@ -9,6 +9,7 @@
             {% endif %}
             <h1>{{ headline }}</h1>
             <nav class="recap-jumps" aria-label="Jump to recap results">
+                {% if tournament %}<a href="#tournament-results">Tournament</a>{% endif %}
                 <a href="#player-stats">{{ players }} player{{ 's' if players != 1 }}</a>
                 <a href="#games">{{ game_count }} game{{ 's' if game_count != 1 }}</a>
                 {% if has_season %}<a href="#season-stats">Season stats</a>{% endif %}
@@ -17,6 +18,7 @@
         {% if hero %}{{ hero|safe }}{% endif %}
         {{ summary|safe }}
     </div>
+    {% if tournament %}{{ tournament|safe }}{% endif %}
     <div class="recap-results">
         <section id="player-stats" aria-labelledby="recap-player-title">
             <h2 id="recap-player-title">Player stats</h2>

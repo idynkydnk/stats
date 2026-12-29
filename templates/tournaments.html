@@ -1,52 +1,36 @@
 {% extends base_template %}
 {% block title %}Tournaments{% endblock %}
-{% block extra_css %}
-<style>
-.sr-tournaments-table { width: 100%; border-collapse: collapse; }
-.sr-tournaments-table th, .sr-tournaments-table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--sr-line); }
-.sr-tournaments-table th { color: var(--sr-muted); font-size: 12px; text-transform: uppercase; }
-.sr-tournaments-table td { font-size: 14px; color: var(--sr-text); }
-.sr-tournaments-table a { color: var(--sr-accent); text-decoration: none; }
-.sr-tournaments-table a:hover { text-decoration: underline; }
-.sr-tournaments-empty { color: var(--sr-muted); padding: 24px; text-align: center; }
-</style>
-{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/tournaments.css') }}">{% endblock %}
 {% block content %}
 <header class="sr-header sr-header-compact">
     <h1 class="sr-title">Tournaments</h1>
     <div class="sr-header-actions">
-        <a href="{{ url_for('index') }}" class="sr-link-btn"><i class="fas fa-arrow-left"></i> Stats</a>
-        <a href="{{ url_for('add_tournament') }}" class="sr-link-btn sr-link-btn-accent"><i class="fas fa-plus"></i> Add Tournament</a>
-        {% set header_custom_nav = true %}
+        {% set header_back_url = url_for('index') %}
         {% include 'partials/page_header_actions.html' %}
     </div>
 </header>
-<div class="sr-card" style="margin-top: 16px;">
-    {% if tournaments %}
-    <table class="sr-tournaments-table">
-        <thead>
-            <tr>
-                <th>Date</th>
-                <th>Place</th>
-                <th>Team</th>
-                <th>Location</th>
-                <th>Tournament</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for t in tournaments %}
-            <tr>
-                <td>{{ t[1] }}</td>
-                <td>{{ t[2] }}</td>
-                <td>{{ t[3] }}</td>
-                <td>{{ t[4] }}</td>
-                <td>{{ t[5] }}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    {% else %}
-    <p class="sr-tournaments-empty">No tournaments yet. <a href="{{ url_for('add_tournament') }}">Add one</a>.</p>
+<main class="tour">
+    <section class="tour-banner">
+        <small>Beach doubles · 2 nets</small>
+        <h2>Partner draft</h2>
+        <p>Eight players rotate through three pool games, pick partners and play two more for the podium.</p>
+        <a class="tour-primary" href="{{ url_for('tournament_new') }}">Create tournament <span aria-hidden="true">→</span></a>
+    </section>
+    {% if events %}
+    <h2>Your scorecards</h2>
+    <div class="tour-grid">
+        {% for event in events %}
+        <a class="tour-box tour-event" href="{{ url_for('tournament_detail', ident=event.id) }}">
+            <small>{{ event.day }} · {{ 'Complete' if event.played == 10 else (event.played|string ~ ' of 10 played') }}</small>
+            <strong>{{ event.name }} <span aria-hidden="true">→</span></strong>
+            {% if event.location %}<span>{{ event.location }}</span>{% endif %}
+        </a>
+        {% endfor %}
+    </div>
     {% endif %}
-</div>
+    <div class="tour-heading"><h2>Past finishes</h2><a href="{{ url_for('add_tournament') }}">+ Log a finish</a></div>
+    {% for t in tournaments %}
+    <article class="tour-box tour-finish"><small>{{ t[1] }} · {{ t[2] }}</small><strong>{{ t[5] }}</strong><p>{{ t[3] }} · {{ t[4] }}</p></article>
+    {% else %}<p>Log a result here if you only know the final placement.</p>{% endfor %}
+</main>
 {% endblock %}

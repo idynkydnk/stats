@@ -1,0 +1,164 @@
+"""Browser and iPhone entry points for the same private tournament scorecard."""
+from contextlib import closing
+from functools import wraps
+import secrets
+
+from flask import abort, flash, jsonify, redirect, render_template, request, session, url_for
+
+from doubles_division import default_division
+from draft_tournament import BEACH_LINEUP, schedule_text
+from private_accounts import connect_data
+from tournament_store import CardChanged, change_event, create_event, event_list, linked_event, read_card
+
+
+def register_tournaments(app, service):
+    site_path = service._stats_db_path()
+
+    def owner():
+        return session['username']
+
+    def preset():
+        return BEACH_LINEUP if owner().casefold() == 'kyle' else []
+
+    def token():
+        if not session.get('tournament_csrf'):
+            session['tournament_csrf'] = secrets.token_urlsafe(32)
+        return session['tournament_csrf']
+
+    def protected(view):
+        @wraps(view)
+        def wrapped(*args, **kwargs):
+            if not session.get('logged_in') or not session.get('username'):
+                if request.path.startswith('/api/'):
+                    return jsonify(error='Sign in to manage tournaments.'), 401
+                return redirect(url_for('login', next=request.path))
+            # The private account middleware has already validated bearer tokens.
+            if request.method == 'POST' and not request.headers.get('Authorization', '').startswith('Bearer '):
+                csrf = request.headers.get('X-Tournament-CSRF') or request.form.get('csrf_token', '')
+                if not csrf or not secrets.compare_digest(csrf.encode(), token().encode()):
+                    return jsonify(error='Refresh the scorecard before saving.'), 400
+            try:
+                response = app.make_response(view(*args, **kwargs))
+            except ValueError as exc:
+                status = 409 if isinstance(exc, CardChanged) else 400
+                if request.path.startswith('/api/') or request.headers.get('X-Scorecard'):
+                    return jsonify(error=str(exc)), status
+                if request.method == 'GET':
+                    abort(409, description=str(exc))
+                flash(str(exc), 'error')
+                return redirect(request.path)
+            response.headers['Cache-Control'] = 'private, no-store'
+            return response
+        return wrapped
+
+    def body():
+        if request.is_json:
+            values = request.get_json(silent=True)
+            if not isinstance(values, dict):
+                raise ValueError('Enter tournament details.')
+            return values
+        return dict(request.form, players=request.form.getlist('players'))
+
+    def create():
+        with closing(connect_data(site_path)) as conn, conn:
+            return create_event(conn, owner(), body())
+
+    def card_for(ident):
+        with closing(connect_data(site_path)) as conn, conn:
+            if request.method == 'POST':
+                card, change = change_event(conn, owner(), ident, body())
+            else:
+                conn.execute('BEGIN')
+                card, change = read_card(conn, owner(), ident), None
+        if not card:
+            abort(404)
+        if change:
+            action, game_id, removed_players = change
+            service.clear_stats_cache()
+            service.log_activity(f'{action} tournament game', target='doubles_game', target_id=game_id,
+                                 summary=f"{card['name']} · {card['day']}")
+            try:
+                if removed_players:
+                    from stat_functions import recompute_players_after_delete
+                    from ios_api import record_deletion
+                    recompute_players_after_delete(removed_players)
+                    record_deletion('doubles_game', game_id)
+                else:
+                    service._remember_game_location(card['location'])
+                service.update_kobs()
+            except Exception:
+                app.logger.exception('Could not refresh derived game data after tournament save')
+        card['schedule'] = schedule_text(card)
+        return card
+
+    @app.route('/api/tournaments/draft', methods=['GET', 'POST'])
+    @protected
+    def api_tournament_events():
+        if request.method == 'POST':
+            card = create()
+            return jsonify(dict(card, schedule=schedule_text(card))), 201
+        with closing(connect_data(site_path)) as conn:
+            return jsonify(events=event_list(conn, owner()), preset=preset())
+
+    @app.route('/api/tournaments/draft/<ident>', methods=['GET', 'POST'])
+    @protected
+    def api_tournament_card(ident):
+        return jsonify(card_for(ident))
+
+    @app.route('/tournaments/new/', methods=['GET', 'POST'])
+    @protected
+    def tournament_new():
+        values = {}
+        if request.method == 'GET' and request.args.get('repeat'):
+            previous = card_for(request.args['repeat'])
+            values = {k: previous[k] for k in ('name', 'location', 'buy_in', 'division', 'players')}
+        if request.method == 'POST':
+            try:
+                return redirect(url_for('tournament_detail', ident=create()['id']))
+            except ValueError as exc:
+                flash(str(exc), 'error')
+                values = body()
+        players = service.entry_player_names(
+            site_path, service.all_players_ordered_for_doubles(current_username=owner()),
+            owner(), service.is_admin(owner()))
+        return render_template('tournament_new.html', values=values, preset=preset(),
+                               roster=players, day=service.stats_today().isoformat(),
+                               division=default_division(owner()), csrf=token(),
+                               **service._game_location_form_context())
+
+    @app.route('/tournaments/<ident>/', methods=['GET', 'POST'])
+    @protected
+    def tournament_detail(ident):
+        card = card_for(ident)
+        if request.headers.get('X-Scorecard'):
+            return render_template('partials/tournament_card.html', card=card, csrf=token())
+        if request.method == 'POST':
+            return redirect(url_for('tournament_detail', ident=ident))
+        return render_template('tournament_detail.html', card=card, csrf=token())
+
+    @app.before_request
+    def edit_linked_game_on_card():
+        # Generic doubles editors can change partners, delete earlier rounds,
+        # or reverse a semifinal while its placement games are still recorded.
+        if request.endpoint not in {'update', 'delete_game', 'api_doubles_update', 'api_doubles_delete',
+                                    'api_delete_games'} or not session.get('logged_in'):
+            return
+        if request.endpoint == 'api_delete_games':
+            data = request.get_json(silent=True) or {}
+            if data.get('game_type', 'doubles') != 'doubles':
+                return
+            ids = data.get('game_ids', [])
+        else:
+            ids = [request.view_args.get('game_id', request.view_args.get('id'))]
+        with closing(connect_data(site_path)) as conn:
+            for game_id in ids:
+                ident = linked_event(conn, game_id)
+                if not ident:
+                    continue
+                message = 'Edit or clear this game in Tournaments so the playoff bracket stays correct.'
+                if request.path.startswith('/api/'):
+                    return jsonify(error=message), 409
+                flash(message)
+                if conn.execute('SELECT 1 FROM draft_events WHERE id=? AND owner=?', (ident, owner())).fetchone():
+                    return redirect(url_for('tournament_detail', ident=ident, _anchor=f'game-{game_id}'))
+                return redirect(url_for('tournaments'))

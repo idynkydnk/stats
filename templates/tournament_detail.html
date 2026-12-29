@@ -1,0 +1,15 @@
+{% extends base_template %}
+{% block title %}{{ card.name }} · Tournaments{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/tournaments.css') }}">{% endblock %}
+{% block content %}
+<header class="sr-header sr-header-compact">
+    <h1 class="sr-title">Scorecard</h1>
+    <div class="sr-header-actions">
+        {% set header_back_url = url_for('tournaments') %}
+        {% set header_back_label = 'Tournaments' %}
+        {% include 'partials/page_header_actions.html' %}
+    </div>
+</header>
+<main class="tour" id="tour-live">{% include 'partials/tournament_card.html' %}</main>
+{% endblock %}
+{% block extra_js %}<script src="{{ url_for('static', filename='js/tournaments.js') }}" defer></script>{% endblock %}

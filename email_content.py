@@ -21,6 +21,7 @@ from flask import current_app
 
 from other_functions import set_cur
 from recap_writing import game_context, selected_standings
+from tournament_recap import TournamentStats, selected_tournament, tournament_facts
 
 SITE_BASE_URL = os.environ.get('SITE_BASE_URL', 'https://idynkydnk.pythonanywhere.com')
 EMAIL_PLACEHOLDER = '{{EMAIL_PLACEHOLDER}}'
@@ -384,7 +385,7 @@ def _recap_character_context(players):
     return 'Optional player background (traits only, never game events)\n' + '\n'.join(lines) if lines else ''
 
 
-def _build_recap_prompt(style_instructions, context):
+def _build_recap_prompt(style_instructions, context, tournament=False):
     notes = recap_writer_notes(style_instructions)
     voice = DEFAULT_RECAP_STYLE_INSTRUCTIONS
     if notes:
@@ -393,6 +394,8 @@ def _build_recap_prompt(style_instructions, context):
 
 Writer's notes (honor the requested tone and focus)
 {notes}"""
+    if tournament:
+        voice += """\n\nTell the tournament story. Connect the two pools to a consequential partner pick, then follow that pair through the semifinals and placement games. Cover the champions and third place. The championship game alone decides the title. Starting seeds are private. Never infer them or invent reasons for picks."""
     return f"""{voice}
 
 Writing and fact checking
@@ -440,12 +443,14 @@ def _parse_recap_headline_and_summary(text):
 
 
 def write_game_recap(game_type, games, stats, first_date, prompt_style='default',
-                     custom_prompt='', image_details='', game_name_label=''):
+                     custom_prompt='', image_details='', game_name_label='', tournament=None):
     """Use one writing path for published recaps, remakes and the daily summary."""
     players = [row[0] for row in stats if row[0]]
     safe_names = _recap_name_replacer(players)
-    leaders = _recap_winner_names(stats, game_type)
+    leaders = [] if tournament else _recap_winner_names(stats, game_type)
     context = safe_names(game_context(game_type, games, leaders))
+    if tournament:
+        context += '\n\n' + safe_names(tournament_facts(tournament))
     # Keep the full picture request for the illustrator, outside the writing brief.
     visual_source = safe_names('\n\n'.join(part for part in (
         custom_prompt if _normalize_prompt_style(prompt_style) == 'combined' else '',
@@ -462,7 +467,7 @@ def write_game_recap(game_type, games, stats, first_date, prompt_style='default'
     traits = _recap_character_context(players)
     if traits:
         context += '\n\n' + safe_names(traits)
-    prompt = _build_recap_prompt(style, context)
+    prompt = _build_recap_prompt(style, context, tournament=bool(tournament))
     headline, summary = _parse_recap_headline_and_summary(safe_names(generate_ai_text(prompt)))
     if not summary:
         raise ValueError('The writer returned an empty recap. Please try again.')
@@ -1675,6 +1680,8 @@ def _recap_winner_names(player_stats, game_type):
         from other_functions import other_session_rank
         return _session_beach_royalty_names(player_stats, rank_key=other_session_rank)
     if game_type == 'doubles':
+        if isinstance(player_stats, TournamentStats):
+            return player_stats.champions
         rated_rows = [row for row in player_stats or [] if row and len(row) > 5]
         return _session_beach_royalty_names(rated_rows)
     return []
@@ -2065,7 +2072,9 @@ def session_stats_for_illustration(game_type, games):
         return []
     if game_type == 'doubles':
         from stat_functions import calculate_stats_from_games
-        return calculate_stats_from_games(games)
+        rows = calculate_stats_from_games(games)
+        card = selected_tournament(games)
+        return TournamentStats(rows, card) if card else rows
 
     if game_type == 'other':
         from other_functions import _other_stats_with_differential
@@ -4540,10 +4549,14 @@ def _recap_article(container, headline):
     season = container.select_one('.recap-season')
     if season:
         season['id'] = 'season-stats'
+    tournament = container.select_one('#tournament-results')
+    if tournament:
+        tournament.extract()
     return current_app.jinja_env.get_template('partials/recap_article.html').render(
         headline=headline, label=label, date=date, hero=hero, summary=summary,
         stats=stats, games=games, players=len(stats.select('tbody tr')),
         game_count=len(games.select('tbody tr')), has_season=bool(season),
+        tournament=tournament,
         remaining=container.decode_contents(),
     )
 
@@ -4791,11 +4804,13 @@ def _recap_summary_html(summary):
     return html.escape(summary or '', quote=False).replace('\n', '<br>')
 
 
-def create_doubles_email_html(summary, stats, games, date_obj, hero_image_url=None):
+def create_doubles_email_html(summary, stats, games, date_obj, hero_image_url=None, tournament=None):
     summary_html = _recap_summary_html(summary)
     formatted_date = date_obj.strftime('%m/%d/%Y')
     hero_styles = _email_hero_styles() if hero_image_url else ''
     hero_block = _email_hero_html(hero_image_url)
+    tournament_block = (current_app.jinja_env.get_template('partials/recap_tournament.html').render(card=tournament)
+                        if tournament else '')
 
     html_body = f"""
             <html>
@@ -4951,6 +4966,7 @@ def create_doubles_email_html(summary, stats, games, date_obj, hero_image_url=No
                         </div>
                     </div>
                     
+                    {tournament_block}
                     <div class="card">
                         <h2>Player Stats</h2>
                         <table class="stats-table">
@@ -4995,13 +5011,13 @@ def create_doubles_email_html(summary, stats, games, date_obj, hero_image_url=No
                                 </tr>
                 """
 
-    html_body += """
+    html_body += f"""
                             </tbody>
                         </table>
                     </div>
                     
                     <div class="card">
-                        <h2>Games (""" + str(len(games)) + """)</h2>
+                        <h2>Games ({len(games)})</h2>
                         <div class="games-table-wrap">
                         <table class="games-table">
                             <colgroup>
@@ -5013,7 +5029,7 @@ def create_doubles_email_html(summary, stats, games, date_obj, hero_image_url=No
                             </colgroup>
                             <thead>
                                 <tr>
-                                    <th>Time</th>
+                                    <th>{"Round" if tournament else "Time"}</th>
                                     <th>Winners</th>
                                     <th></th>
                                     <th>Losers</th>
@@ -5023,9 +5039,12 @@ def create_doubles_email_html(summary, stats, games, date_obj, hero_image_url=No
                             <tbody>
             """
 
+    stages = {g['game_id']: g for g in tournament['games']} if tournament else {}
     for game in games:
         time_display = _email_game_time_cell(game)
-
+        if game[0] in stages:
+            match = stages[game[0]]
+            time_display = f"R{match['round']} · Net {match['net']}<br>{html.escape(match['title'])}"
         winner1 = player_name_link_html('doubles', stats_year, game[2]) if game[2] else ""
         winner2 = player_name_link_html('doubles', stats_year, game[3]) if game[3] else ""
         loser1 = player_name_link_html('doubles', stats_year, game[5]) if game[5] else ""
@@ -5090,6 +5109,12 @@ def build_doubles_email_payload(
     if not raw_games:
         raise ValueError('None of the selected games were found.')
     
+    tournament = selected_tournament(raw_games, cur.connection)
+    if tournament:
+        # Entering net 2 first or scoring the bronze game last must not
+        # change the chronology of the writer’s brief.
+        order = {g['game_id']: i for i, g in enumerate(tournament['games'])}
+        raw_games.sort(key=lambda game: order[game[0]], reverse=True)
     games = convert_ampm(raw_games)
     summary_location = _summary_location_from_rows(raw_games, game_columns)
     stats = calculate_stats_from_games(raw_games)
@@ -5103,7 +5128,7 @@ def build_doubles_email_payload(
     
     recap, visual_source = write_game_recap(
         'doubles', games, stats, raw_games[-1][1],
-        prompt_style, custom_prompt, image_details,
+        prompt_style, custom_prompt, image_details, tournament=tournament,
     )
     date_obj, summary = recap['date_obj'], recap['summary']
 
@@ -5139,15 +5164,17 @@ def build_doubles_email_payload(
             image_details=recap['image_details'],
             visual_source=visual_source,
             selected_players=illustration_players,
-            player_stats=stats,
+            player_stats=TournamentStats(stats, tournament) if tournament else stats,
             location=summary_location,
             weather_games=[dict(zip(game_columns, row)) for row in raw_games],
         )
     )
     html_body = create_doubles_email_html(
-        summary, stats, games, date_obj, hero_image_url=hero_image_url,
+        summary, stats, games, date_obj, hero_image_url=hero_image_url, tournament=tournament,
     )
     plain_text_body = create_doubles_email_plain_text(summary, stats, games, date_obj)
+    if tournament:
+        plain_text_body += '\n\n' + tournament_facts(tournament)
 
     return {
         **recap,

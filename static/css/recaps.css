@@ -519,3 +519,21 @@ body, body.sr-page {
     .recap-logo { font-size: 20px; }
     #recap-copy-btn i { display: none; }
 }
+
+/* Saved tournament panels also work as a single column in email and the app. */
+#tournament-results { max-width: 960px; scroll-margin-top: 24px; }
+@media (min-width: 820px) {
+    #tournament-results {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0 24px;
+        padding: 28px !important;
+    }
+    #tournament-results .tournament-pools {
+        grid-column: 2;
+        grid-row: 1 / 3;
+        margin-top: 0 !important;
+        align-content: center;
+    }
+    #tournament-results .tournament-bracket { grid-column: 1; }
+}

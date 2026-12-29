@@ -1,0 +1,126 @@
+{% macro fields() %}
+<input type="hidden" name="csrf_token" value="{{ csrf }}">
+<input type="hidden" name="version" value="{{ card.version }}">
+{% endmacro %}
+
+{% macro stats(title, rows, draft=false) %}
+<article class="tour-box">
+    <h3>{{ title }}</h3>
+    <div class="tour-scroll"><table>
+        <thead><tr>{% if draft %}<th>#</th>{% endif %}<th>Player</th>{% if draft %}<th>Pool</th>{% endif %}<th>W</th><th>L</th><th>Pts</th><th>+/−</th></tr></thead>
+        <tbody>{% for row in rows %}
+        <tr>{% if draft %}<td>{{ loop.index if card.ready else '–' }}</td>{% endif %}
+            <th scope="row">{{ row.name }}{% if draft and row.drawn %} *{% endif %}</th>
+            {% if draft %}<td>{{ row.pool }}</td>{% endif %}<td>{{ row.wins }}</td><td>{{ row.losses }}</td>
+            <td>{{ row.plus }}–{{ row.against }}</td><td class="{{ 'tour-won' if row.diff > 0 }}">{{ '%+d'|format(row.diff) if row.diff else 0 }}</td>
+        </tr>
+        {% endfor %}</tbody>
+    </table></div>
+    {% if draft and rows|selectattr('drawn')|list %}<p>* A saved random draw broke the tie.</p>{% endif %}
+</article>
+{% endmacro %}
+
+{% macro matches(games) %}
+<div class="tour-grid">
+{% for g in games %}
+<article class="tour-box" id="match-{{ g.key }}" data-pairing='{{ [g.left, g.right, g.game_id]|tojson }}'>
+    <small {% if g.game_id %}id="game-{{ g.game_id }}"{% endif %}>Round {{ g.round }} · Net {{ g.net }} · {{ g.title }}</small>
+    {% if g.game_id %}
+    {% for side, score in [(g.left, g.a), (g.right, g.b)] %}
+    <div class="tour-line {{ 'tour-won' if g.winner == side }}"><strong>{{ side|join(' & ') }}</strong><b>{{ score }}</b></div>
+    {% endfor %}
+    {% if g.comment %}<p>{{ g.comment }}</p>{% endif %}
+    <details><summary>Edit score</summary>
+    {% endif %}
+    <form method="post" data-change>
+        {{ fields() }}<input type="hidden" name="key" value="{{ g.key }}">
+        {% for side, score, field in [(g.left, g.a, 'a'), (g.right, g.b, 'b')] %}
+        <label class="tour-line">{{ side|join(' & ') }}
+            <input name="{{ field }}" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{1,2}" maxlength="2" required placeholder="–" value="{{ score if score is not none else '' }}">
+        </label>
+        {% endfor %}
+        <input name="comment" type="text" aria-label="Game comment" placeholder="Comment (optional)" maxlength="2000" value="{{ g.comment }}">
+        <div class="tour-actions">
+            <button class="tour-primary" name="action" value="score">{{ 'Save changes' if g.game_id else 'Save score' }}</button>
+            {% if g.game_id %}<button class="tour-clear" type="submit" name="action" value="clear" formnovalidate>Clear score</button>{% endif %}
+        </div>
+    </form>
+    {% if g.game_id %}</details>{% endif %}
+</article>
+{% endfor %}
+</div>
+{% endmacro %}
+
+<section class="tour-banner">
+    <small>{{ card.day }} · {{ card.stage }} · {{ card.played }}/10</small>
+    <h2>{{ card.name }}</h2>
+    {% if card.location %}<p>{{ card.location }}</p>{% endif %}
+    <p>8 players · 2 nets · 5 games each · All to 21</p>
+    {% if card.pot %}<p>${{ card.buy_in }} buy-in · ${{ card.pot }} pot · ${{ card.prize }} per winner</p>{% endif %}
+    <progress max="10" value="{{ card.played }}" aria-label="Games played"></progress>
+    {% if card.champions %}<strong>🏆 {{ card.champions|join(' & ') }}{% if card.prize %} · ${{ card.prize }} each{% endif %}</strong>{% endif %}
+</section>
+<nav class="tour-actions" aria-label="Tournament">
+    <a href="#pools">Pools</a><a href="#draft">Draft</a><a href="#playoffs">Playoffs</a><a href="#totals">Stats</a>
+    <button type="button" data-share>Copy schedule</button>
+    <textarea hidden id="tour-schedule" aria-label="Schedule and results" readonly>{{ card.schedule }}</textarea>
+</nav>
+{% if card.complete %}
+<form action="{{ url_for('select_ai_prompt') }}" method="post" class="tour-box">
+    <input type="hidden" name="game_type" value="doubles">
+    {% for g in card.games %}<input type="hidden" name="game_ids" value="{{ g.game_id }}">{% endfor %}
+    <h3>Tournament recap</h3>
+    <p>All ten games, the draft, the road to the title and third place. Review the players before publishing.</p>
+    <button class="tour-primary">Create AI recap</button>
+</form>
+{% endif %}
+<h2 id="pools">Pool play · to 21</h2>
+<p>Rotate partners each round. Saving a score adds one game to doubles stats.</p>
+{% if not card.complete %}<div class="tour-grid">{% for p in card.pools %}{{ stats('Net ' ~ p.net ~ ' · Pool ' ~ p.name, p.stats) }}{% endfor %}</div>{% endif %}
+{{ matches(card.games[:6]) }}
+{{ stats(('Revised pool results' if card.revised else 'Draft order') if card.ready else 'Live pool results', card.order, true) }}
+<h2 id="draft">Partner draft</h2>
+<p>Most wins picks first. Point differential breaks ties, then a random draw. The highest remaining player picks anyone from either pool.</p>
+{% if not card.ready %}<p>Finish all six pool games to unlock the draft.</p>
+{% elif card.revised %}<p>Pool scores changed after the draft. Playoff partners stay as drafted.</p>
+{% elif not card.locked %}<p>The final two pair up automatically. Changing a pick clears later picks.</p>{% endif %}
+<div class="tour-grid">
+{% for team in card.draft %}
+<article class="tour-box" id="pick-{{ team.number }}">
+    <small>Team {{ team.number }}{% if team.number == 4 %} · Last pair{% endif %}</small>
+    {% if team.choices %}
+    <form method="post" data-change>
+        {{ fields() }}<input type="hidden" name="number" value="{{ team.number }}">
+        <label>{{ team.captain }} picks
+            <select name="partner" required>
+                <option value="">Choose partner</option>
+                {% for player in team.choices %}<option {% if team.partner == player %}selected{% endif %}>{{ player }}</option>{% endfor %}
+            </select>
+        </label>
+        <button name="action" value="pick" class="tour-primary" {% if team.partner %}data-repick{% endif %}>{{ 'Change pick' if team.partner else 'Save pick' }}</button>
+    </form>
+    {% else %}<strong>{{ team.captain }} &amp; {{ team.partner }}</strong>{% endif %}
+</article>
+{% endfor %}
+</div>
+<h2 id="playoffs">Semifinals · to 21</h2>
+<p>Team 1 plays Team 4. Team 2 plays Team 3. Partners stay together.</p>
+{{ matches(card.games[6:8]) }}
+<h2>Finals · to 21</h2>
+<p>Winners play for the championship. Losing semifinalists play for third.</p>
+{{ matches(card.games[8:]) }}
+<h2 id="totals">Tournament stats</h2>
+{% if card.places %}
+<section class="tour-box tour-places">
+    {% for place in card.places %}<div class="tour-line"><strong>{{ place.rank }} · {{ place.team|join(' & ') }}</strong><small>Team {{ place.number }}</small></div>{% endfor %}
+</section>
+{% endif %}
+<p>Points show scored–allowed. Overall records include pool play and playoffs.</p>
+{% if card.complete %}
+<div class="tour-grid">{% for p in card.pools %}{{ stats('Net ' ~ p.net ~ ' · Pool ' ~ p.name, p.stats) }}{% endfor %}</div>
+{% endif %}
+<div class="tour-grid">{{ stats('Playoffs', card.playoffs) }}{{ stats('Overall', card.overall) }}</div>
+<div class="tour-actions">
+    <a href="{{ url_for('tournament_new', repeat=card.id) }}">Play again with this lineup →</a>
+</div>
+<p>Start a fresh scorecard and draw. These games and results stay saved.</p>

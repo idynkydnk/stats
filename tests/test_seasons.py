@@ -31,7 +31,7 @@ class SeasonTests(unittest.TestCase):
         self.app.jinja_loader = FileSystemLoader(str(Path(__file__).resolve().parents[1] / 'templates'))
         self.app.context_processor(lambda: dict(stats_location_url=lambda **kwargs: '/stub/location'))
         # Render the real base/menu; the test app does not need unrelated implementations.
-        for endpoint in ('index', 'login', 'logout', 'stats_default', 'stats_sources_page', 'player_list',
+        for endpoint in ('index', 'login', 'logout', 'review_2026', 'my_review_2026', 'tournaments', 'stats_default', 'stats_sources_page', 'player_list',
                          'my_ai_recaps', 'my_ai_flyers', 'ai_summary', 'create_flyer'):
             if endpoint not in self.app.view_functions:
                 self.app.add_url_rule('/stub/' + endpoint, endpoint, lambda: '')

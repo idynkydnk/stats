@@ -67,6 +67,39 @@ results across workers too. No iPhone binary update or background job is needed.
 - AI: `POST /api/ai/summary`, `GET /api/ai/jobs/<id>`, `GET /api/flyers`, `POST /api/flyers`, `DELETE /api/flyers/<share_id>`
 - Existing `/api/generate_and_send_ai_summary/`
 
+## Partner draft tournaments
+
+Open Tournaments under Browse on the website or More on iPhone. The signed-in
+organizer can resume a scorecard on either device with an internet connection.
+Sharing the schedule exports text with the latest results. The scorecard stays
+private. The original `/api/tournaments` endpoints still handle past finishes.
+
+- `GET /api/tournaments/draft` returns the account’s events and any preset lineup.
+- `POST /api/tournaments/draft` accepts `name`, `day` (YYYY-MM-DD), `timezone`,
+  `location`, `division`, `buy_in` (whole dollars) and eight distinct `players`.
+  In manual mode the first four play on Net 1 in Pool B, the others on Net 2
+  in Pool A. With `balanced: true`, list players from strongest to weakest.
+  Each pool totals 18 and the server shuffles positions before saving them.
+- `GET /api/tournaments/draft/<id>` returns the scorecard. Use its match keys,
+  teams and available partner choices. Court numbers can switch in the playoffs.
+- `POST /api/tournaments/draft/<id>` requires the current `version` and an
+  `action`. Send `score` with `key`, left score `a`, right score `b` and an optional
+  `comment`. Send `pick` with team `number` and `partner`. Send `clear` with `key`
+  only after confirming removal from doubles stats. The response contains the
+  new scorecard. On HTTP 409, refresh before making another change.
+
+Each score and its match link save together. Editing a match updates the
+original doubles game. If a pool correction changes draft order, picks reset
+until the first semifinal is recorded. From then on, the actual teams remain
+together. Clear placement results before reversing a semifinal winner.
+
+All six pool games must finish before the draft. Wins, then point differential,
+then a saved random draw determine the order across pools. Three partner picks
+leave the fourth pair. After both semifinals and both placement games, the
+regular AI recap flow accepts the ten doubles game IDs. The recap includes
+the tournament only when the full selection matches the creator’s scorecard.
+Published results are a snapshot. Remake the summary after score corrections.
+
 ## Admin (Bearer + is_admin)
 
 - `GET /api/admin/overview`

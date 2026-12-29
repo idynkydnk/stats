@@ -1,0 +1,50 @@
+{% extends base_template %}
+{% block title %}Create tournament{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/tournaments.css') }}">{% endblock %}
+{% block content %}
+<header class="sr-header sr-header-compact">
+    <h1 class="sr-title">Create tournament</h1>
+    <div class="sr-header-actions">
+        {% set header_back_url = url_for('tournaments') %}
+        {% set header_back_label = 'Tournaments' %}
+        {% include 'partials/page_header_actions.html' %}
+    </div>
+</header>
+<form class="tour" id="tour-new" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <input type="hidden" name="timezone" value="{{ session.get('timezone') or '' }}">
+    <section class="tour-box">
+        <small>Partner draft · 5 rounds · Games to 21</small>
+        <div class="tour-grid">
+            <label>Tournament name<input name="name" maxlength="80" required value="{{ values.get('name', 'Beach doubles') }}"></label>
+            <label>Date<input name="day" type="date" required value="{{ values.get('day', day) }}"></label>
+            <label>Location<input name="location" list="tour-locations" maxlength="200" placeholder="Choose or type a court" value="{{ values.get('location', '') }}"></label>
+            <label>Division<select name="division">
+                <option value="open">Men’s Doubles</option>
+                <option value="women" {% if values.get('division', division) == 'women' %}selected{% endif %}>Women’s Doubles</option>
+            </select></label>
+            <label>Buy-in per player ($)<input name="buy_in" required type="number" inputmode="numeric" min="0" max="9999" value="{{ values.get('buy_in', 20) }}"></label>
+            <p id="tour-pot" aria-live="polite">The winning pair splits the pot. Enter 0 to play for fun.</p>
+        </div>
+    </section>
+    <div class="tour-heading"><h2>Players</h2><button type="button" data-clear-lineup>Clear names</button></div>
+    <label class="tour-check"><input type="checkbox" name="balanced" {% if values.get('balanced') %}checked{% endif %}> Balance pools from private rankings</label>
+    <p id="tour-mode">Choose four players per net. Each player partners once with everyone on their net.</p>
+    <div class="tour-grid">
+        {% set lineup = values.get('players', preset) %}
+        {% for net in [1, 2] %}
+        <section class="tour-box">
+            <small data-net="{{ net }}">Net {{ net }} · Pool {{ 'B' if net == 1 else 'A' }}</small>
+            {% for i in range((net-1)*4, net*4) %}
+            <label class="tour-position"><span>{{ i%4+1 }}</span><input name="players" required list="tour-roster" maxlength="80" autocomplete="off" placeholder="Player name" value="{{ lineup[i]|default('') }}"></label>
+            {% endfor %}
+        </section>
+        {% endfor %}
+    </div>
+    <datalist id="tour-roster">{% for player in roster %}<option value="{{ player }}">{% endfor %}</datalist>
+    <datalist id="tour-locations">{% for item in locations %}<option value="{{ item }}">{% endfor %}</datalist>
+    <p>Check the names before starting. Each saved score counts in regular doubles stats.</p>
+    <button class="tour-primary" type="submit">Create scorecard</button>
+</form>
+{% endblock %}
+{% block extra_js %}<script src="{{ url_for('static', filename='js/tournaments.js') }}" defer></script>{% endblock %}

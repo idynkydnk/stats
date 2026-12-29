@@ -1636,6 +1636,8 @@ def rename_player_roster(old_name, new_name):
         return False
     try:
         cur = conn.cursor()
+        from tournament_store import rename_player
+        rename_player(conn, old_name, new_name)
         old_id = _player_id_for_name(cur, old_name)
         cur.execute('SELECT id FROM players WHERE full_name = ?', (new_name,))
         new_row = cur.fetchone()
@@ -1784,6 +1786,8 @@ def update_player_info(
 
     # If name has changed, update it across all game tables
     if old_name and old_name != full_name:
+        from tournament_store import rename_player
+        rename_player(conn, old_name, full_name)
         # Update doubles games
         cur.execute("UPDATE games SET winner1 = ? WHERE winner1 = ?", (full_name, old_name))
         cur.execute("UPDATE games SET winner2 = ? WHERE winner2 = ?", (full_name, old_name))

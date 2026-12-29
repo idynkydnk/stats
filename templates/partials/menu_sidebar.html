@@ -35,6 +35,7 @@
     <li><a href="{{ url_for('review_2026') }}"><i class="fas fa-sun"></i> 2026 in Review</a></li>
     <li><a href="{{ url_for('seasons_list') }}"><i class="fas fa-calendar-day"></i> Seasons</a></li>
     {% if session.logged_in %}
+    <li><a href="{{ url_for('tournaments') }}"><i class="fas fa-volleyball-ball"></i> Tournaments</a></li>
     <li><a href="{{ url_for('player_list') }}"><i class="fas fa-users"></i> Players</a></li>
     {% endif %}
     <li><a href="{{ url_for('my_ai_recaps') }}"><i class="fas fa-share-alt"></i> AI Recaps</a></li>

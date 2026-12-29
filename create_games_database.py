@@ -38,7 +38,7 @@ def create_table(conn, create_table_sql):
     except Error as e:
         print(e)
 
-def create_game(conn, game):
+def create_game(conn, game, *, division=None, commit=True):
     from game_entry_ownership import ensure_game_entry_owner
     ensure_game_entry_owner(conn, 'games')
     from doubles_division import ensure_division_column, entry_division
@@ -59,7 +59,7 @@ def create_game(conn, game):
         ('updated_by', game[10] if len(game) > 10 else None),
         ('entered_by', game[10] if len(game) > 10 else None),
         ('location', game_location(game[11]) if len(game) > 11 else ''),
-        ('division', entry_division(game[10] if len(game) > 10 else None)),
+        ('division', division or entry_division(game[10] if len(game) > 10 else None)),
     ]
     field_values = [
         (name, canonical_player_name(value) if name in {'loser1', 'loser2'} else value)
@@ -73,7 +73,8 @@ def create_game(conn, game):
         cur.execute(f'INSERT INTO games({names}) VALUES({placeholders})',
                     tuple(value for _, value in insert_fields))
         return cur.lastrowid
-    new_id = commit_insert(conn, 'doubles', insert)
+    # A scorecard owns the transaction that also records the game-to-match link.
+    new_id = commit_insert(conn, 'doubles', insert) if commit else insert()
     _update_player_last_played(conn, game[0], game[1], game[2], game[4], game[5])
     return new_id
 

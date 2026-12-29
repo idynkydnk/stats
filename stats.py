@@ -5823,10 +5823,11 @@ def _ensure_tournaments_table(conn):
 @app.route('/tournaments/')
 @login_required
 def tournaments():
-    """Tournaments list page (Kyle-only in menu; any logged-in user can open URL)."""
-    conn = sqlite3.connect(_stats_db_path())
+    from tournament_store import event_list
+    conn = sqlite3.connect(_api_get_db())
     cur = conn.cursor()
     try:
+        events = event_list(conn, session['username'])
         _ensure_tournaments_table(conn)
         cur.execute('''
             SELECT id, tournament_date, place, team, location, tournament_name
@@ -5838,7 +5839,8 @@ def tournaments():
         rows = []
     finally:
         conn.close()
-    return render_template('tournaments.html', tournaments=rows)
+    return make_response(render_template('tournaments.html', tournaments=rows, events=events),
+                         {'Cache-Control': 'private, no-store'})
 
 @app.route('/add_tournament/', methods=('GET', 'POST'))
 @login_required
@@ -5851,7 +5853,7 @@ def add_tournament():
         location = request.form.get('location', '').strip()
         tournament_name = request.form.get('tournament_name', '').strip()
         if tournament_date and place and team and location and tournament_name:
-            conn = sqlite3.connect(_stats_db_path())
+            conn = sqlite3.connect(_api_get_db())
             cur = conn.cursor()
             try:
                 _ensure_tournaments_table(conn)
@@ -7692,6 +7694,8 @@ from private_accounts import register_private_accounts
 register_private_accounts(app, __import__(__name__))
 from content_safety import register_content_safety
 register_content_safety(app, __import__(__name__))
+from tournament_routes import register_tournaments
+register_tournaments(app, __import__(__name__))
 from seasons import register_seasons
 register_seasons(app, __import__(__name__))
 from policy_pages import register_policy_pages
