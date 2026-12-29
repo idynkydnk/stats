@@ -178,7 +178,6 @@ textarea { resize: vertical; min-height: 60px; }
                 </div>
             </form>
         </div>
-        {% if not tournament %}
         <div class="sr-card" id="add-game-todays-stats-card" style="margin-top: 30px;">
             <h2 style="font-size: 16px; margin-bottom: 12px;">Today's Stats</h2>
             <div id="add-game-todays-stats-body">
@@ -207,11 +206,14 @@ textarea { resize: vertical; min-height: 60px; }
                 {% endfor %}
                 </tbody>
             </table>
+            {% elif tournament %}
+            <p class="sr-muted">Loading today’s stats…</p>
             {% else %}
             <p id="add-game-no-stats-msg" style="margin:0;font-size:14px;color:var(--sr-muted);">No doubles played today yet.</p>
             {% endif %}
             </div>
         </div>
+        {% if not tournament %}
         <div class="sr-games-section" id="add-game-todays-games-section">
             <div class="sr-games-header" id="add-game-games-header-tools" {% if not games %}style="display:none;"{% endif %}>
                 <span class="sr-games-title">Today's Games</span>
@@ -333,8 +335,10 @@ function escapeHtmlDoubles(s) {
 function doublesPlayerUrl(year, name) {
     return '/player/' + encodeURIComponent(String(year)) + '/' + encodeURIComponent(String(name)) + '/?division={{ doubles_division }}';
 }
+var dashboardRequest = 0;
 function refreshTodaysDoublesDashboard() {
-    return fetch('/api/todays_doubles_dashboard?division={{ doubles_division }}', { credentials: 'same-origin' })
+    var requestNumber = ++dashboardRequest;
+    return fetch('/api/todays_doubles_dashboard?division={{ doubles_division }}', { credentials: 'same-origin', cache: 'no-store' })
         .then(function(r) { return r.ok ? r.json() : Promise.reject(new Error('dashboard')); })
         .then(function(d) {
             var yr = (d && d.year) ? d.year : ADD_GAME_STATS_YEAR;
@@ -343,7 +347,7 @@ function refreshTodaysDoublesDashboard() {
             var headerTools = document.getElementById('add-game-games-header-tools');
             var noGamesMsg = document.getElementById('add-game-no-games-msg');
             var emailBtn = document.getElementById('add-game-ai-email-btn');
-            if (!statsBody || !grid) return;
+            if (!statsBody || requestNumber !== dashboardRequest) return;
             var stats = (d && d.stats) ? d.stats : [];
             if (stats.length) {
                 var stHtml = '<table class="sr-stats-table" data-default-sort="rating" data-default-dir="desc"><thead><tr>' +
@@ -368,6 +372,7 @@ function refreshTodaysDoublesDashboard() {
             } else {
                 statsBody.innerHTML = '<p id="add-game-no-stats-msg" style="margin:0;font-size:14px;color:var(--sr-muted);">No doubles played today yet.</p>';
             }
+            if (!grid) return;
             var games = (d && d.games) ? d.games : [];
             if (headerTools) headerTools.style.display = games.length ? 'flex' : 'none';
             if (noGamesMsg) noGamesMsg.style.display = games.length ? 'none' : 'block';
@@ -581,6 +586,7 @@ document.getElementById('add-game-form').addEventListener('submit', async functi
         clearAddGameForm();
         if (tournamentEntry) {
             tournamentEntry.saved(result);
+            refreshTodaysDoublesDashboard().catch(function() {});
             return;
         }
         lastGamePlayers = priorityNames;
@@ -598,6 +604,9 @@ document.getElementById('add-game-form').addEventListener('submit', async functi
 });
 document.addEventListener('DOMContentLoaded', function() {
     if (!tournamentEntry) refreshDoublesPlayersFromServer();
+    else refreshTodaysDoublesDashboard().catch(function() {
+        if (dashboardRequest === 1) document.getElementById('add-game-todays-stats-body').textContent = 'Could not load today’s stats.';
+    });
     setTimeout(function() { var w1 = document.getElementById('winner1'); var popup = document.getElementById('saved-game-popup'); if (w1 && !(popup && popup.open)) w1.focus(); }, 100);
 });
 function toggleAllGames() {

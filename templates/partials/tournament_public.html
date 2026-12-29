@@ -1,0 +1,62 @@
+{% from 'partials/tournament_results.html' import stats, scores, banner, playoffs with context %}
+{% macro matches(games) %}
+<div class="tour-grid">
+    {% for game in games %}
+    <article class="tour-box">
+        <small>Round {{ game.round }} · Net {{ game.net }} · {{ game.title }}</small>
+        {% if game.a is not none %}
+            {{ scores(game) }}
+        {% else %}
+            <strong>{{ game.left|join(' & ') }}</strong>
+            <p>vs</p>
+            <strong>{{ game.right|join(' & ') }}</strong>
+        {% endif %}
+    </article>
+    {% endfor %}
+</div>
+{% endmacro %}
+{{ banner() }}
+<nav class="tour-actions" aria-label="Tournament">
+    <a href="#pools">Pools</a><a href="#draft">Draft</a><a href="#playoffs">Playoffs</a><a href="#totals">Stats</a>
+</nav>
+
+
+{% macro pool_play() %}
+<h2 id="pools">Pool play</h2>
+<div class="tour-grid">
+    {% for p in card.pools %}{{ stats('Net ' ~ p.net ~ ' · Pool ' ~ p.name, p.stats) }}{% endfor %}
+</div>
+{{ matches(card.games[:6]) }}
+{{ stats(('Revised pool results' if card.revised else 'Draft order') if card.ready else 'Live pool results', card.order, true) }}
+{% endmacro %}
+
+{% macro draft() %}
+<h2 id="draft">Partner draft</h2>
+{% if not card.ready %}<p>After pool play, players pick in order of wins, then point differential. A random draw breaks any remaining ties.</p>
+{% elif card.revised %}<p>Pool scores changed after the draft. Playoff partners stay as drafted.</p>{% endif %}
+<div class="tour-grid">
+    {% for team in card.draft %}
+    <article class="tour-box">
+        <small>Team {{ team.number }}{% if not team.partner %} · Picking next{% endif %}</small>
+        <strong>{{ team.captain }}{% if team.partner %} &amp; {{ team.partner }}{% endif %}</strong>
+    </article>
+    {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro upcoming() %}
+<h2 id="playoffs">Playoffs</h2>
+<p>Semis · Team 1 plays Team 4 and Team 2 plays Team 3. Winners advance to the Finals. The other teams play in the Bronze Medal Match.</p>
+{% endmacro %}
+
+{# Lead with the current stage while keeping every earlier result accessible. #}
+{% if card.games|length > 6 %}
+    {{ playoffs() }}{{ draft() }}{{ pool_play() }}
+{% elif card.ready %}
+    {{ draft() }}{{ pool_play() }}{{ upcoming() }}
+{% else %}
+    {{ pool_play() }}{{ draft() }}{{ upcoming() }}
+{% endif %}
+<h2 id="totals">Tournament stats</h2>
+<p>Points show scored–allowed. Overall records include pool play and playoffs.</p>
+<div class="tour-grid">{{ stats('Playoffs', card.playoffs) }}{{ stats('Overall', card.overall) }}</div>

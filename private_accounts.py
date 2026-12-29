@@ -27,6 +27,7 @@ GOOGLE_IOS_CLIENT_ID = '195048170299-63t84plh4cae8a7r5nk70d8l8hkr3t8p.apps.googl
 PRIVATE_ENDPOINTS = {
     'tournaments', 'add_tournament', 'api_tournaments_list', 'api_tournaments_create',
     'tournament_new', 'tournament_detail', 'tournament_add_game', 'api_tournament_events', 'api_tournament_card',
+    'tournament_public',
     'my_review_2026',
     'seasons_list', 'season_create', 'season_detail', 'season_edit', 'season_delete',
     'season_share', 'season_public', 'season_preview_image', 'api_seasons', 'api_season', 'api_season_share',
@@ -130,14 +131,18 @@ def account_for_user(path, username):
         return dict(row) if row else None
 
 
-def provision_database(site_path, account_id):
-    # Schema only: never copy rows, credentials, photos, or shared game history.
+def private_database_path(site_path, account_id):
     if not re.fullmatch(r'[0-9a-f]{32}', account_id):
         raise ValueError('Invalid account ID')
     root = Path(os.environ.get('STATS_PRIVATE_DATA_DIR') or
                 str(Path(site_path).resolve().parent / 'private_data'))
-    root.mkdir(mode=0o700, parents=True, exist_ok=True)
-    destination = root / (account_id + '.db')
+    return root / (account_id + '.db')
+
+
+def provision_database(site_path, account_id):
+    # Schema only: never copy rows, credentials, photos, or shared game history.
+    destination = private_database_path(site_path, account_id)
+    destination.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     # Existing databases need no schema write lock on ordinary requests.
     if destination.exists():
         return str(destination)

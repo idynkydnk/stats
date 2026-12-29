@@ -134,8 +134,15 @@ def _standings(names, games, draw):
 
 
 def _match(key, rnd, net, title, left, right, saved):
+    if rnd <= 3:
+        label = f'{title} · Round {rnd}'
+    elif rnd == 4:
+        label = f'Semis · {title}'
+    else:
+        label = 'Finals' if key == 'title' else title
     game = dict(key=key, round=rnd, net=net, title=title, left=left, right=right,
-                a=None, b=None, game_id=None, comment='', winner=None, loser=None)
+                heading=f'{label} · Net {net}', a=None, b=None, game_id=None,
+                comment='', winner=None, loser=None)
     if key in saved:
         row = saved[key]
         winners = {row['winner1'], row['winner2']}
@@ -200,7 +207,7 @@ def scorecard(event, saved):
                             ('semi2', 'Teams 2 vs 3', teams[1], teams[2])])
         if all(g['winner'] for g in semis):
             final, third = playoff(5, [('title', 'Championship', *(g['winner'] for g in semis)),
-                                       ('third', 'Third place', *(g['loser'] for g in semis))])
+                                       ('third', 'Bronze Medal Match', *(g['loser'] for g in semis))])
             champions = final['winner'] or []
             for n, game in ((1, final), (3, third)):
                 if game['winner']:
@@ -210,7 +217,8 @@ def scorecard(event, saved):
     if len(saved) != sum(bool(g['game_id']) for g in games):
         raise ValueError('Check the earlier games before continuing the playoffs.')
     stage = ('Pool play' if not ready else 'Partner draft' if len(teams) < 4
-             else 'Semifinals' if len(games) < 10 else 'Finals' if len(saved) < 10 else 'Complete')
+             else 'Semis' if len(games) < 10 else 'Complete' if len(saved) == 10
+             else 'Bronze Medal Match' if champions else 'Finals')
     result = {k: event[k] for k in ('id', 'name', 'day', 'location', 'buy_in', 'division', 'version')}
     result.update(players=players, stage=stage, complete=len(saved) == 10, played=len(saved), games=games,
                   pot=event['buy_in']*8, prize=event['buy_in']*4, champions=champions, places=places,
@@ -229,10 +237,11 @@ def schedule_text(card):
         names = sorted(r['name'] for r in pool['stats'])
         lines.append(f"Net {pool['net']} · Pool {pool['name']} · {', '.join(names)}")
     for game in card['games']:
-        if game['net'] == 1:
+        if game['round'] <= 3 and game['net'] == 1:
             lines.append(f"\nRound {game['round']}")
         score = f"  {game['a']}–{game['b']}" if game['game_id'] else ''
-        lines.append(f"Net {game['net']} · {game['title']} · {' & '.join(game['left'])} vs {' & '.join(game['right'])}{score}")
+        label = f"Net {game['net']} · {game['title']}" if game['round'] <= 3 else game['heading']
+        lines.append(f"{label} · {' & '.join(game['left'])} vs {' & '.join(game['right'])}{score}")
         if game['key'] == 'A3':
             lines.append('\nPartner draft · Wins, then point differential, then random draw')
             lines.append('Highest remaining player picks a partner from either pool. The last two pair up.')
@@ -245,10 +254,12 @@ def schedule_text(card):
             for team in card['draft']:
                 if team['partner']:
                     lines.append(f"Team {team['number']} · {team['captain']} & {team['partner']}")
+            lines.append('')
     if len(card['games']) < 8:
-        lines.append('\nRound 4 · Semifinals · Team 1 vs 4 and Team 2 vs 3')
+        lines.append('Semis · Team 1 vs 4 and Team 2 vs 3')
     if len(card['games']) < 10:
-        lines.append('Round 5 · Winners play for the title and losers play for third')
+        lines.append('Finals · Winners of the semis')
+        lines.append('Bronze Medal Match · Losers of the semis')
     for place in card['places']:
         lines.append(f"{place['rank']}. {' & '.join(place['team'])}")
     return '\n'.join(lines)

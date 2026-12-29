@@ -14,7 +14,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf }}">
     <input type="hidden" name="timezone" value="{{ session.get('timezone') or '' }}">
     <section class="tour-box">
-        <small>Partner draft · 5 rounds · Games to 21</small>
+        <small>Partner draft · 10 games · Games to 21</small>
         <div class="tour-grid">
             <label>Tournament name<input name="name" maxlength="80" required value="{{ values.get('name', 'Beach doubles') }}"></label>
             <label>Date<input name="day" type="date" required value="{{ values.get('day', day) }}"></label>

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>{{ card.name if card else 'Tournament' }} · Live scorecard</title>
+    {% if card %}
+    <meta property="og:title" content="{{ card.name }} · Live scorecard">
+    <meta property="og:description" content="Follow the scores, partner draft and race to the championship. No sign-in needed.">
+    {% endif %}
+    <script>{{ theme_bootstrap }}</script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/site.bundle.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tournaments.css') }}">
+    {% if card %}<script src="{{ url_for('static', filename='js/tournament-public.js') }}" defer></script>{% endif %}
+</head>
+<body class="sr-page">
+    <main class="tour tour-watch">
+        <header class="tour-heading">
+            <small>Stats · Tournament</small>
+            {% if card %}<p id="tour-status" role="status">Refresh for updates</p>{% endif %}
+        </header>
+        <div id="tour-board">{% if card %}{% include 'partials/tournament_public.html' %}{% endif %}</div>
+        <section id="tour-ended" {% if card %}hidden{% endif %}>
+            <h1>This link is no longer available.</h1>
+            <p>Ask the organizer for the current tournament link.</p>
+        </section>
+    </main>
+</body>
+</html>

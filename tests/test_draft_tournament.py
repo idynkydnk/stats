@@ -1,9 +1,11 @@
 from collections import Counter
+from datetime import date
 import json
 from pathlib import Path
 import sqlite3
 import unittest
 from unittest.mock import Mock, patch
+from urllib.parse import urlsplit
 
 from bs4 import BeautifulSoup
 from jinja2 import FileSystemLoader
@@ -12,7 +14,7 @@ from draft_tournament import BEACH_LINEUP, new_event
 from game_locations import CATALOG, game_location
 from email_content import build_doubles_email_payload, recap_html_for_page, _recap_winner_names
 from private_accounts import account_for_user, ai_account_context, provision_database
-from stat_functions import calculate_stats_from_games
+from stat_functions import calculate_stats_from_games, todays_doubles_dashboard_payload
 from tests import test_private_accounts as fixtures
 from tournament_routes import register_tournaments
 from tournament_store import read_card, change_event, recap_card, rename_player
@@ -44,6 +46,8 @@ class DraftTournamentTests(unittest.TestCase):
         self.service.all_players_ordered_for_doubles = lambda **kw: []
         self.service._game_location_form_context = lambda: {'locations': []}
         register_tournaments(self.app, self.service)
+        self.app.add_url_rule('/api/todays_doubles_dashboard', 'api_todays_doubles_dashboard',
+                              todays_doubles_dashboard_payload)
         self.app.jinja_loader = FileSystemLoader(str(Path(__file__).resolve().parents[1] / 'templates'))
         self.app.context_processor(lambda: dict(base_template='base.html', stats_location_url=lambda **kw: '/'))
         for endpoint in ('index', 'tournaments', 'seasons_list', 'login', 'logout', 'stats_default', 'player_list', 'games', 'stats',
@@ -201,7 +205,10 @@ class DraftTournamentTests(unittest.TestCase):
         add = self.web + 'add/'
         self.assertTrue(page.find('a', href=add))
         self.assertEqual(self.b.get(add, headers=bob).status_code, 404)
-        form = BeautifulSoup(self.a.get(add).text, 'html.parser').select_one('#add-game-form')
+        entry_page = BeautifulSoup(self.a.get(add).text, 'html.parser')
+        self.assertTrue(entry_page.select_one('#add-game-todays-stats-card'))
+        self.assertIn('/api/todays_doubles_dashboard?division=women', str(entry_page))
+        form = entry_page.select_one('#add-game-form')
         self.assertEqual(form['action'], add)
         self.assertEqual([el['value'] for el in form.select('[name=pool]')], ['', 'A', 'B'])
         self.assertEqual(len(form.select('#players option')), 8)
@@ -228,6 +235,114 @@ class DraftTournamentTests(unittest.TestCase):
         self.assertEqual([n['value'] for n in setup.select('[name=players]')], BEACH_LINEUP)
         self.assertEqual(self.b.get('/tournaments/new/', headers=bob, query_string={'repeat': self.card['id']}).status_code, 404)
         self.assertNotIn('Joey Cash', self.b.get(BASE, headers=bob).text)
+
+    def test_one_live_link_follows_the_tournament_and_can_be_revoked(self):
+        self.start()
+        guest = self.app.test_client()
+        bob = self.register(self.b, 'bob')
+        self.assertIsNone(self.a.get(self.path_api, headers=self.headers).json['share_url'])
+        self.assertEqual(self.a.post(self.web, data={'action': 'share'}).status_code, 400)
+        self.assertEqual(guest.post(self.path_api, json={'action': 'share'}).status_code, 401)
+        self.assertEqual(self.b.post(self.path_api, json={'action': 'share'}, headers=bob).status_code, 404)
+        self.app.config['SITE_BASE_URL'] = 'https://stats.example/'
+        page = BeautifulSoup(self.a.get(self.web).text, 'html.parser')
+        csrf = page.select_one('[data-link] [name=csrf_token]')['value']
+        fragment = self.a.post(self.web, data=dict(csrf_token=csrf, action='share'),
+                               headers={'X-Scorecard': '1'})
+        url = BeautifulSoup(fragment.text, 'html.parser').select_one('#tour-url')['value']
+        self.assertTrue(url.startswith('https://stats.example/tournament/live/'))
+        path = urlsplit(url).path
+        self.assertNotIn(self.card['id'], path)
+        self.assertNotIn('alice', path)
+        self.change(action='share')
+        self.assertEqual(self.card['share_url'], url)
+        self.assertEqual(self.card['version'], 1)
+        self.assertEqual(guest.post(path, json=dict(action='score')).status_code, 405)
+        self.assertEqual(guest.get('/tournament/live/' + self.card['id']).status_code, 404)
+        self.assertEqual(self.b.get(path, headers=bob).status_code, 200)
+        self.assertEqual(self.b.post(self.path_api, json={'action': 'unshare'}, headers=bob).status_code, 404)
+        initial = guest.get(path)
+        self.assertEqual(initial.status_code, 200)
+        self.assertIn('no-store', initial.headers['Cache-Control'])
+        self.assertIn('noindex', initial.headers['X-Robots-Tag'])
+        self.assertEqual(initial.headers['Referrer-Policy'], 'no-referrer')
+        self.assertIn('Winter &lt;Tour&gt;', initial.text)
+        self.assertIn('The Oasis', initial.text)
+        self.assertIn('tournament-public.js', initial.text)
+        self.assertEqual(guest.get(path + '?since=1').status_code, 204)
+        self.score('B1', 21, 7)
+        changed = guest.get(path + '?since=1')
+        self.assertEqual(changed.status_code, 200)
+        self.assertIn('1/10 games', changed.text)
+        self.assertIn('<b>7</b>', changed.text)
+        self.score('B1', 21, 9)
+        self.assertIn('<b>9</b>', guest.get(path + '?since=2').text)
+        with patch('ios_api.record_deletion'), patch('stat_functions.recompute_players_after_delete'):
+            self.change(action='clear', key='B1')
+        self.assertIn('0/10 games', guest.get(path).text)
+        self.pools()
+        self.assertIn('Picking next', guest.get(path).text)
+        self.draft()
+        self.assertEqual(self.card['stage'], 'Semis')
+        for response in (guest.get(path), self.a.get(self.web)):
+            semis = BeautifulSoup(response.text, 'html.parser')
+            self.assertIn('Teams 1 vs 4', semis.text)
+            self.assertIn('Semis', semis.select_one('#playoffs').text)
+            self.assertEqual(semis.select_one('main h2[id]')['id'], 'playoffs')
+            self.assertEqual(len(semis.select('.tour-bracket .tour-duel')), 2)
+        self.score('semi1')
+        self.score('semi2')
+        self.assertEqual(self.card['stage'], 'Finals')
+        self.assertIn('Championship', guest.get(path).text)
+        self.score('title')
+        self.assertEqual(self.card['stage'], 'Bronze Medal Match')
+        self.score('third')
+        self.assertEqual(self.card['share_url'], url)
+        final = guest.get(path).text
+        public = BeautifulSoup(final, 'html.parser')
+        self.assertIn('10/10 games', public.text)
+        self.assertIn(' & '.join(self.card['champions']), public.select_one('.tour-banner').text)
+        self.assertEqual(len(public.select('.tour-places .tour-line')), 4)
+        for view in (public, BeautifulSoup(self.a.get(self.web).text, 'html.parser')):
+            self.assertEqual(view.select_one('main h2[id]')['id'], 'playoffs')
+            self.assertIn('tour-title', view.select_one('.tour-duel')['class'])
+            self.assertEqual(len(view.select('.tour-duel .victory')), 4)
+            self.assertEqual(view.select_one('.tour-title .victory strong').text, ' & '.join(self.card['champions']))
+            self.assertIn('Finals', view.select_one('#playoffs').text)
+            self.assertIn('Bronze Medal Match', view.select_one('.tour-third').text)
+            self.assertNotRegex(view.text, r'Round [45]\b')
+        self.assertEqual(len(public.select('table')), 5)
+        self.assertFalse(public.select('form, input, textarea, select, button, [data-pairing]'))
+        for private in ('alice', self.card['id'], 'Keep this comment', 'buy-in', '$160', 'csrf_token',
+                        'Create AI recap', 'Edit score', 'game_id'):
+            self.assertNotIn(private, final)
+        version = self.card['version']
+        self.change(action='unshare')
+        self.assertIsNone(self.card['share_url'])
+        self.assertEqual(self.card['version'], version)
+        self.assertEqual(guest.get(path + '?since=' + str(version)).status_code, 404)
+        self.change(action='share')
+        self.assertNotEqual(self.card['share_url'], url)
+        self.assertEqual(guest.get(path).status_code, 404)
+        self.assertEqual(guest.get(self.card['share_url']).status_code, 200)
+        self.assertEqual(self.a.delete('/api/account', headers=self.headers).status_code, 200)
+        self.assertEqual(guest.get(self.card['share_url']).status_code, 404)
+        with sqlite3.connect(self.path) as conn:
+            self.assertEqual(conn.execute('SELECT COUNT(*) FROM tournament_shares').fetchone()[0], 0)
+
+    def test_live_shared_database_uses_owner_not_viewer_and_respects_visibility(self):
+        kyle = {'Authorization': 'Bearer shared-token'}
+        created = self.b.post(BASE, headers=kyle, json=dict(self.data, name='Shared beach')).json
+        api = BASE + '/' + created['id']
+        path = self.b.post(api, headers=kyle, json={'action': 'share'}).json['share_url']
+        self.start()
+        self.assertIn('Shared beach', self.a.get(path, headers=self.headers).text)
+        self.assertNotIn('Winter', self.a.get(path, headers=self.headers).text)
+        with patch('tournament_sharing.restricted_authors', return_value={'kyle'}):
+            self.assertEqual(self.a.get(path, headers=self.headers).status_code, 404)
+        with sqlite3.connect(self.path) as conn:
+            conn.execute("UPDATE site_users SET active=0 WHERE username='Kyle'")
+        self.assertEqual(self.app.test_client().get(path + '?since=1').status_code, 404)
 
     def test_one_at_a_time_sorts_out_of_order_without_duplicate_games(self):
         self.start()
@@ -261,6 +376,56 @@ class DraftTournamentTests(unittest.TestCase):
             self.assertEqual(len(rows), 10)
             self.assertEqual({r[:3] for r in rows}, {(game_location('The Oasis'), 'women', self.data['day'])})
             self.assertEqual({r[3] for r in rows}, {g['key'] for g in self.card['games']})
+
+    def test_playoff_receipts_and_schedule_use_match_names(self):
+        self.start()
+        for stage in ('Semis', 'Finals', 'Bronze Medal Match'):
+            self.assertIn(stage, self.card['schedule'])
+        self.assertNotRegex(self.card['schedule'], r'Round [45]\b')
+        self.pools()
+        self.draft()
+        add = self.web + 'add/'
+        page = BeautifulSoup(self.a.get(add).text, 'html.parser')
+        csrf = page.select_one('[name=csrf_token]')['value']
+        for key, label in [('semi1', 'Semis'), ('semi2', 'Semis'),
+                           ('third', 'Bronze Medal Match'), ('title', 'Finals')]:
+            game = next(g for g in self.card['games'] if g['key'] == key)
+            body = dict(csrf_token=csrf, version=self.card['version'], winner1=game['left'][0],
+                        winner2=game['left'][1], loser1=game['right'][0], loser2=game['right'][1],
+                        winner_score=21, loser_score=17)
+            receipt = self.a.post(add, data=body, headers={'Accept': 'application/json'}).json
+            title = receipt['saved_game']['title']
+            self.assertTrue(title.startswith(label + ' · '), title)
+            self.assertNotIn('Round', title)
+            self.card = self.a.get(self.path_api, headers=self.headers).json
+            self.assertIn(title, self.card['schedule'])
+            if key == 'third':
+                self.assertEqual(self.card['stage'], 'Finals')
+        self.assertIn('Round 3', self.card['schedule'])
+        self.assertNotRegex(self.card['schedule'], r'Round [45]\b')
+
+    def test_every_round_flows_into_daily_card_in_the_right_division(self):
+        def dashboard(division='women', day=self.data['day']):
+            with patch('stat_functions.stats_today', return_value=date.fromisoformat(day)):
+                return self.a.get('/api/todays_doubles_dashboard?division=' + division, headers=self.headers).json
+
+        self.start()
+        for index, key in enumerate(['B1', 'A1', 'B2', 'A2', 'B3', 'A3', 'semi1', 'semi2', 'third', 'title'], 1):
+            if key == 'semi1':
+                self.draft()
+            self.score(key)
+            data = dashboard()
+            self.assertEqual(len(data['games']), index)
+            self.assertEqual(sum(row[1] + row[2] for row in data['stats']), index * 4)
+        self.assertEqual(len(data['stats']), 8)
+        self.assertTrue(all(row[1] + row[2] == 5 for row in data['stats']))
+        self.assertFalse(dashboard('open')['games'])
+        self.assertFalse(dashboard(day='2026-12-30')['games'])
+        self.score('title', 21, 19)
+        self.assertEqual(len(dashboard()['games']), 10)
+        with patch('ios_api.record_deletion'), patch('stat_functions.recompute_players_after_delete'):
+            self.change(action='clear', key='title')
+        self.assertEqual(len(dashboard()['games']), 9)
 
     def test_searchable_locations_include_all_history_and_catalog_on_web_and_iphone(self):
         saved = [f'Saved court {i}' for i in range(35)]
@@ -314,7 +479,7 @@ class DraftTournamentTests(unittest.TestCase):
              patch('email_content._try_generate_email_hero_image', return_value=(None, None, None, '', {})) as picture:
             payload = build_doubles_email_payload(ids)
             self.assertEqual(_recap_winner_names(picture.call_args.kwargs['player_stats'], 'doubles'), self.card['champions'])
-            for label in ['Pool B', 'Pool A', 'Partner draft', 'Semifinal', 'Championship', 'Third place', 'Champions']:
+            for label in ['Pool B', 'Pool A', 'Partner draft', 'Semis', 'Finals', 'Bronze Medal Match', 'Champions']:
                 self.assertIn(label, payload['context'])
             self.assertIn('Keep this comment', payload['context'])
             self.assertNotIn('Joey Cash', payload['ai_prompt'])
@@ -323,8 +488,11 @@ class DraftTournamentTests(unittest.TestCase):
             self.assertEqual(len(published.select('#tournament-results')), 1)
             self.assertTrue(published.select_one('[href="#tournament-results"]'))
             self.assertIn('Winter <Tour>', published.select_one('#tournament-results').text)
-            self.assertIn('Third place', published.select_one('#tournament-results').text)
+            self.assertIn('Bronze Medal Match', published.select_one('#tournament-results').text)
             self.assertNotIn('draft_order', payload['html_body'])
             self.assertEqual(len(published.select('.games-table tbody tr')), 10)
             self.assertIn('Pool A', published.select_one('.games-table').text)
-            self.assertIn('Championship', published.select_one('.games-table').text)
+            for label in ['Semis', 'Finals', 'Bronze Medal Match']:
+                self.assertIn(label, published.select_one('.games-table').text)
+            for content in (published.text, payload['context']):
+                self.assertNotRegex(content, r'\bR(?:ound )?[45]\b')

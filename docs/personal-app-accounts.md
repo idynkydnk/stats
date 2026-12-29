@@ -4,7 +4,12 @@ Every non-Kyle account owns a separate game database. New accounts start empty;
 existing accounts are migrated by `entered_by`, never by player participation or
 last editor. Missing or unknown entry ownership remains with KT Stats. Passwords,
 usernames, active status, and sign-in tokens remain in the identity database.
-Tournaments are not part of personal storage or this migration.
+Legacy tournament summaries are outside this migration. Beach doubles scorecards
+live alongside their organizer's games. A scorecard stays private until the
+organizer chooses **Share live link** and **Create live link**. Anyone with the
+link can follow the schedule, scores, draft, standings and results in a browser.
+The location and player names are visible. Game comments and payments stay private.
+**Stop sharing** disables the link, and sharing again generates a new one.
 
 Stats to include changes a browsing preference, never stored game ownership.
 Every signed-in user can include KT Stats and other active accounts that share

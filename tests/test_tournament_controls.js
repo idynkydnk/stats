@@ -119,3 +119,69 @@ function game(key, pairing) {
     assert.equal(score('two').value, '18', 'keep partially entered scores on the other net');
     assert.equal(score('three').value, '', 'never move an unsaved score to new teams');
 })().catch(error => { console.error(error); process.exitCode = 1; });
+
+(async () => {
+    const url = 'https://stats.example/tournament/live/abc';
+    const {document, Event} = parseHTML(`<html><body><main id="tour-live">
+        <article id="tour-sharing"><form data-link><button name="action" value="share">Create</button></form></article>
+        ${game('one', 'A')}</main></body></html>`);
+    let copied, sent;
+    const navigator = {clipboard: {writeText: async text => { copied = text; }}, share: async data => { sent = data.url; }};
+    const fetch = async (_, {body}) => {
+        assert.equal(body.get('action'), 'share');
+        return {ok: true, text: async () => `<section class="tour-banner"></section>
+            <article id="tour-sharing"><input id="tour-url" value="${url}">
+            <button data-send-link hidden>Share</button><button data-copy-link>Copy live link</button></article>`};
+    };
+    class Form extends FormData { constructor() { super(); } }
+    vm.runInNewContext(script, {document, navigator, fetch, location: {pathname: '/tournaments/example/'},
+        FormData: Form, window: {scrollBy() {}}, setTimeout() {}});
+    document.querySelector('[name=a]').value = '13';
+    const event = new Event('submit', {bubbles: true, cancelable: true});
+    event.submitter = document.querySelector('button');
+    document.querySelector('[data-link]').dispatchEvent(event);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(document.querySelector('[name=a]').value, '13');
+    assert.equal(document.querySelector('[data-send-link]').hidden, false);
+    document.querySelector('[data-send-link]').click();
+    document.querySelector('[data-copy-link]').click();
+    assert.equal(sent, url);
+    assert.equal(copied, url);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+
+(async () => {
+    const {document, Event} = parseHTML(`<html><body><p id="tour-status"></p>
+        <div id="tour-board"><section class="tour-banner" data-version="1">0 games</section></div>
+        <section hidden id="tour-ended"></section></body></html>`);
+    let timer, response, calls = [];
+    const fetch = async url => { calls.push(url); return response; };
+    const location = {pathname: '/tournament/live/abc'};
+    const watch = fs.readFileSync(path.join(__dirname, '../static/js/tournament-public.js'), 'utf8');
+    vm.runInNewContext(watch, {document, fetch, location, AbortController, window: {addEventListener() {}},
+        setTimeout: callback => { timer = callback; return callback; },
+        clearTimeout: callback => { if (timer === callback) timer = null; }});
+    const board = document.getElementById('tour-board');
+    response = {status: 204};
+    const original = board.firstChild;
+    await timer();
+    assert.equal(board.firstChild, original);
+    assert.equal(calls[0], location.pathname + '?since=1');
+    response = {status: 200, ok: true, text: async () => '<section class="tour-banner" data-version="2">1 game</section>'};
+    await timer();
+    assert.equal(board.textContent, '1 game');
+    response = {status: 503};
+    await timer();
+    assert.equal(calls.at(-1), location.pathname + '?since=2');
+    assert.equal(board.textContent, '1 game');
+    assert.match(document.getElementById('tour-status').textContent, /Reconnecting/);
+    document.hidden = true;
+    document.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(timer, null);
+    response = {status: 404};
+    document.hidden = false;
+    document.dispatchEvent(new Event('visibilitychange'));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(board.textContent, '');
+    assert.equal(document.getElementById('tour-ended').hidden, false);
+    assert.equal(timer, null);
+})().catch(error => { console.error(error); process.exitCode = 1; });

@@ -1,0 +1,87 @@
+{% macro stats(title, rows, draft=false) %}
+<article class="tour-box">
+    <h3>{{ title }}</h3>
+    <div class="tour-scroll"><table>
+        <thead><tr>{% if draft %}<th>#</th>{% endif %}<th>Player</th>{% if draft %}<th>Pool</th>{% endif %}<th>W</th><th>L</th><th>Pts</th><th>+/−</th></tr></thead>
+        <tbody>{% for row in rows %}
+        <tr>{% if draft %}<td>{{ loop.index if card.ready else '–' }}</td>{% endif %}
+            <th scope="row">{{ row.name }}{% if draft and row.drawn %} *{% endif %}</th>
+            {% if draft %}<td>{{ row.pool }}</td>{% endif %}<td>{{ row.wins }}</td><td>{{ row.losses }}</td>
+            <td>{{ row.plus }}–{{ row.against }}</td><td class="{{ 'tour-won' if row.diff > 0 }}">{{ '%+d'|format(row.diff) if row.diff else 0 }}</td>
+        </tr>
+        {% endfor %}</tbody>
+    </table></div>
+    {% if draft and rows|selectattr('drawn')|list %}<p>* A saved random draw broke the tie.</p>{% endif %}
+</article>
+{% endmacro %}
+
+{% macro scores(g) %}
+    {% for side, score in [(g.left, g.a), (g.right, g.b)] %}
+    <div class="tour-line {{ 'tour-won' if g.winner == side }}"><strong>{{ side|join(' & ') }}</strong><b>{{ score }}</b></div>
+    {% endfor %}
+{% endmacro %}
+
+{% macro places() %}
+{% if card.places %}
+<section class="tour-box tour-places">
+    {% for place in card.places %}<div class="tour-line"><strong>{{ place.rank }} · {{ place.team|join(' & ') }}</strong><small>Team {{ place.number }}</small></div>{% endfor %}
+</section>
+{% endif %}
+{% endmacro %}
+
+{% macro banner(owner=false) %}
+{% set phase = 3 if card.games|length > 8 else 2 if card.games|length > 6 else 1 if card.ready else 0 %}
+<section class="tour-banner tour-hero{% if phase == 3 %} tour-gold{% endif %}" data-version="{{ card.version }}">
+    <small>{{ card.stage }} · {{ card.played }}/10 games</small>
+    {% if owner %}<h2>{{ card.name }}</h2>{% else %}<h1>{{ card.name }}</h1>{% endif %}
+    <p>{{ card.day }}{% if card.location %} · {{ card.location }}{% endif %}</p>
+    {% if phase < 2 %}<p>8 players · 2 nets · 5 games each · All to 21</p>{% endif %}
+    {% if owner and card.pot %}<p>${{ card.buy_in }} buy-in · ${{ card.pot }} pot · ${{ card.prize }} per winner</p>{% endif %}
+    <div class="tour-phases">
+    {% for name in ('Pools', 'Draft', 'Semis', 'Finals') %}
+        <span class="{{ 'reached' if loop.index0 <= phase }}" {% if phase == loop.index0 %}aria-current="step"{% endif %}>{{ name }}</span>
+    {% endfor %}
+    </div>
+    {% if card.champions %}<strong>🏆 {{ card.champions|join(' & ') }}{% if owner and card.prize %} · ${{ card.prize }} each{% endif %}</strong>{% endif %}
+</section>
+{% endmacro %}
+
+{% macro playoff_game(game, editor) %}
+{% set title = game.key == 'title' %}
+<article class="tour-duel tour-{{ game.key }}" {% if editor %}id="match-{{ game.key }}" data-pairing='{{ [game.left, game.right, game.game_id]|tojson }}'{% endif %}>
+    <div class="tour-duel-face">
+        <div class="tour-line" {% if editor and game.game_id %}id="game-{{ game.game_id }}"{% endif %}>
+            <h3>{% if title %}<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12v5a6 6 0 0 1-12 0zM6 5H2v1q0 6 6 6m10-7h4v1q0 6-6 6m-4 2v5m-5 2h10"/></svg>{% endif %}{{ game.title }}</h3>
+            <small>Net {{ game.net }}</small>
+        </div>
+        {% for team, value in [(game.left, game.a), (game.right, game.b)] %}
+        {% set seed = card.draft|selectattr('captain', 'equalto', team[0])|first %}
+        <div class="tour-side {{ 'victory' if team == game.winner }}">
+            <span aria-label="Team {{ seed.number }}">{{ seed.number }}</span>
+            <strong>{{ team|join(' & ') }}</strong>
+            <b>{{ value if value is not none else '–' }}</b>
+        </div>
+        {% endfor %}
+        {% if game.round == 4 and game.winner %}<p>{{ game.winner|join(' & ') }} → Finals</p>{% endif %}
+    </div>
+    {% if editor and game.game_id %}<div class="tour-duel-edit">{{ editor(game) }}</div>{% endif %}
+</article>
+{% endmacro %}
+
+{% macro playoffs(editor=none) %}
+{% set finals = card.games|length > 8 %}
+<section class="tour-bracket">
+    {% if finals %}
+    <h2 id="playoffs">Finals <small>To 21</small></h2>
+    <div class="tour-grid tour-finals">
+        {% for key in ('title', 'third') %}{{ playoff_game(card.games|selectattr('key', 'equalto', key)|first, editor) }}{% endfor %}
+    </div>
+    {{ places() }}
+    {% endif %}
+    <h2 {% if not finals %}id="playoffs"{% endif %}>Semis <small>To 21</small></h2>
+    {% if not finals %}<p>Winners advance to the Finals. The other two teams play in the Bronze Medal Match.</p>{% endif %}
+    <div class="tour-grid">
+        {% for game in card.games[6:8] %}{{ playoff_game(game, editor) }}{% endfor %}
+    </div>
+</section>
+{% endmacro %}

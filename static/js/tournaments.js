@@ -70,25 +70,41 @@
     }
     const live = document.getElementById('tour-live');
     if (!live) return;
+    const enableShare = () => {
+        const send = live.querySelector('[data-send-link]');
+        if (send && navigator.share) send.hidden = false;
+    };
+    enableShare();
     live.addEventListener('click', async event => {
-        const button = event.target.closest('[data-share]');
+        const button = event.target.closest('[data-share], [data-copy-link], [data-send-link]');
         if (!button) return;
-        const schedule = document.getElementById('tour-schedule');
+        const field = document.getElementById(button.hasAttribute('data-share') ? 'tour-schedule' : 'tour-url');
+        if (button.hasAttribute('data-send-link')) {
+            try {
+                await navigator.share({ url: field.value });
+                return;
+            } catch (error) {
+                if (error.name === 'AbortError') return;
+            }
+        }
+        const label = button.textContent;
         try {
-            await navigator.clipboard.writeText(schedule.value);
+            await navigator.clipboard.writeText(field.value);
+            button.disabled = true;
             button.textContent = 'Copied';
-            setTimeout(() => { button.textContent = 'Copy schedule'; }, 1800);
+            setTimeout(() => { button.textContent = label; button.disabled = false; }, 1800);
         } catch {
-            schedule.hidden = false;
-            schedule.select();
+            field.hidden = false;
+            field.select();
         }
     });
     live.addEventListener('submit', async event => {
         const form = event.target;
-        if (!form.matches('[data-change]')) return;
+        if (!form.matches('[data-change], [data-link]')) return;
         event.preventDefault();
         if (live.ariaBusy === 'true') return;
         const button = event.submitter || form.querySelector('[name=action]');
+        if (button.value === 'unshare' && !confirm('Stop sharing? The current link will stop working for everyone.')) return;
         if (button.getAttribute('value') === 'clear' && !confirm('Remove this game from both the tournament and regular doubles stats?')) return;
         if (button.hasAttribute('data-repick') && !confirm('Change this partner and clear later picks?')) return;
         const data = new FormData(form);
@@ -117,10 +133,18 @@
                     if (other.querySelector('details[open]')) replacement.querySelector('details').open = true;
                 }
             }
-            live.replaceChildren(next.content);
-            const updated = document.getElementById(parent.id);
+            if (form.hasAttribute('data-link')) {
+                const controls = next.content.getElementById('tour-sharing');
+                if (controls.querySelector('details')) controls.querySelector('details').open = true;
+                parent.replaceWith(controls);
+            } else {
+                live.replaceChildren(next.content);
+            }
+            enableShare();
+            const advance = button.value === 'pick' && live.querySelector('.tour-bracket');
+            const updated = document.getElementById(advance ? 'playoffs' : parent.id);
             if (updated) {
-                window.scrollBy(0, updated.getBoundingClientRect().top - top);
+                window.scrollBy(0, updated.getBoundingClientRect().top - (advance ? 120 : top));
                 updated.tabIndex = -1;
                 updated.focus({preventScroll: true});
             }

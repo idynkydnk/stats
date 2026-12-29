@@ -1,5 +1,17 @@
 [
   {
+    "id": "ios-2026-12-29-tournament-finals",
+    "date": "2026-12-29",
+    "subject": "iPhone: Follow the tournament finals",
+    "body": "The scorecard puts the Semis, Finals and Bronze Medal Match at the top as you reach each stage. Today’s Stats updates as you enter games, and every tournament result counts toward regular doubles stats."
+  },
+  {
+    "id": "ios-2026-12-29-live-tournament-link",
+    "date": "2026-12-29",
+    "subject": "iPhone: Share a live tournament link",
+    "body": "Send one link so everyone can follow scores, pool standings, draft picks and playoff results without signing in. You can stop sharing from the scorecard at any time."
+  },
+  {
     "id": "ios-2026-12-29-tournament-scores",
     "date": "2026-12-29",
     "subject": "iPhone: Enter tournament games one at a time",

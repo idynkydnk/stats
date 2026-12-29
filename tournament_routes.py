@@ -1,19 +1,22 @@
-"""Browser and iPhone entry points for the same private tournament scorecard."""
+"""Browser and iPhone scorecards and opt-in live spectator links."""
 from contextlib import closing
 from functools import wraps
 import secrets
 
 from flask import abort, flash, jsonify, redirect, render_template, request, session, url_for
 
+from account_lifecycle import AccountBusy
 from doubles_division import default_division
 from draft_tournament import BEACH_LINEUP, schedule_text
 from game_locations import CATALOG, game_location
 from private_accounts import connect_data
+from tournament_sharing import init_sharing, link_token, live_card
 from tournament_store import CardChanged, change_event, create_event, event_list, linked_event, read_card
 
 
 def register_tournaments(app, service):
     site_path = service._stats_db_path()
+    init_sharing(site_path)
 
     def owner():
         return session['username']
@@ -83,9 +86,12 @@ def register_tournaments(app, service):
             return create_event(conn, owner(), body())
 
     def card_for(ident, entry=None):
+        if request.method == 'POST' and entry is None:
+            entry = body()
+        action = entry.get('action') if entry is not None else None
         with closing(connect_data(site_path)) as conn, conn:
-            if request.method == 'POST':
-                card, change = change_event(conn, owner(), ident, entry if entry is not None else body())
+            if entry is not None and action not in ('share', 'unshare'):
+                card, change = change_event(conn, owner(), ident, entry)
             else:
                 conn.execute('BEGIN')
                 card, change = read_card(conn, owner(), ident), None
@@ -110,7 +116,31 @@ def register_tournaments(app, service):
             except Exception:
                 app.logger.exception('Could not refresh derived game data after tournament save')
         card['schedule'] = schedule_text(card)
+        # Sharing is independent of the score version, including an Add Game
+        # form already open on a second device.
+        grant = link_token(site_path, owner(), ident, action)
+        base = (app.config.get('SITE_BASE_URL') or request.url_root).rstrip('/')
+        card['share_url'] = base + url_for('tournament_public', token=grant) if grant else None
         return card
+
+    @app.get('/tournament/live/<token>')
+    def tournament_public(token):
+        try:
+            card = live_card(site_path, token, session.get('username') or '', request.args.get('since'))
+        except AccountBusy:
+            return '', 503
+        if card is None:
+            response = app.make_response((render_template('tournament_public.html', card=None), 404))
+        elif not card:
+            response = app.make_response(('', 204))
+        elif 'since' in request.args:
+            response = app.make_response(render_template('partials/tournament_public.html', card=card))
+        else:
+            response = app.make_response(render_template('tournament_public.html', card=card))
+        response.headers['Cache-Control'] = 'private, no-store'
+        response.headers['Referrer-Policy'] = 'no-referrer'
+        response.headers['X-Robots-Tag'] = 'noindex, nofollow, noarchive'
+        return response
 
     @app.route('/api/tournaments/draft', methods=['GET', 'POST'])
     @protected
@@ -161,11 +191,15 @@ def register_tournaments(app, service):
         entry = dict(body(), action='add') if request.method == 'POST' else None
         card = card_for(ident, entry)
         remaining = [game for game in card['games'] if not game['game_id']]
-        back = url_for('tournament_detail', ident=ident,
-                       _anchor='totals' if card['complete'] else 'draft' if not remaining else None)
+        # The last save opens on the championship. Revisiting a finished
+        # entry form still jumps straight to the full stat tables.
+        anchor = 'totals' if card['complete'] and not entry else None
+        if not card['complete'] and not remaining:
+            anchor = 'draft'
+        back = url_for('tournament_detail', ident=ident, _anchor=anchor)
         if entry and request.accept_mimetypes.best == 'application/json':
             game = next(g for g in card['games'] if g['game_id'] == card['added_game_id'])
-            receipt = dict(title=f"{game['title']} · Round {game['round']} · Net {game['net']}",
+            receipt = dict(title=game['heading'],
                            winners=' & '.join(game['winner']), losers=' & '.join(game['loser']),
                            winner_score=max(game['a'], game['b']), loser_score=min(game['a'], game['b']),
                            location=card['location'], comment=game['comment'])

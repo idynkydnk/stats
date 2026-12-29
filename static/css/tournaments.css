@@ -89,3 +89,71 @@
 }
 .tour-scroll { overflow-x: auto; }
 .tour th[scope=row] { min-width: 74px; }
+#tour-sharing { margin-bottom: 16px; }
+#tour-sharing summary { font-weight: 650; }
+#tour-sharing [hidden] { display: none; }
+.tour-banner h1 { margin: 0; font-size: clamp(28px,5vw,40px); line-height: 1.1; letter-spacing: -1px; }
+.tour-watch { padding: 0 14px; }
+.tour-watch .tour-heading { margin-top: 14px; flex-wrap: wrap; }
+.tour-watch .tour-heading small { margin: 0; }
+.tour-watch .tour-heading p { font-size: 13px; margin: 0; }
+.tour-watch nav { justify-content: space-between; font-weight: 650; }
+.tour-watch nav a { padding: 8px 0; }
+.tour-watch #tour-status::before {
+    content: ''; display: inline-block; width: 8px; height: 8px;
+    margin-right: 6px; background: var(--sr-win); border-radius: 50%;
+}
+.tour-watch #tour-status[data-retrying]::before { background: var(--sr-gold); }
+
+/* Court markings behind the stage tracker and the two placement games. */
+.tour-hero, .tour-duel-face { position: relative; isolation: isolate; overflow: hidden; }
+.tour-hero {
+    --court-ink: #c8ff8a;
+    background: radial-gradient(ellipse at top right, #198b75, transparent 62%), linear-gradient(116deg,#0a302f,#0b514d);
+    box-shadow: inset 0 0 0 1px #ffffff18;
+}
+.tour-hero::before, .tour-title .tour-duel-face::before {
+    content: ''; position: absolute; z-index: -1; right: -6%; top: -14%; width: 36%; aspect-ratio: 1/2;
+    transform: rotate(29deg); border: 2px solid currentColor; opacity: .12;
+    background: linear-gradient(transparent 49.4%,currentColor 49.4% 50.6%,transparent 50.6%);
+}
+.tour-hero.tour-gold { --court-ink: #ffdc80; background: radial-gradient(ellipse at top right,#755026,transparent 55%),linear-gradient(115deg,#122938,#153f46); }
+.tour-hero small, .tour-hero strong { color: var(--court-ink); }
+.tour-phases { display: grid; grid-template-columns: repeat(4,1fr); margin-top: 16px; gap: 6px; }
+.tour-phases span { color: #d2e0df; border-top: 4px solid #ffffff36; padding-top: 6px; font-weight: 600; font-size: 12px; }
+.tour-phases .reached { color: var(--court-ink); border-color: currentColor; }
+.tour-phases [aria-current] { font-weight: 850; }
+.tour-bracket h2 { display: flex; align-items: baseline; gap: 8px; justify-content: space-between; margin-top: 18px; }
+.tour-bracket h2 small { font-size: 11px; color: var(--sr-muted); }
+.tour-duel {
+    --ink: #8af6d6; min-width: 0; overflow: hidden; border-radius: 18px;
+    border: 1px solid var(--sr-line); background: var(--sr-panel);
+}
+.tour-duel-face {
+    background: linear-gradient(125deg,#0d373e,#112331 75%);
+    padding: clamp(14px,2.2vw,22px); color: #fff; box-shadow: inset 0 3px var(--ink);
+}
+.tour-duel h3 { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 750; color: var(--ink); margin: 0; }
+.tour-duel small { color: #fff; background: #ffffff17; font-size: 11px; margin: 0; padding: 5px 10px; border-radius: 20px; flex-shrink: 0; }
+.tour-duel-face p { color: var(--ink); margin: 12px 0 0; font-size: 13px; font-weight: 600; }
+.tour-side { display: grid; align-items: center; grid-template-columns: 24px 1fr 48px; gap: 10px; padding: 12px 0; }
+.tour-side + .tour-side { border-top: 1px solid #ffffff24; padding-bottom: 0; }
+.tour-side span { color: var(--ink); border: 1px solid #ffffff42; font-weight: 700; font-size: 12px; text-align: center; line-height: 22px; border-radius: 6px; }
+.tour-side strong { line-height: 1.25; font-size: clamp(16px,2.2vw,19px); letter-spacing: -.02em; }
+.tour-side b { font-weight: 820; font-size: 24px; text-align: center; border-radius: 10px; padding: 4px 0; background: #ffffff12; }
+.tour-side.victory { color: var(--ink); }
+.tour-side.victory b { color: #102429; background: var(--ink); }
+.tour-title { --ink: #ffdc80; border-color: #bd913a; box-shadow: 0 7px 28px #bc832320; }
+.tour-title .tour-duel-face { background: radial-gradient(ellipse at top right,#74511d,transparent 66%),linear-gradient(125deg,#35291b,#171d29); }
+.tour-title h3 { font-size: clamp(18px,2.6vw,24px); letter-spacing: -.03em; }
+.tour-title svg { width: 1.2em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.tour-title .tour-side strong { font-size: clamp(18px,2.4vw,22px); }
+.tour-third { --ink: #ffc0a0; }
+.tour-third .tour-duel-face { background: linear-gradient(125deg,#49302b,#24212e); }
+.tour-duel-edit { padding: 6px 16px 12px; }
+.tour-duel-edit summary { font-weight: 600; }
+@media (min-width: 761px) {
+    .tour-finals { grid-template-columns: 1.25fr 1fr; }
+    .tour-duel { display: flex; flex-direction: column; align-self: stretch; }
+    .tour-duel-face { flex: 1; }
+}

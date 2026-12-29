@@ -27,7 +27,7 @@ def selected_tournament(games, conn=None):
 
 
 def tournament_facts(card):
-    lines = [f"{card['name']} · 8 players · 5 rounds · 2 nets · Games to 21"]
+    lines = [f"{card['name']} · 8 players · 10 games · 2 nets · Games to 21"]
     if card['pot']:
         lines.append(f"${card['buy_in']} each · ${card['pot']} pot · ${card['prize']} per champion")
     for pool in card['pools']:
@@ -44,8 +44,7 @@ def tournament_facts(card):
         verb = 'picked' if t['number'] < 4 else 'paired automatically with'
         lines.append(f"Team {t['number']} · {t['captain']} {verb} {t['partner']}")
     for g in card['games']:
-        title = ('Semifinal · ' if g['round'] == 4 else '') + g['title']
-        lines.append(f"Round {g['round']} · Net {g['net']} · {title} · "
+        lines.append(f"{g['heading']} · "
                      f"{' & '.join(g['winner'])} beat {' & '.join(g['loser'])} "
                      f"{max(g['a'], g['b'])}–{min(g['a'], g['b'])}")
     for label, place in zip(('Champions', 'Runners-up', 'Third', 'Fourth'), card['places']):

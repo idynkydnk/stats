@@ -159,6 +159,7 @@ def delete_identity_and_data(site_path, account, private_path, recap_ids):
             ('account_stats_sources', 'owner'), ('apple_account_tokens', 'username'),
             ('account_deletion_work', 'username'),
             ('seasons', 'owner'),
+            ('tournament_shares', 'owner'),
         ):
             _delete_matching(conn, table, column, username)
         if email:

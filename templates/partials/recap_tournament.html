@@ -2,7 +2,7 @@
     <div class="tournament-podium">
     <div style="font-size:12px;letter-spacing:1.3px;text-transform:uppercase;color:#cef382;font-weight:700">{{ card.name }} · Champions</div>
     <div style="font:bold 28px/1.15 Georgia,serif;margin:8px 0">{{ card.champions|join(' & ') }}</div>
-    <div style="font-size:14px;margin-bottom:16px">5 rounds · 10 games{% if card.pot %} · ${{ card.pot }} pot · ${{ card.prize }} each{% endif %}</div>
+    <div style="font-size:14px;margin-bottom:16px">10 games{% if card.pot %} · ${{ card.pot }} pot · ${{ card.prize }} each{% endif %}</div>
     {% for place in card.places %}
     <div style="padding:6px 0;border-top:1px solid #38645c;font-size:14px">
         <b style="color:#cef382">{{ ['1st','2nd','3rd','4th'][place.rank-1] }}</b>
@@ -30,7 +30,7 @@
     <div style="margin-top:14px;font-weight:700">Road to the title</div>
     {% for g in card.games[6:] %}
     <div style="background:#1e5048;padding:12px;margin-top:8px;border-radius:9px;font-size:14px">
-        <div style="color:#cef382;font-size:12px;font-weight:700;margin-bottom:5px">{{ 'Semifinal · ' if g.round == 4 }}{{ g.title }} · Net {{ g.net }}</div>
+        <div style="color:#cef382;font-size:12px;font-weight:700;margin-bottom:5px">{{ g.heading }}</div>
         <div><b style="float:right">{{ [g.a,g.b]|max }}</b><strong>{{ g.winner|join(' & ') }}</strong></div>
         <div style="color:#d0e4df"><span style="float:right">{{ [g.a,g.b]|min }}</span>{{ g.loser|join(' & ') }}</div>
     </div>

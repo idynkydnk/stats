@@ -395,7 +395,7 @@ def _build_recap_prompt(style_instructions, context, tournament=False):
 Writer's notes (honor the requested tone and focus)
 {notes}"""
     if tournament:
-        voice += """\n\nTell the tournament story. Connect the two pools to a consequential partner pick, then follow that pair through the semifinals and placement games. Cover the champions and third place. The championship game alone decides the title. Starting seeds are private. Never infer them or invent reasons for picks."""
+        voice += """\n\nTell the tournament story. Connect the two pools to a consequential partner pick, then follow that pair through the playoffs. Call the playoff games Semis, Finals and Bronze Medal Match. Only pool rounds are numbered. Cover the champions and bronze medalists. The Finals alone decide the title. Starting seeds are private. Never infer them or invent reasons for picks."""
     return f"""{voice}
 
 Writing and fact checking
@@ -5044,7 +5044,8 @@ def create_doubles_email_html(summary, stats, games, date_obj, hero_image_url=No
         time_display = _email_game_time_cell(game)
         if game[0] in stages:
             match = stages[game[0]]
-            time_display = f"R{match['round']} · Net {match['net']}<br>{html.escape(match['title'])}"
+            time_display = (f"R{match['round']} · Net {match['net']}<br>{html.escape(match['title'])}"
+                            if match['round'] <= 3 else html.escape(match['heading']))
         winner1 = player_name_link_html('doubles', stats_year, game[2]) if game[2] else ""
         winner2 = player_name_link_html('doubles', stats_year, game[3]) if game[3] else ""
         loser1 = player_name_link_html('doubles', stats_year, game[5]) if game[5] else ""
