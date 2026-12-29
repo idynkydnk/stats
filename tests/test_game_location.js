@@ -51,6 +51,21 @@ function form({edit = false, automatic, value = '', match = null, locations = []
     const {ctx} = form({automatic: false});
     const review = (value, history = []) => ctx.venueReviewChoices(value, history, venues, states);
     const eighth = '8th Street, Hermosa Beach, California, USA';
+    const bayhead = 'Bayhead, Largo, Florida, USA';
+    const fullList = [eighth, bayhead, park, ...Array.from({length: 40}, (_, i) => 'Club ' + i)];
+    const all = form({edit: true, locations: fullList});
+    event(all.field, 'focus');
+    assert.deepEqual(all.list.items.map(item => item.textContent), fullList);
+    for (const query of ['B', 'b', ' b ']) {
+        all.field.value = query;
+        event(all.field, 'input');
+        assert.deepEqual(all.list.items.map(item => item.textContent), [bayhead, eighth, ...fullList.slice(3)]);
+    }
+    all.field.value = '';
+    event(all.field, 'input');
+    assert.equal(all.list.items.length, fullList.length);
+    event(all.list.items.at(-1), 'click');
+    assert.equal(all.field.value, 'Club 39');
     for (const [name, previous] of [
         ['Hermosa Beach Pier', 'Hermosa Beach Pier Courts'],
         ['Manhattan Beach Pier', 'Manhattan Beach Pier Courts'],

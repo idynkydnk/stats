@@ -3,7 +3,7 @@
      {% if new_game|default(false) %}data-account="{{ session.get('username', '') }}"
      data-states="{{ (game_location_catalog|default({})).get('states', {})|tojson|forceescape }}"{% endif %}>
     <div class="autocomplete game-location{% if not location_value %} empty{% endif %}" id="location-wrap" data-locations="{{ locations|default([])|tojson|forceescape }}">
-        <input type="text" name="location" id="location" aria-label="Game location (optional)" placeholder="Place, town, state, country" autocomplete="off" maxlength="160" value="{{ location_value }}">
+        <input type="text" name="location" id="location" aria-label="Game location (optional)" placeholder="Place, town, state, country" autocomplete="off" maxlength="{{ location_maxlength|default(160) }}" value="{{ location_value }}">
         <button type="button" class="clear-field-btn" title="Clear" aria-label="Clear location"><i class="fas fa-times"></i></button>
         <div class="autocomplete-list" id="locationList"></div>
     </div>

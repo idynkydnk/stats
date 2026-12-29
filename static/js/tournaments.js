@@ -4,6 +4,47 @@
         const fields = setup.elements;
         fields.timezone.value = Intl.DateTimeFormat().resolvedOptions().timeZone || fields.timezone.value;
         const players = [...setup.querySelectorAll('[name=players]')];
+        const roster = [...setup.querySelectorAll('#tour-roster option')].map(option => option.value);
+        document.addEventListener('pointerdown', event => {
+            setup.querySelectorAll('.tour-suggestions:not([hidden])').forEach(list => {
+                if (!list.parentElement.contains(event.target)) list.hidden = true;
+            });
+        });
+        players.forEach((input, index) => {
+            const row = input.closest('.tour-player');
+            const list = row.querySelector('.tour-suggestions');
+            input.removeAttribute('list');
+            const suggest = query => {
+                const taken = new Set(players.map(field => field.value.trim().toLowerCase()));
+                const available = roster.filter(name => !taken.has(name.toLowerCase()));
+                const matches = rankPlayerSuggestions(available, query).slice(0, 8);
+                list.replaceChildren();
+                for (const name of matches) {
+                    const pick = document.createElement('button');
+                    pick.type = 'button';
+                    pick.textContent = name;
+                    pick.addEventListener('mousedown', event => event.preventDefault());
+                    pick.addEventListener('click', () => {
+                        input.value = name;
+                        list.hidden = true;
+                        const next = players.slice(index + 1).find(field => !field.value.trim());
+                        if (next) next.focus();
+                        else input.blur();
+                    });
+                    list.append(pick);
+                }
+                list.scrollTop = 0;
+                list.hidden = !matches.length;
+            };
+            input.addEventListener('focus', () => { input.select(); suggest(''); });
+            input.addEventListener('input', () => suggest(input.value));
+            row.addEventListener('focusout', event => {
+                if (event.relatedTarget && !row.contains(event.relatedTarget)) list.hidden = true;
+            });
+            row.addEventListener('keydown', event => {
+                if (event.key === 'Escape') list.hidden = true;
+            });
+        });
         const refresh = () => {
             const balanced = fields.balanced.checked;
             document.getElementById('tour-mode').textContent = balanced

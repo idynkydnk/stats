@@ -74,7 +74,9 @@ organizer can resume a scorecard on either device with an internet connection.
 Sharing the schedule exports text with the latest results. The scorecard stays
 private. The original `/api/tournaments` endpoints still handle past finishes.
 
-- `GET /api/tournaments/draft` returns the account’s events and any preset lineup.
+- `GET /api/tournaments/draft` returns the account’s events, any preset lineup
+  and an alphabetical `locations` list combining the venue catalog with saved
+  game and tournament locations. A custom location or blank is also valid.
 - `POST /api/tournaments/draft` accepts `name`, `day` (YYYY-MM-DD), `timezone`,
   `location`, `division`, `buy_in` (whole dollars) and eight distinct `players`.
   In manual mode the first four play on Net 1 in Pool B, the others on Net 2
@@ -82,6 +84,12 @@ private. The original `/api/tournaments` endpoints still handle past finishes.
   Each pool totals 18 and the server shuffles positions before saving them.
 - `GET /api/tournaments/draft/<id>` returns the scorecard. Use its match keys,
   teams and available partner choices. Court numbers can switch in the playoffs.
+- To add one doubles game, post `action=add` with the current `version`,
+  `winner1`, `winner2`, `loser1`, `loser2`, `winner_score`, `loser_score`, optional
+  `comments` and optional `pool` (`A`, `B`, or blank for automatic). The server
+  matches the unplayed pairing, applies the tournament date, division and location,
+  and returns the updated card with `added_game_id`. Use the next version for
+  the next submission. Unmatched or previously scored pairings are rejected.
 - `POST /api/tournaments/draft/<id>` requires the current `version` and an
   `action`. Send `score` with `key`, left score `a`, right score `b` and an optional
   `comment`. Send `pick` with team `number` and `partner`. Send `clear` with `key`

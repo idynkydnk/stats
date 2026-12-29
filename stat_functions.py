@@ -72,7 +72,7 @@ def clear_stats_cache():
             # Game/roster triggers invalidate the affected sport in every worker.
             # Explicit admin clears and non-request maintenance still clear all.
             game_writes = {'api_doubles_create', 'api_doubles_update', 'api_doubles_delete',
-                           'api_tournament_card', 'tournament_detail',
+                           'api_tournament_card', 'tournament_detail', 'tournament_add_game',
                            'api_vollis_create', 'api_vollis_update', 'api_vollis_delete',
                            'api_other_create', 'api_other_update', 'api_other_delete',
                            'add_game', 'update', 'delete_game', 'add_vollis_game',

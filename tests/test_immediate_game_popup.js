@@ -18,7 +18,7 @@ async function checkSave(response, rejects = false) {
     const context = {
         document: { getElementById: id => id === 'add-game-form' ? form : fields[id] },
         Date, Intl, FormData: class { constructor(input) { assert.equal(input, form); } },
-        nameFields: ['winner1', 'winner2', 'loser1', 'loser2'],
+        tournamentEntry: null, nameFields: ['winner1', 'winner2', 'loser1', 'loser2'],
         fetch: (url, options) => {
             calls.push('save');
             assert.equal(url, form.action);

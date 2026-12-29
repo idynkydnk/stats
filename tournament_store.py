@@ -4,7 +4,7 @@ import json
 import secrets
 from zoneinfo import ZoneInfo
 
-from draft_tournament import new_event, scorecard, validate_score
+from draft_tournament import match_entry, new_event, scorecard, validate_score
 
 
 class CardChanged(ValueError):
@@ -141,6 +141,9 @@ def change_event(conn, owner, ident, body):
         raise CardChanged('This scorecard changed. Refresh it before saving again.')
     card = scorecard(event, saved)
     action = body.get('action')
+    if action == 'add':
+        body = match_entry(card, body)
+        action = 'score'
     change = None
     if action == 'pick':
         _pick(event, card, body)

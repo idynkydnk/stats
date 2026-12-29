@@ -1,4 +1,5 @@
 from collections import Counter
+import json
 from pathlib import Path
 import sqlite3
 import unittest
@@ -8,6 +9,7 @@ from bs4 import BeautifulSoup
 from jinja2 import FileSystemLoader
 
 from draft_tournament import BEACH_LINEUP, new_event
+from game_locations import CATALOG, game_location
 from email_content import build_doubles_email_payload, recap_html_for_page, _recap_winner_names
 from private_accounts import account_for_user, ai_account_context, provision_database
 from stat_functions import calculate_stats_from_games
@@ -44,7 +46,7 @@ class DraftTournamentTests(unittest.TestCase):
         register_tournaments(self.app, self.service)
         self.app.jinja_loader = FileSystemLoader(str(Path(__file__).resolve().parents[1] / 'templates'))
         self.app.context_processor(lambda: dict(base_template='base.html', stats_location_url=lambda **kw: '/'))
-        for endpoint in ('index', 'tournaments', 'seasons_list', 'login', 'logout', 'stats_default', 'player_list',
+        for endpoint in ('index', 'tournaments', 'seasons_list', 'login', 'logout', 'stats_default', 'player_list', 'games', 'stats',
                          'my_review_2026', 'review_2026', 'select_ai_prompt', 'my_ai_recaps', 'my_ai_flyers', 'add_game'):
             if endpoint not in self.app.view_functions:
                 self.app.add_url_rule('/stub/' + endpoint, endpoint, lambda: '')
@@ -189,15 +191,35 @@ class DraftTournamentTests(unittest.TestCase):
         self.assertEqual(self.app.test_client().get(BASE).status_code, 401)
         bob = self.register(self.b, 'bob')
         self.assertEqual(self.b.get(self.path_api, headers=bob).status_code, 404)
-        self.assertEqual(self.b.get(BASE, headers=bob).json, dict(events=[], preset=[]))
+        directory = self.b.get(BASE, headers=bob).json
+        self.assertEqual(directory['events'], [])
+        self.assertEqual(directory['preset'], [])
         self.assertEqual(self.b.post(self.path_api, headers=bob, json=dict(action='score', version=1)).status_code, 404)
         self.assertEqual(self.a.post(self.web, data={'action': 'score'}).status_code, 400)
         page = BeautifulSoup(self.a.get(self.web).text, 'html.parser')
-        csrf = page.select_one('[name=csrf_token]')['value']
-        self.assertEqual(len(page.select('form[data-change]')), 6)
-        response = self.a.post(self.web, data=dict(action='score', version=1, key='B1', a=21, b=18,
-                                                 csrf_token=csrf), headers={'X-Scorecard': '1'})
-        self.assertIn('Edit score', response.text)
+        self.assertFalse(page.select('form[data-change]'))
+        add = self.web + 'add/'
+        self.assertTrue(page.find('a', href=add))
+        self.assertEqual(self.b.get(add, headers=bob).status_code, 404)
+        form = BeautifulSoup(self.a.get(add).text, 'html.parser').select_one('#add-game-form')
+        self.assertEqual(form['action'], add)
+        self.assertEqual([el['value'] for el in form.select('[name=pool]')], ['', 'A', 'B'])
+        self.assertEqual(len(form.select('#players option')), 8)
+        first = self.card['games'][0]
+        body = dict(version=1, pool='A', winner1=first['right'][1], winner2=first['right'][0],
+                    loser1=first['left'][0], loser2=first['left'][1], winner_score=21, loser_score=18,
+                    comments='On net one', csrf_token=form.select_one('[name=csrf_token]')['value'])
+        headers = {'Accept': 'application/json'}
+        wrong = self.a.post(add, data=body, headers=headers)
+        self.assertEqual(wrong.status_code, 400)
+        self.assertIn('pool', wrong.json['error'])
+        body['pool'] = 'B'
+        response = self.a.post(add, data=body, headers=headers)
+        self.assertEqual(response.json['version'], 2)
+        self.assertEqual(response.json['saved_game']['title'], 'Pool B · Round 1 · Net 1')
+        self.assertEqual(len(response.json['remaining']), 5)
+        self.assertEqual(self.a.post(add, data=body, headers=headers).status_code, 409)
+        self.assertIn('Edit score', self.a.get(self.web).text)
         self.assertEqual(self.a.get(self.path_api, headers=self.headers).json['played'], 1)
         self.assertEqual(self.a.get(BASE, headers=self.headers).json['events'][0]['played'], 1)
         self.assertIn('Create scorecard', self.a.get('/tournaments/new/').text)
@@ -206,6 +228,60 @@ class DraftTournamentTests(unittest.TestCase):
         self.assertEqual([n['value'] for n in setup.select('[name=players]')], BEACH_LINEUP)
         self.assertEqual(self.b.get('/tournaments/new/', headers=bob, query_string={'repeat': self.card['id']}).status_code, 404)
         self.assertNotIn('Joey Cash', self.b.get(BASE, headers=bob).text)
+
+    def test_one_at_a_time_sorts_out_of_order_without_duplicate_games(self):
+        self.start()
+        def entry(game):
+            return dict(action='add', winner1=game['right'][1].upper(), winner2=game['right'][0],
+                        loser1=game['left'][1], loser2=game['left'][0], winner_score=23, loser_score=21,
+                        comments=game['key'], location='Ignore this', division='open', game_date='1990-01-01')
+
+        first = entry(self.card['games'][-1])
+        self.change(400, **dict(first, winner_score=18))
+        self.change(400, **dict(first, loser1=self.card['games'][0]['left'][0]))
+        for game in reversed(self.card['games']):
+            self.change(**entry(game))
+            saved = next(g for g in self.card['games'] if g['game_id'] == self.card['added_game_id'])
+            self.assertEqual(saved['key'], game['key'])
+            self.assertEqual((saved['a'], saved['b']), (21, 23))
+            self.change(400, **entry(game))
+        self.assertTrue(self.card['ready'])
+        self.assertIn('#draft', self.a.get(self.web + 'add/').location)
+        self.draft()
+        self.assertNotIn('name="pool"', self.a.get(self.web + 'add/').text)
+        for start in (6, 8):
+            for game in reversed(self.card['games'][start:]):
+                self.change(**entry(game))
+        self.assertTrue(self.card['complete'])
+        self.assertIn('#totals', self.a.get(self.web + 'add/').location)
+        self.assertEqual(len(self.card['places']), 4)
+        self.assertTrue(all(p['wins'] + p['losses'] == 5 for p in self.card['overall']))
+        with sqlite3.connect(self.account) as conn:
+            rows = conn.execute('SELECT location, division, date(game_date), comments FROM games').fetchall()
+            self.assertEqual(len(rows), 10)
+            self.assertEqual({r[:3] for r in rows}, {(game_location('The Oasis'), 'women', self.data['day'])})
+            self.assertEqual({r[3] for r in rows}, {g['key'] for g in self.card['games']})
+
+    def test_searchable_locations_include_all_history_and_catalog_on_web_and_iphone(self):
+        saved = [f'Saved court {i}' for i in range(35)]
+        self.service._game_location_form_context = lambda: dict(
+            locations=saved + ['BAYHEAD', 'Bayhead Action Park', '', 'saved COURT 2'])
+        with sqlite3.connect(self.account) as conn:
+            conn.execute('CREATE TABLE IF NOT EXISTS tournaments (location TEXT)')
+            conn.execute("INSERT INTO tournaments (location) VALUES ('Old club')")
+        self.data['location'] = "Club & Pier"
+        self.start()
+        locations = self.a.get(BASE, headers=self.headers).json['locations']
+        expected = [game_location(v['place']) for v in CATALOG['venues']] + saved + ['Old club', 'Club & Pier']
+        self.assertEqual(locations, sorted(expected, key=str.casefold))
+        for query in ({}, {'repeat': self.card['id']}):
+            page = BeautifulSoup(self.a.get('/tournaments/new/', query_string=query).text, 'html.parser')
+            self.assertEqual(json.loads(page.select_one('#location-wrap')['data-locations']), locations)
+            self.assertEqual(page.select_one('[name=location]')['value'], 'Club & Pier' if query else '')
+        bob = self.register(self.b, 'bob')
+        theirs = self.b.get(BASE, headers=bob).json['locations']
+        self.assertNotIn('Old club', theirs)
+        self.assertNotIn('Club & Pier', theirs)
 
     def test_private_balance_and_names(self):
         for invalid in (dict(players=['One']*8), dict(players=BEACH_LINEUP[:7] + ['  brad  bozeman ']),

@@ -20,7 +20,7 @@ async function checkRefresh(query, fail = false) {
     let loaded, requested, shown;
     const names = [...Array.from({ length: 15 }, (_, i) => `Recent Player ${i}`), 'Trent Goldman'];
     const context = {
-        allPlayers: ['John Moran'], nameFields: ['winner1', 'winner2', 'loser1', 'loser2'],
+        tournamentEntry: null, allPlayers: ['John Moran'], nameFields: ['winner1', 'winner2', 'loser1', 'loser2'],
         Event: class { constructor(type) { this.type = type; } },
         document: { activeElement: field,
             getElementById: id => ({ players: roster, winner1: field, winner1List: list })[id],

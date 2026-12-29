@@ -1,5 +1,17 @@
 [
   {
+    "id": "ios-2026-12-29-tournament-scores",
+    "date": "2026-12-29",
+    "subject": "iPhone: Enter tournament games one at a time",
+    "body": "Use Add Game to tap names and scores just like regular doubles. Choose a pool to narrow the names or let Stats sort each result into the right pool or playoff round."
+  },
+  {
+    "id": "ios-2026-12-29-tournament-locations",
+    "date": "2026-12-29",
+    "subject": "iPhone: Search all tournament locations",
+    "body": "Tap Location when creating a tournament to see every venue and your saved places. Type any part of a name or town to narrow the list, or enter a new place."
+  },
+  {
     "id": "ios-2026-12-29-draft-tournaments",
     "date": "2026-12-29",
     "subject": "iPhone: Run a doubles tournament on two nets",

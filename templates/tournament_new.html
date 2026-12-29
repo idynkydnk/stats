@@ -18,7 +18,12 @@
         <div class="tour-grid">
             <label>Tournament name<input name="name" maxlength="80" required value="{{ values.get('name', 'Beach doubles') }}"></label>
             <label>Date<input name="day" type="date" required value="{{ values.get('day', day) }}"></label>
-            <label>Location<input name="location" list="tour-locations" maxlength="200" placeholder="Choose or type a court" value="{{ values.get('location', '') }}"></label>
+            <div>
+                <label for="location">Location</label>
+                {% with location_value=values.get('location', ''), location_maxlength=200 %}
+                {% include 'partials/edit_game_location.html' %}
+                {% endwith %}
+            </div>
             <label>Division<select name="division">
                 <option value="open">Men’s Doubles</option>
                 <option value="women" {% if values.get('division', division) == 'women' %}selected{% endif %}>Women’s Doubles</option>
@@ -36,15 +41,20 @@
         <section class="tour-box">
             <small data-net="{{ net }}">Net {{ net }} · Pool {{ 'B' if net == 1 else 'A' }}</small>
             {% for i in range((net-1)*4, net*4) %}
-            <label class="tour-position"><span>{{ i%4+1 }}</span><input name="players" required list="tour-roster" maxlength="80" autocomplete="off" placeholder="Player name" value="{{ lineup[i]|default('') }}"></label>
+            <div class="tour-player">
+                <label class="tour-position"><span>{{ i%4+1 }}</span><input name="players" required list="tour-roster" maxlength="80" autocomplete="off" placeholder="Player name" value="{{ lineup[i]|default('') }}"></label>
+                <div class="tour-suggestions" hidden></div>
+            </div>
             {% endfor %}
         </section>
         {% endfor %}
     </div>
     <datalist id="tour-roster">{% for player in roster %}<option value="{{ player }}">{% endfor %}</datalist>
-    <datalist id="tour-locations">{% for item in locations %}<option value="{{ item }}">{% endfor %}</datalist>
     <p>Check the names before starting. Each saved score counts in regular doubles stats.</p>
     <button class="tour-primary" type="submit">Create scorecard</button>
 </form>
 {% endblock %}
-{% block extra_js %}<script src="{{ url_for('static', filename='js/tournaments.js') }}" defer></script>{% endblock %}
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/player-suggestions.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/tournaments.js') }}" defer></script>
+{% endblock %}

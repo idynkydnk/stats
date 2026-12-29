@@ -7,6 +7,7 @@ from flask import abort, flash, jsonify, redirect, render_template, request, ses
 
 from doubles_division import default_division
 from draft_tournament import BEACH_LINEUP, schedule_text
+from game_locations import CATALOG, game_location
 from private_accounts import connect_data
 from tournament_store import CardChanged, change_event, create_event, event_list, linked_event, read_card
 
@@ -19,6 +20,23 @@ def register_tournaments(app, service):
 
     def preset():
         return BEACH_LINEUP if owner().casefold() == 'kyle' else []
+
+    def directory():
+        # Use the same account-scoped history as game entry, without a recent
+        # limit. A tournament can have a location before its first score.
+        with closing(connect_data(site_path)) as conn:
+            events = event_list(conn, owner())
+            places = [venue['place'] for venue in CATALOG['venues']]
+            places.extend(service._game_location_form_context()['locations'])
+            places.extend(event['location'] for event in events)
+            if conn.execute("SELECT 1 FROM sqlite_master WHERE name='tournaments'").fetchone():
+                places.extend(row[0] for row in conn.execute('SELECT DISTINCT location FROM tournaments'))
+        labels = {}
+        for place in places:
+            label = game_location(place, historical=False)
+            if label:
+                labels.setdefault(label.casefold(), label)
+        return dict(events=events, preset=preset(), locations=sorted(labels.values(), key=str.casefold))
 
     def token():
         if not session.get('tournament_csrf'):
@@ -41,7 +59,8 @@ def register_tournaments(app, service):
                 response = app.make_response(view(*args, **kwargs))
             except ValueError as exc:
                 status = 409 if isinstance(exc, CardChanged) else 400
-                if request.path.startswith('/api/') or request.headers.get('X-Scorecard'):
+                if (request.path.startswith('/api/') or request.headers.get('X-Scorecard')
+                        or request.accept_mimetypes.best == 'application/json'):
                     return jsonify(error=str(exc)), status
                 if request.method == 'GET':
                     abort(409, description=str(exc))
@@ -63,10 +82,10 @@ def register_tournaments(app, service):
         with closing(connect_data(site_path)) as conn, conn:
             return create_event(conn, owner(), body())
 
-    def card_for(ident):
+    def card_for(ident, entry=None):
         with closing(connect_data(site_path)) as conn, conn:
             if request.method == 'POST':
-                card, change = change_event(conn, owner(), ident, body())
+                card, change = change_event(conn, owner(), ident, entry if entry is not None else body())
             else:
                 conn.execute('BEGIN')
                 card, change = read_card(conn, owner(), ident), None
@@ -74,6 +93,8 @@ def register_tournaments(app, service):
             abort(404)
         if change:
             action, game_id, removed_players = change
+            if action == 'Added':
+                card['added_game_id'] = game_id
             service.clear_stats_cache()
             service.log_activity(f'{action} tournament game', target='doubles_game', target_id=game_id,
                                  summary=f"{card['name']} · {card['day']}")
@@ -97,8 +118,7 @@ def register_tournaments(app, service):
         if request.method == 'POST':
             card = create()
             return jsonify(dict(card, schedule=schedule_text(card))), 201
-        with closing(connect_data(site_path)) as conn:
-            return jsonify(events=event_list(conn, owner()), preset=preset())
+        return jsonify(directory())
 
     @app.route('/api/tournaments/draft/<ident>', methods=['GET', 'POST'])
     @protected
@@ -121,10 +141,9 @@ def register_tournaments(app, service):
         players = service.entry_player_names(
             site_path, service.all_players_ordered_for_doubles(current_username=owner()),
             owner(), service.is_admin(owner()))
-        return render_template('tournament_new.html', values=values, preset=preset(),
+        return render_template('tournament_new.html', values=values, **directory(),
                                roster=players, day=service.stats_today().isoformat(),
-                               division=default_division(owner()), csrf=token(),
-                               **service._game_location_form_context())
+                               division=default_division(owner()), csrf=token())
 
     @app.route('/tournaments/<ident>/', methods=['GET', 'POST'])
     @protected
@@ -135,6 +154,29 @@ def register_tournaments(app, service):
         if request.method == 'POST':
             return redirect(url_for('tournament_detail', ident=ident))
         return render_template('tournament_detail.html', card=card, csrf=token())
+
+    @app.route('/tournaments/<ident>/add/', methods=['GET', 'POST'])
+    @protected
+    def tournament_add_game(ident):
+        entry = dict(body(), action='add') if request.method == 'POST' else None
+        card = card_for(ident, entry)
+        remaining = [game for game in card['games'] if not game['game_id']]
+        back = url_for('tournament_detail', ident=ident,
+                       _anchor='totals' if card['complete'] else 'draft' if not remaining else None)
+        if entry and request.accept_mimetypes.best == 'application/json':
+            game = next(g for g in card['games'] if g['game_id'] == card['added_game_id'])
+            receipt = dict(title=f"{game['title']} · Round {game['round']} · Net {game['net']}",
+                           winners=' & '.join(game['winner']), losers=' & '.join(game['loser']),
+                           winner_score=max(game['a'], game['b']), loser_score=min(game['a'], game['b']),
+                           location=card['location'], comment=game['comment'])
+            return jsonify(saved_game=receipt, version=card['version'], remaining=remaining,
+                           stage=card['stage'], played=card['played'], back=back)
+        if entry or not remaining:
+            return redirect(back)
+        return render_template('add_game.html', tournament=card, remaining=remaining,
+                               scorecard_url=back, csrf=token(), players=card['players'],
+                               form_action=request.path, year=card['day'][:4], games=[], saved_game=None,
+                               doubles_division=card['division'])
 
     @app.before_request
     def edit_linked_game_on_card():

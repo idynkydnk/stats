@@ -42,6 +42,22 @@
     padding: 10px; margin: 5px 0; border-radius: 9px; background: var(--sr-bg); border: 1px solid var(--sr-line);
 }
 .tour input:focus, .tour select:focus { outline: 2px solid var(--sr-accent); }
+.tour .game-location input:not([type=checkbox]) { padding-right: 40px; text-align: left; }
+.tour .game-location .clear-field-btn { padding: 0; }
+.tour .game-location-field .location-credit:not([hidden]) {
+    text-transform: none; font-weight: normal; letter-spacing: normal;
+}
+.tour .game-location-field [hidden] { display: none; }
+.tour-player { position: relative; }
+.tour-suggestions {
+    position: absolute; top: 100%; left: 18px; right: 0; z-index: 10; max-height: 260px;
+    overflow-y: auto; background: var(--sr-panel); border: 1px solid var(--sr-line); border-radius: 10px;
+}
+.tour .tour-suggestions button {
+    display: block; width: 100%; min-height: 46px; text-align: left; font-size: 16px;
+    border: none; border-bottom: 1px solid var(--sr-line); border-radius: 0;
+}
+.tour .tour-suggestions button:hover { color: var(--sr-accent); background: var(--sr-accent-dim); }
 .tour .tour-line input:not([type=checkbox]), .tour-line b { width: 62px; text-align: center; flex-shrink: 0; font-size: 19px; }
 .tour-line b { background: var(--sr-bg); border-radius: 8px; padding: 5px; }
 .tour-line { padding: 4px 0; }

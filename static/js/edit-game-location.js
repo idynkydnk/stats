@@ -229,7 +229,13 @@ function installVenueReview(dialog, field, venues, stopLookup, states) {
     field.addEventListener('input', () => {
         const query = field.value.trim().toLowerCase();
         const alias = savedVenueLabel(query, venues);
-        show(query ? locations.filter(location => location === alias || location.toLowerCase().includes(query)) : []);
+        const starts = [], contains = [];
+        for (const location of locations) {
+            const label = location.toLowerCase();
+            if (label.startsWith(query)) starts.push(location);
+            else if (location === alias || label.includes(query)) contains.push(location);
+        }
+        show(starts.concat(contains));
         updateClear();
     });
     field.addEventListener('change', updateClear);

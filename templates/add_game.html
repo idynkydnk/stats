@@ -1,9 +1,16 @@
 {% extends base_template %}
 {% block active_tab %}doubles{% endblock %}
-{% block title %}Add {{ doubles_label }} Game{% endblock %}
+{% block title %}{% if tournament %}Add game · {{ tournament.name }}{% else %}Add {{ doubles_label }} Game{% endif %}{% endblock %}
 {% block extra_css %}
 <style>
 .sr-form-container { max-width: 400px; margin: 0 auto; padding: 0 16px; }
+.entry-pools { display: flex; gap: 6px; margin: 10px 0 14px; }
+.entry-pools label { flex: 1; cursor: pointer; text-align: center; }
+.entry-pools input { position: absolute; opacity: 0; }
+.entry-pools span { display: block; padding: 12px 4px; border: 1px solid var(--sr-line); border-radius: 10px; }
+.entry-pools input:checked + span { background: var(--sr-accent); color: #0b0f14; font-weight: 650; }
+.entry-pools input:focus-visible + span { outline: 2px solid var(--sr-text); }
+.entry-pools input:disabled + span { opacity: .45; }
 .autocomplete { position: relative; margin-bottom: 12px; }
 .autocomplete input, .autocomplete textarea { width: 100%; padding: 14px 16px; background: var(--sr-panel); border: 1px solid var(--sr-line); border-radius: 10px; color: var(--sr-text); font-size: 16px; box-sizing: border-box; text-align: center; }
 .autocomplete input:focus, .autocomplete textarea:focus { outline: none; border-color: var(--sr-accent); }
@@ -84,21 +91,40 @@ textarea { resize: vertical; min-height: 60px; }
         <header class="sr-header sr-header-compact">
             <h1 class="sr-title">Add</h1>
             <div class="sr-header-actions">
-                {% set header_back_url = url_for('stats', year=year) %}
-                {% set header_back_label = 'Stats' %}
+                {% set header_back_url = scorecard_url if tournament else url_for('stats', year=year) %}
+                {% set header_back_label = 'Scorecard' if tournament else 'Stats' %}
                 {% set header_hide_year = true %}
                 {% include 'partials/page_header_actions.html' %}
             </div>
         </header>
+        {% if not tournament %}
         {% set add_section = "doubles" %}
         {% include 'partials/add_game_navigation.html' %}
+        {% endif %}
         <div class="sr-form-container">
             <form method="post" action="{{ form_action or url_for('add_game') }}" id="add-game-form">
+                {% if tournament %}
+                <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                <input type="hidden" name="version" value="{{ tournament.version }}">
+                <input type="hidden" id="location" value="{{ tournament.location }}">
+                <strong id="entry-tournament">{{ tournament.name }}</strong>
+                <p id="entry-progress">{{ tournament.stage }} · {{ tournament.played }}/10</p>
+                <p>{{ tournament.day }}{% if tournament.location %} · {{ tournament.location }}{% endif %}</p>
+                {% if not tournament.ready %}
+                <div class="entry-pools" role="group" aria-label="Pool">
+                    <label><input type="radio" name="pool" value="" checked><span>Auto</span></label>
+                    {% for pool in ['A', 'B'] %}
+                    <label><input type="radio" name="pool" value="{{ pool }}"><span>Pool {{ pool }}</span></label>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                {% else %}
                 <label for="division">Doubles category</label>
                 <select name="division" id="division" style="width:100%;padding:12px;margin-bottom:16px" onchange="window.location.href='{{ url_for('add_game', division=None) }}?division=' + this.value">
                     <option value="open" {% if doubles_division == 'open' %}selected{% endif %}>Men’s Doubles</option>
                     <option value="women" {% if doubles_division == 'women' %}selected{% endif %}>Women’s Doubles</option>
                 </select>
+                {% endif %}
                 <input type="hidden" name="client_date" id="client_date" value="">
                 <input type="hidden" name="client_time" id="client_time" value="">
                 <input type="hidden" name="entered_timezone" id="entered_timezone" value="">
@@ -133,9 +159,11 @@ textarea { resize: vertical; min-height: 60px; }
                     <button type="button" class="clear-field-btn" title="Clear" aria-label="Clear"><i class="fas fa-times"></i></button>
                     <div class="autocomplete-list" id="loser_scoreList"></div>
                 </div>
+                {% if not tournament %}
                 {% with new_game=true, location_value='' %}
                 {% include 'partials/edit_game_location.html' %}
                 {% endwith %}
+                {% endif %}
                 <div class="autocomplete has-clear empty">
                     <textarea name="comments" id="comments" placeholder="Comments (optional)" rows="2"></textarea>
                     <button type="button" class="clear-field-btn" title="Clear" aria-label="Clear"><i class="fas fa-times"></i></button>
@@ -150,6 +178,7 @@ textarea { resize: vertical; min-height: 60px; }
                 </div>
             </form>
         </div>
+        {% if not tournament %}
         <div class="sr-card" id="add-game-todays-stats-card" style="margin-top: 30px;">
             <h2 style="font-size: 16px; margin-bottom: 12px;">Today's Stats</h2>
             <div id="add-game-todays-stats-body">
@@ -221,11 +250,13 @@ textarea { resize: vertical; min-height: 60px; }
             </div>
             <button type="button" class="sr-email-btn" id="add-game-ai-email-btn" onclick="generateAndEmailSummary()" {% if not games %}style="display:none;"{% endif %}>Generate AI Summary & Email</button>
         </div>
+        {% endif %}
 {% endblock %}
 {% block extra_js %}
 <script>{{ inline_stats_script }}</script>
 <script src="{{ url_for('static', filename='js/player-suggestions.js', v='20261009') }}"></script>
 <script src="{{ url_for('static', filename='js/score-suggestions.js', v='20261012') }}"></script>
+{% if tournament %}<script src="{{ url_for('static', filename='js/tournament-entry.js') }}"></script>{% endif %}
 <script>
 (function() {
     var tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -237,7 +268,8 @@ textarea { resize: vertical; min-height: 60px; }
         if (!t || (t.tagName !== 'INPUT' && t.tagName !== 'TEXTAREA' && t.tagName !== 'SELECT')) return;
         if (t.closest('#menu-sidebar') || t.closest('.menu-sidebar')) return;
         if (t.type === 'hidden' || t.type === 'checkbox' || t.type === 'radio' || t.disabled) return;
-        t.scrollIntoView({ block: 'start', behavior: 'smooth', inline: 'nearest' });
+        const target = (t.id === 'winner1' && document.querySelector('.entry-pools')) || t;
+        target.scrollIntoView({ block: 'start', behavior: 'smooth', inline: 'nearest' });
     });
 })();
 var allPlayers = Array.from(document.getElementById('players').options).map(function(o) { return o.value; });
@@ -359,7 +391,8 @@ function refreshTodaysDoublesDashboard() {
 }
 var nameFields = ['winner1', 'winner2', 'loser1', 'loser2'];
 var nextFields = { winner1: 'winner2', winner2: 'loser1', loser1: 'loser2', loser2: 'winner_score', winner_score: 'loser_score' };
-var winnerScores = ['21', '15', '22', '23', '16'];
+var tournamentEntry = {% if tournament %}setupTournamentEntry({{ remaining|tojson }}, nameFields){% else %}null{% endif %};
+var winnerScores = tournamentEntry ? ['21', '22', '23', '24', '25'] : ['21', '15', '22', '23', '16'];
 function getSelectedPlayers(excludeField) {
     return nameFields.map(function(id) { return document.getElementById(id).value.trim(); }).filter(function(v) { return v && v !== (excludeField ? excludeField.value.trim() : ''); });
 }
@@ -370,7 +403,7 @@ function showList(field, list, items) {
     list.innerHTML = '';
     var visible = nameFields.includes(field.id)
         ? rankPlayerSuggestions(items, field.value).slice(0, 8)
-        : items.slice(0, 12);
+        : tournamentEntry ? items : items.slice(0, 12);
     visible.forEach(function(item) {
         var div = document.createElement('div');
         div.textContent = item;
@@ -418,10 +451,17 @@ function getLoserScores() {
     var ws = parseInt(document.getElementById('winner_score').value, 10) || 21;
     var scores = [];
     for (var i = Math.max(0, ws - 2); i >= 0; i--) scores.push(i.toString());
+    if (tournamentEntry && ws > 0) scores.push(String(ws - 1));
     return scores;
 }
-nameFields.forEach(function(id) { setupAutocomplete(id, function(field) { return allPlayers.filter(function(p) { return getSelectedPlayers(field).indexOf(p) === -1; }); }); });
-setupAutocomplete('winner_score', function(field) { return winnerScoreSuggestions(field.value, winnerScores); });
+nameFields.forEach(function(id) { setupAutocomplete(id, function(field) {
+    var choices = tournamentEntry ? tournamentEntry.players(field) : allPlayers;
+    return choices.filter(function(p) { return getSelectedPlayers(field).indexOf(p) === -1; });
+}); });
+setupAutocomplete('winner_score', function(field) {
+    var scores = winnerScoreSuggestions(field.value, winnerScores);
+    return tournamentEntry ? scores.filter(score => Number(score) >= 21) : scores;
+});
 setupAutocomplete('loser_score', getLoserScores);
 document.addEventListener('click', function(e) {
     if (!e.target.closest('.autocomplete')) {
@@ -521,7 +561,7 @@ document.getElementById('add-game-form').addEventListener('submit', async functi
     var priorityNames = nameFields.map(function(id) { return document.getElementById(id).value.trim(); });
     try {
         window.showSavedGamePopup({
-            title: document.getElementById('division').selectedOptions[0].textContent,
+            title: tournamentEntry ? document.getElementById('entry-tournament').textContent : document.getElementById('division').selectedOptions[0].textContent,
             winners: priorityNames.slice(0, 2).join(' & '),
             losers: priorityNames.slice(2, 4).join(' & '),
             winner_score: document.getElementById('winner_score').value,
@@ -539,6 +579,10 @@ document.getElementById('add-game-form').addEventListener('submit', async functi
             return;
         }
         clearAddGameForm();
+        if (tournamentEntry) {
+            tournamentEntry.saved(result);
+            return;
+        }
         lastGamePlayers = priorityNames;
         showRematchBtn();
         applyDoublesPlayerOrderAfterSave(priorityNames);
@@ -553,7 +597,7 @@ document.getElementById('add-game-form').addEventListener('submit', async functi
     }
 });
 document.addEventListener('DOMContentLoaded', function() {
-    refreshDoublesPlayersFromServer();
+    if (!tournamentEntry) refreshDoublesPlayersFromServer();
     setTimeout(function() { var w1 = document.getElementById('winner1'); var popup = document.getElementById('saved-game-popup'); if (w1 && !(popup && popup.open)) w1.focus(); }, 100);
 });
 function toggleAllGames() {

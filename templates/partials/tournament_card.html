@@ -31,7 +31,6 @@
     {% endfor %}
     {% if g.comment %}<p>{{ g.comment }}</p>{% endif %}
     <details><summary>Edit score</summary>
-    {% endif %}
     <form method="post" data-change>
         {{ fields() }}<input type="hidden" name="key" value="{{ g.key }}">
         {% for side, score, field in [(g.left, g.a, 'a'), (g.right, g.b, 'b')] %}
@@ -41,11 +40,16 @@
         {% endfor %}
         <input name="comment" type="text" aria-label="Game comment" placeholder="Comment (optional)" maxlength="2000" value="{{ g.comment }}">
         <div class="tour-actions">
-            <button class="tour-primary" name="action" value="score">{{ 'Save changes' if g.game_id else 'Save score' }}</button>
-            {% if g.game_id %}<button class="tour-clear" type="submit" name="action" value="clear" formnovalidate>Clear score</button>{% endif %}
+            <button class="tour-primary" name="action" value="score">Save changes</button>
+            <button class="tour-clear" type="submit" name="action" value="clear" formnovalidate>Clear score</button>
         </div>
     </form>
-    {% if g.game_id %}</details>{% endif %}
+    </details>
+    {% else %}
+    <strong>{{ g.left|join(' & ') }}</strong>
+    <p>vs</p>
+    <strong>{{ g.right|join(' & ') }}</strong>
+    {% endif %}
 </article>
 {% endfor %}
 </div>
@@ -60,6 +64,11 @@
     <progress max="10" value="{{ card.played }}" aria-label="Games played"></progress>
     {% if card.champions %}<strong>🏆 {{ card.champions|join(' & ') }}{% if card.prize %} · ${{ card.prize }} each{% endif %}</strong>{% endif %}
 </section>
+{% if card.games|rejectattr('game_id')|list %}
+<a class="tour-primary" href="{{ url_for('tournament_add_game', ident=card.id) }}">+ Add game</a>
+{% elif not card.complete %}
+<a class="tour-primary" href="#draft">Draft partners →</a>
+{% endif %}
 <nav class="tour-actions" aria-label="Tournament">
     <a href="#pools">Pools</a><a href="#draft">Draft</a><a href="#playoffs">Playoffs</a><a href="#totals">Stats</a>
     <button type="button" data-share>Copy schedule</button>
@@ -75,7 +84,7 @@
 </form>
 {% endif %}
 <h2 id="pools">Pool play · to 21</h2>
-<p>Rotate partners each round. Saving a score adds one game to doubles stats.</p>
+<p>Enter games in any order. Each result goes into its round and your doubles stats.</p>
 {% if not card.complete %}<div class="tour-grid">{% for p in card.pools %}{{ stats('Net ' ~ p.net ~ ' · Pool ' ~ p.name, p.stats) }}{% endfor %}</div>{% endif %}
 {{ matches(card.games[:6]) }}
 {{ stats(('Revised pool results' if card.revised else 'Draft order') if card.ready else 'Live pool results', card.order, true) }}
@@ -104,6 +113,9 @@
 {% endfor %}
 </div>
 <h2 id="playoffs">Semifinals · to 21</h2>
+{% if card.ready and card.games|rejectattr('game_id')|list %}
+<a class="tour-primary" href="{{ url_for('tournament_add_game', ident=card.id) }}">+ Add playoff game</a>
+{% endif %}
 <p>Team 1 plays Team 4. Team 2 plays Team 3. Partners stay together.</p>
 {{ matches(card.games[6:8]) }}
 <h2>Finals · to 21</h2>

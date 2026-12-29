@@ -81,6 +81,39 @@ def validate_score(a, b):
     return a, b
 
 
+def match_entry(card, body):
+    """Map the Add Game fields to an unplayed match, in either team order."""
+    def pair(names):
+        return {player_name_identity_key(name) for name in names}
+
+    names = [_text(body.get(field), 80, 'a player name', True)
+             for field in ('winner1', 'winner2', 'loser1', 'loser2')]
+    if len(pair(names)) != 4:
+        raise ValueError('Choose four different players.')
+    winners, losers = pair(names[:2]), pair(names[2:])
+    win, loss = validate_score(body.get('winner_score'), body.get('loser_score'))
+    if win <= loss:
+        raise ValueError('The winning score must be higher.')
+    pool = body.get('pool', '')
+    if pool not in ('', 'A', 'B') or (pool and card['ready']):
+        raise ValueError('Check the selected pool.')
+    played = False
+    for game in card['games']:
+        if pool and game['title'] != 'Pool ' + pool:
+            continue
+        left, right = pair(game['left']), pair(game['right'])
+        if (winners, losers) not in ((left, right), (right, left)):
+            continue
+        if game['game_id']:
+            played = True
+            continue
+        a, b = (win, loss) if winners == left else (loss, win)
+        return dict(key=game['key'], a=a, b=b, comment=body.get('comments', ''))
+    if played:
+        raise ValueError('That game was already entered. Use Edit score on the scorecard to correct it.')
+    raise ValueError('These teams do not match an open game. Check the pool and partners on the scorecard.')
+
+
 def _standings(names, games, draw):
     rows = {name: dict(name=name, wins=0, losses=0, plus=0, against=0, diff=0)
             for name in names}
