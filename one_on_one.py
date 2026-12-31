@@ -223,7 +223,7 @@ def api_stats(year):
 
 
 def api_games(year):
-    import stats as S
+    from ios_api import set_game_edit_permissions
     rows = games(year, selected_format())
     tokens = request.args.get('q', '').casefold().split()
     if tokens:
@@ -237,10 +237,7 @@ def api_games(year):
         abort(400, 'Invalid page')
     page = [dict(g) for g in rows[offset:offset + limit]]
     for source, table in [('vollis', 'vollis_games'), ('other', 'other_games')]:
-        editable = S._editable_game_ids(table, [g['source_id'] for g in page if g['source'] == source])
-        for game in page:
-            if game['source'] == source:
-                game['can_edit'] = game['source_id'] in editable
+        set_game_edit_permissions(table, [g for g in page if g['source'] == source], 'source_id')
     return dict(games=page, total=total, next_offset=offset + limit if offset + limit < total else None,
                 all_years=years(selected_format()))
 

@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+from contextlib import closing
 from private_accounts import connect_data, private_database
 from datetime import date, datetime, timedelta
 from functools import wraps
@@ -239,6 +240,23 @@ def _other_game_json(game):
     if 'game_id' in out and 'id' not in out:
         out['id'] = out['game_id']
     return out
+
+
+def set_game_edit_permissions(table, games, id_key='id'):
+    """Annotate response rows in one batch using the same ownership check as PUT."""
+    editable = set()
+    if (games and session.get('logged_in') and 'view' not in request.args
+            and request.headers.get('X-Stats-Preview') != '1'):
+        service = _S()
+        editable = service._editable_game_ids(table, [game[id_key] for game in games])
+        if editable and table == 'games':
+            # Tournament scores must be edited on their scorecard. The combined
+            # browse snapshot omits scorecards, so check the write database.
+            from tournament_store import linked_game_ids
+            with closing(sqlite3.connect(private_database() or service._stats_db_path())) as conn:
+                editable -= linked_game_ids(conn)
+    for game in games:
+        game['can_edit'] = game[id_key] in editable
 
 
 def _card_stats(card):
@@ -545,12 +563,13 @@ def register_ios_api(app):
         if 'limit' in request.args and not request.args.get('since'):
             from game_browse_page import game_page
             from stats_location_filter import filter_stats_connection
-            from contextlib import closing
             with closing(connect_data(_S()._stats_db_path())) as conn:
                 conn.row_factory = sqlite3.Row
                 filter_stats_connection(conn, 'vollis_games')
                 rows, page = game_page(conn, 'vollis_games')
-                return jsonify(games=[_vollis_game_dict(r) for r in rows], **page)
+                games = [_vollis_game_dict(r) for r in rows]
+            set_game_edit_permissions('vollis_games', games)
+            return jsonify(games=games, **page)
         from vollis_functions import vollis_year_games, all_vollis_years
         year = _year_arg('All years')
         since = (request.args.get('since') or '').strip()
@@ -569,8 +588,10 @@ def register_ios_api(app):
             games = filtered
         else:
             since_str = None
+        games = [_vollis_game_dict(g) for g in games]
+        set_game_edit_permissions('vollis_games', games)
         return jsonify({
-            'games': [_vollis_game_dict(g) for g in games],
+            'games': games,
             'all_years': all_vollis_years(),
             'deleted_ids': deleted_ids_since('vollis_game', since_str),
         })
@@ -828,12 +849,13 @@ def register_ios_api(app):
             from game_browse_page import game_page
             from stats_location_filter import filter_stats_connection
             from other_functions import readable_games_data
-            from contextlib import closing
             with closing(connect_data(_S()._stats_db_path())) as conn:
                 conn.row_factory = sqlite3.Row
                 filter_stats_connection(conn, 'other_games')
                 rows, page = game_page(conn, 'other_games')
-                return jsonify(games=[_other_game_json(r) for r in readable_games_data(rows)], **page)
+                games = [_other_game_json(r) for r in readable_games_data(rows)]
+            set_game_edit_permissions('other_games', games)
+            return jsonify(games=games, **page)
         from other_functions import other_year_games, all_other_years
         year = _year_arg('All years')
         game_name = (request.args.get('game_name') or '').strip()
@@ -849,8 +871,10 @@ def register_ios_api(app):
             except (ValueError, TypeError):
                 since_str = since
             games = [g for g in games if str(g.get('updated_at') or '') >= since_str]
+        games = [_other_game_json(g) for g in games]
+        set_game_edit_permissions('other_games', games)
         return jsonify({
-            'games': [_other_game_json(g) for g in games],
+            'games': games,
             'all_years': all_other_years(),
             'deleted_ids': deleted_ids_since('other_game', since_str),
         })

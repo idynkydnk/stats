@@ -1,5 +1,6 @@
 """Entry ownership controls game links and both edit request methods."""
 import ast
+from contextlib import closing
 from datetime import date, datetime
 from pathlib import Path
 import sqlite3
@@ -123,6 +124,61 @@ class GameEditPermissionTests(unittest.TestCase):
         response = self.client.put('/api/doubles/games/2', json={'loser_score': 16})
         self.assertEqual(response.status_code, 403)
         self.writes.assert_not_called()
+
+    def test_iphone_games_and_today_only_offer_valid_edits(self):
+        import ios_api
+        from mobile_game_sync import local_game_snapshot
+        from tournament_store import ensure_tables
+
+        foreign_id = (1 << 32) + 1
+        with closing(sqlite3.connect(self.database)) as conn, conn:
+            for table in ('games', 'vollis_games', 'other_games'):
+                conn.execute(f'INSERT INTO {table} VALUES (?, ?, ?)', (foreign_id, 'Alice', 'Alice'))
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN game_date TEXT DEFAULT '2026-12-31'")
+            conn.execute("INSERT INTO games (id, entered_by) VALUES (4, 'Alice')")
+            ensure_tables(conn)
+            conn.execute("INSERT INTO draft_matches VALUES ('event', 'final', 4)")
+
+        self.namespace['adminfx'].site_user_display_name = lambda username: username
+        self.namespace.update(local_game_snapshot=local_game_snapshot, _api_get_db=lambda: self.database,
+                              todays_doubles_dashboard_payload=lambda: dict(games=[dict(id=i) for i in (1, 2, 4)]))
+        nodes = [n for n in ast.parse((ROOT / 'stats.py').read_text()).body
+                 if isinstance(n, ast.FunctionDef) and n.name in {
+                     'api_doubles_list', '_api_game_row_to_dict', 'api_todays_doubles_dashboard'}]
+        exec(compile(ast.Module(body=nodes, type_ignores=[]), 'stats.py', 'exec'), self.namespace)
+        with patch.object(ios_api, '_ensure_deleted_table'):
+            ios_api.register_ios_api(self.app)
+
+        def permissions(path, **kwargs):
+            response = self.client.get(path, **kwargs)
+            self.assertEqual(response.status_code, 200)
+            return {game['id']: game['can_edit'] for game in response.json['games']}
+
+        with patch.object(ios_api, '_S', return_value=SimpleNamespace(**self.namespace)):
+            for kind in ('doubles', 'vollis', 'other'):
+                path = f'/api/{kind}/games?limit=50'
+                self.login('Alice')
+                allowed = {1: True, 2: False, 3: False, foreign_id: False}
+                if kind == 'doubles':
+                    allowed[4] = False  # Tournament matches have their own editor.
+                    self.assertEqual(permissions('/api/todays_doubles_dashboard'), {1: True, 2: False, 4: False})
+                self.assertEqual(permissions(path), allowed)
+                self.login('Admin')
+                self.assertEqual(permissions(path), {i: i in {1, 2, 3} for i in allowed})
+                self.assertFalse(any(permissions(path + '&view=shared').values()))
+                self.assertFalse(any(permissions(path, headers={'X-Stats-Preview': '1'}).values()))
+                self.login('')
+                self.assertFalse(any(permissions(path).values()))
+
+            # Add loads the unpaginated lists for today's Vollis and Other results.
+            self.login('Alice')
+            with patch('vollis_functions.vollis_year_games', return_value=[[1], [2]]), \
+                 patch('vollis_functions.all_vollis_years', return_value=[]), \
+                 patch('other_functions.other_year_games', return_value=[dict(game_id=1), dict(game_id=2)]), \
+                 patch('other_functions.all_other_years', return_value=[]), \
+                 patch('ios_api.deleted_ids_since', return_value=[]):
+                for kind in ('vollis', 'other'):
+                    self.assertEqual(permissions(f'/api/{kind}/games'), {1: True, 2: False})
 
     def test_other_and_vollis_api_updates_cannot_bypass_ownership(self):
         tree = ast.parse((ROOT / 'ios_api.py').read_text())

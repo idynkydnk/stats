@@ -1,5 +1,11 @@
 [
   {
+    "id": "ios-2026-12-31-edit-game-button",
+    "date": "2026-12-31",
+    "subject": "iPhone: Edit games with one tap",
+    "body": "In Games, tap Edit next to the date to correct a result. The button appears only on games you can edit, and you can still press and hold or swipe."
+  },
+  {
     "id": "ios-2026-12-29-tournament-finals",
     "date": "2026-12-29",
     "subject": "iPhone: Follow the tournament finals",

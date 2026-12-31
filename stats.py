@@ -5370,6 +5370,7 @@ def api_login():
 @local_game_snapshot
 def api_doubles_list():
     """List doubles games. Query: year=YYYY (optional), since=ISO8601 (optional, for sync - games with updated_at >= since). Public read."""
+    from ios_api import set_game_edit_permissions
     database = _api_get_db()
     conn = sqlite3.connect(database)
     conn.row_factory = sqlite3.Row
@@ -5379,7 +5380,9 @@ def api_doubles_list():
         from game_browse_page import game_page
         try:
             rows, page = game_page(conn, 'games')
-            return jsonify(games=[_api_game_row_to_dict(r) for r in rows], **page)
+            games = [_api_game_row_to_dict(r) for r in rows]
+            set_game_edit_permissions('games', games)
+            return jsonify(games=games, **page)
         finally:
             conn.close()
     cur = conn.cursor()
@@ -5403,6 +5406,7 @@ def api_doubles_list():
     rows = cur.fetchall()
     conn.close()
     games = [_api_game_row_to_dict(r) for r in rows]
+    set_game_edit_permissions('games', games)
     since_str_for_deletes = since_str
     try:
         from ios_api import deleted_ids_since
@@ -5631,7 +5635,10 @@ def api_doubles_players():
 @local_game_snapshot
 def api_todays_doubles_dashboard():
     """Today's stats + games for add doubles page (updates after AJAX submit)."""
-    return jsonify(todays_doubles_dashboard_payload())
+    from ios_api import set_game_edit_permissions
+    payload = todays_doubles_dashboard_payload()
+    set_game_edit_permissions('games', payload['games'])
+    return jsonify(payload)
 
 
 @app.route('/api/other_game_players', defaults={'game_name': ''})

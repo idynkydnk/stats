@@ -29,6 +29,12 @@ def ensure_tables(conn):
         END''')
 
 
+def linked_game_ids(conn):
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='draft_matches'").fetchone():
+        return set()
+    return {row[0] for row in conn.execute('SELECT game_id FROM draft_matches')}
+
+
 def linked_event(conn, game_id):
     if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='draft_matches'").fetchone():
         return None

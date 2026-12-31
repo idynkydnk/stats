@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 from urllib.parse import urlencode
 
-from flask import Flask, request
+from flask import Flask, request, session
 from jinja2 import ChoiceLoader, DictLoader, Environment, FileSystemLoader
 import one_on_one as singles
 from stats_location_filter import filter_stats_connection
@@ -150,14 +150,17 @@ class OneOnOneTests(unittest.TestCase):
             self.assertEqual({r['opponent']: (r['wins'], r['losses']) for r in detail['opponent_stats']}, {'B': (1, 1), 'C': (1, 0)})
 
     def test_api_pagination_source_permissions_and_format(self):
+        self.app.secret_key = 'test'
         service = SimpleNamespace(_editable_game_ids=lambda table, ids: set(ids) if table == 'vollis_games' else set(),
                                   player_avatar_context=lambda name: {})
         with patch.dict('sys.modules', stats=service):
             with self.app.test_request_context('/games?limit=2'):
+                session['logged_in'] = True
                 page = singles.api_games('All years')
                 self.assertEqual((page['total'], len(page['games']), page['next_offset']), (4, 2, 2))
                 self.assertTrue(all(g['can_edit'] == (g['source'] == 'vollis') for g in page['games']))
             with self.app.test_request_context('/games?limit=2&offset=2'):
+                session['logged_in'] = True
                 page2 = singles.api_games('All years')
                 self.assertEqual(len({g['id'] for g in page['games'] + page2['games']}), 4)
                 self.assertIsNone(page2['next_offset'])
