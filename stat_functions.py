@@ -356,13 +356,11 @@ def todays_games():
     cur = set_cur()
     today = stats_today().isoformat()
     try:
-        cur.execute("SELECT * FROM games WHERE date(game_date) = ?", (today,))
+        cur.execute("SELECT * FROM games WHERE date(game_date) = ? ORDER BY game_date DESC, id DESC", (today,))
         games = cur.fetchall()
     finally:
         cur.connection.close()
-    games.sort(reverse=True)
-    row = convert_ampm(games)
-    return row
+    return convert_ampm(games)
 
 def recent_games(limit=10):
     """Get the most recent games across all dates"""

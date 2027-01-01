@@ -1,9 +1,10 @@
 # Game location suggestions
 
 The website and iPhone app share the same `game_locations.json` catalog. With
-permission, a new game can request one position. For an hour after saving a
+permission, a new game can request one position. For two hours after saving a
 new game, the next entry reuses that choice, including a town or no location,
-without another lookup or confirmation. Each successful save restarts the hour.
+without another lookup or confirmation. Saving another new game restarts the
+two hours from the time of the save, even when entering a game played earlier.
 The website uses the current account and browser session with auto-fill on.
 The iPhone uses the current account's last game saved on that phone, even offline.
 Manual edits and clearing the field cancel the lookup. Existing games require

@@ -27,6 +27,7 @@ function form({edit = false, automatic, value = '', match = null, locations = []
         ({input: field, '.clear-field-btn': clear, '.autocomplete-list': list})[name] || element()});
     const requests = [], map = [], preferences = [];
     const ctx = {
+        Date: {now: () => 0},
         navigator: {geolocation: {getCurrentPosition(ok, fail, options) { requests.push({ok, fail, options}); }}},
         window: element({isSecureContext: true}),
         document: element({querySelector: () => wrap, querySelectorAll: () => [], getElementById: () => null,
@@ -52,16 +53,17 @@ function form({edit = false, automatic, value = '', match = null, locations = []
     const town = 'Gainesville, Florida, USA';
     const save = entry => entry.field.form.dispatchEvent(new Event('submit', {cancelable: true}));
     for (const location of [park, town, '']) {
-        const entry = form({lastGame: {location, age: 1200}});
+        const entry = form({lastGame: {location, age: 5400}});
         assert.equal(entry.requests.length, 0);
         assert.equal(entry.field.value, location);
         assert.equal(save(entry), true);
         assert.ok(!entry.dialog.open);
     }
-    const lastGame = {location: park, age: 3590};
+    const lastGame = {location: park, age: 7190};
     const expired = form({lastGame});
-    const now = Date.now();
-    expired.ctx.Date = {now: () => now + 11000};
+    expired.ctx.Date.now = () => 9999;
+    assert.equal(save(expired), true);
+    expired.ctx.Date.now = () => 10000;
     assert.equal(save(expired), false);
     assert.equal(expired.dialog.open, true);
     const changed = form({lastGame});
@@ -69,10 +71,10 @@ function form({edit = false, automatic, value = '', match = null, locations = []
     event(changed.field, 'input');
     assert.equal(save(changed), true);
     changed.field.form.dispatchEvent(new CustomEvent('game-saved', {detail: {location: uvs}}));
-    changed.ctx.Date = {now: () => now + 3500000};
+    changed.ctx.Date.now = () => 7_199_999;
     assert.equal(changed.field.value, uvs);
     assert.equal(save(changed), true);
-    changed.ctx.Date = {now: () => now + 3601000};
+    changed.ctx.Date.now = () => 7_200_000;
     assert.equal(save(changed), false);
     const cleared = form({lastGame});
     event(cleared.clear, 'click');

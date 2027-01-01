@@ -156,6 +156,16 @@ class TodayTimezoneTests(unittest.TestCase):
         Clock.instant = datetime(2026, 12, 8, 5, tzinfo=timezone.utc)
         self.assertEqual(len(self.a.get('/api/doubles/stats').json['today']), 1)
 
+    def test_today_lists_follow_play_time_after_a_correction(self):
+        # Move the last result back to the first game's time. Break ties by ID.
+        with sqlite3.connect(self.path) as conn:
+            for table in ('games', 'vollis_games'):
+                conn.execute(f"UPDATE {table} SET game_date='2026-12-07 00:00:00' WHERE id=4")
+        with self.app.test_request_context('/'):
+            session['timezone'] = 'America/New_York'
+            self.assertEqual([g['id'] for g in doubles.todays_doubles_dashboard_payload()['games']], [3, 4, 2])
+            self.assertEqual([g[0] for g in vollis.todays_vollis_games()], [3, 4, 2])
+
     def test_every_game_type_uses_whole_local_days_and_respects_filters(self):
         for zone, expected in [('America/New_York', {2, 3}), ('UTC', {4})]:
             with self.subTest(zone=zone), self.app.test_request_context('/vollis_stats/2026/'):

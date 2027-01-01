@@ -179,11 +179,11 @@ function installVenueReview(dialog, field, venues, stopLookup, states, lastGame)
         const value = field.value.trim();
         if (event.defaultPrevented || form.dataset.saving === 'true') return;
         // A direct choice confirms this submission. Recheck a carried-over choice
-        // at Save, since the form may have been sitting open for more than an hour.
+        // at Save, since the form may have been open for two hours.
         if (value === confirmed) {
             if (savedAt === undefined) return;
             const elapsed = Date.now() - savedAt;
-            if (elapsed >= 0 && elapsed < 60 * 60 * 1000) return;
+            if (elapsed >= 0 && elapsed < 2 * 60 * 60 * 1000) return;
         }
         const {cityOnly, choices, current} = venueReviewChoices(value, recent, venues, states);
         if (manual && !cityOnly) return;

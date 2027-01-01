@@ -65,7 +65,7 @@ class SavedGamePopupTests(unittest.TestCase):
                            comments='<script>comment</script>', comment='<script>comment</script>',
                            location='Beach')
 
-    def test_recent_location_follows_successful_new_games_for_one_hour(self):
+    def test_recent_location_follows_successful_new_games_for_two_hours(self):
         def recent(path, username='sam'):
             with self.client.session_transaction() as state:
                 state['username'] = username
@@ -76,15 +76,15 @@ class SavedGamePopupTests(unittest.TestCase):
         doubles, vollis, other = '/add_game/', '/add_vollis_game/', '/add_other_game/'
         self.assertIsNone(recent(doubles))
         self.client.post(doubles, data=self.fields, headers={'Accept': 'application/json'})
-        clock.return_value += 3599
-        self.assertEqual(recent(vollis), dict(location='Beach', age=3599))
+        clock.return_value += 3600
+        self.assertEqual(recent(vollis), dict(location='Beach', age=3600))
         self.assertIsNone(recent(other, 'another'))
-        self.assertEqual(recent(other), dict(location='Beach', age=3599))
+        self.assertEqual(recent(other), dict(location='Beach', age=3600))
         self.client.post(vollis, data=dict(self.fields, location='Club'))
-        clock.return_value += 3599
-        self.assertEqual(recent(doubles), dict(location='Club', age=3599))
+        clock.return_value += 7199
+        self.assertEqual(recent(doubles), dict(location='Club', age=7199))
         self.client.post(other, data=dict(self.fields, game_name='', location='Wrong'))
-        self.assertEqual(recent(other), dict(location='Club', age=3599))
+        self.assertEqual(recent(other), dict(location='Club', age=7199))
         clock.return_value += 1
         self.assertIsNone(recent(doubles))
         self.client.post(other, data=dict(self.fields, location=''))

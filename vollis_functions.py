@@ -250,13 +250,12 @@ def all_vollis_players(games):
 def todays_vollis_games():
     cur = set_cur()
     try:
-        cur.execute("SELECT * FROM vollis_games WHERE date(game_date) = ?", (stats_today().isoformat(),))
+        cur.execute("SELECT * FROM vollis_games WHERE date(game_date) = ? ORDER BY game_date DESC, id DESC",
+                    (stats_today().isoformat(),))
         games = cur.fetchall()
     finally:
         cur.connection.close()
-    games.sort(reverse=True)
-    row = convert_vollis_ampm(games)
-    return row
+    return convert_vollis_ampm(games)
 
 def recent_vollis_games(limit=10):
     """Get the most recent vollis games across all dates"""

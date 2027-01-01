@@ -1549,7 +1549,7 @@ def _game_location_form_context():
     recent = session.get('recent_game_location')
     if recent and recent['username'] == username:
         age = time.time() - recent['saved_at']
-        if 0 <= age < 3600:
+        if 0 <= age < 2 * 60 * 60:
             context['recent_game_location'] = {'location': recent['location'], 'age': age}
         else:
             session.pop('recent_game_location')
