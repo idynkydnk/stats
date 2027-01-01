@@ -23,11 +23,11 @@ class MixedRecapRowsTests(unittest.TestCase):
 
     def test_colliding_ids_deduplicate_within_type_and_keep_details(self):
         rows = load_mixed_recap_rows(self.conn, ['doubles:1', 'other:1', 'doubles:1'], 'Kyle')
-        self.assertEqual([row['id'] for row in rows], ['doubles:1', 'other:1'])
-        self.assertEqual([row['game_name'] for row in rows], ['Doubles', 'No jump'])
-        self.assertEqual([row['comment'] for row in rows], ['Long rally', 'Warm-up'])
-        self.assertEqual(rows[0]['winner2'], 'Pat')
-        self.assertEqual(rows[1]['location'], 'Beach')
+        self.assertEqual([row['id'] for row in rows], ['other:1', 'doubles:1'])
+        self.assertEqual([row['game_name'] for row in rows], ['No jump', 'Doubles'])
+        self.assertEqual([row['comment'] for row in rows], ['Warm-up', 'Long rally'])
+        self.assertEqual(rows[0]['location'], 'Beach')
+        self.assertEqual(rows[1]['winner2'], 'Pat')
 
     def test_vollis_normalizes_player_names(self):
         row = load_mixed_recap_rows(self.conn, ['vollis:1'], 'Kyle')[0]

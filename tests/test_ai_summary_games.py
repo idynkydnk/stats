@@ -96,8 +96,9 @@ class AISummaryGamesTests(unittest.TestCase):
                 selected = self.insert(kind, 'mila', '2020-01-01', 2)
                 self.insert(kind, 'mila', '2026-10-29', 65)
                 someone_elses = self.insert(kind, 'dan', '2020-01-01')
-                details = load_ai_summary_selection(self.conn, kind, 'mila', selected + someone_elses)
-                self.assertEqual(len(details['games']), 2)
+                details = load_ai_summary_selection(self.conn, kind, 'mila', selected[::-1] + someone_elses)
+                ids = [g['game_id'] if kind == 'other' else g[0] for g in details['games']]
+                self.assertEqual(ids, selected)
                 alex = next(row for row in details['stats'] if row[0] == 'Alex')
                 self.assertEqual(alex[1:5], [2, 0, 1, 22])
                 kyle = load_ai_summary_selection(self.conn, kind, 'Kyle', selected + someone_elses)

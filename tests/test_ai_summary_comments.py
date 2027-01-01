@@ -79,15 +79,43 @@ class RecapCommentTests(unittest.TestCase):
             patch('email_content._phrases_by_player_name', return_value={'Alex': ['Always wears a lucky hat']}),
             patch('email_content.generate_ai_text', self.ai),
             patch('email_content._try_generate_email_hero_image', self.image),
-            patch('email_content.create_doubles_email_html', return_value=''),
-            patch('email_content.create_doubles_email_plain_text', return_value=''),
-            patch('email_content.create_other_email_html', return_value=''),
-            patch('email_content.create_other_email_plain_text', return_value=''),
-            patch('email_content.create_vollis_email_html', return_value=''),
-            patch('email_content.create_vollis_email_plain_text', return_value=''),
         ):
             replacement.start()
             self.addCleanup(replacement.stop)
+
+    def test_prompt_and_both_recap_tables_follow_play_time_then_numeric_id(self):
+        # The games span two days, were entered out of order, and two share a time.
+        for game_id, date, score in [
+            (4, '2026-10-10 17:00:00', 6), (2, '2026-10-11 08:30:00', 7),
+            (10, '2026-10-11 08:30:00', 8), (1, '2026-10-11 12:00:00', 9),
+        ]:
+            self.conn.execute('INSERT OR REPLACE INTO vollis_games VALUES (?, ?, ?, ?, ?, ?, ?)',
+                              (game_id, date, 'Alex', 11, 'Sam', score, date))
+            for table in ('games', 'other_games'):
+                self.conn.execute(f'UPDATE {table} SET game_date=?, loser_score=? WHERE id=?',
+                                  (date, score, game_id))
+        for builder, ids in [
+            (build_doubles_email_payload, [1, 10, 4, 2]),
+            (build_vollis_email_payload, [1, 10, 4, 2]),
+            (build_other_email_payload, [1, 10, 4, 2]),
+            (build_other_email_payload, ['doubles:1', 'other:10', 'vollis:4', 'other:2']),
+        ]:
+            with self.subTest(builder=builder.__name__, ids=ids):
+                payload = builder(ids)
+                prompt = self.ai.call_args.args[0]
+                self.assertIn('Start the summary with Game 1', prompt)
+                self.assertIn('save the final game and its outcome for the end', prompt)
+                self.assertEqual(payload['date_obj'].strftime('%Y-%m-%d'), '2026-10-10')
+                self.assertNotIn('Start in the middle of the most memorable moment', prompt)
+                results = [line for line in prompt.splitlines() if line.startswith('Game ')]
+                self.assertEqual(len(results), 4)
+                for number, line in enumerate(results, 1):
+                    self.assertTrue(line.startswith(f'Game {number} ['))
+                    self.assertIn(f'–{number + 5})', line)
+                for key in ('html_body', 'plain_text_body'):
+                    body = payload[key]
+                    self.assertLess(body.index('05:00 PM'), body.index('08:30 AM'))
+                    self.assertLess(body.index('08:30 AM'), body.index('12:00 PM'))
 
     def test_sparse_game_keeps_real_margin_and_shared_lead_without_unrelated_history(self):
         payload = build_doubles_email_payload([66])
@@ -336,7 +364,7 @@ class DailySummaryCommentTests(unittest.TestCase):
         self.app.secret_key = 'test'
         self.games = [
             [i, '10/11/2026', 'Alex', 'Pat', 21, 'Sam', 'Jo', 19, '', f'Comment for game {i}.']
-            for i in range(65, 0, -1)
+            for i in range(1, 66)
         ]
         self.games[0][9] += '\n' + 'A long comment. ' * 200 + 'Keep the ending.'
         # Old rows with no comment field, and empty/null comments, remain valid.

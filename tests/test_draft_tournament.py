@@ -478,6 +478,7 @@ class DraftTournamentTests(unittest.TestCase):
              patch('email_content._phrases_by_player_name', return_value={}), \
              patch('email_content._try_generate_email_hero_image', return_value=(None, None, None, '', {})) as picture:
             payload = build_doubles_email_payload(ids)
+            self.assertEqual([game[0] for game in payload['games']], ids)
             self.assertEqual(_recap_winner_names(picture.call_args.kwargs['player_stats'], 'doubles'), self.card['champions'])
             for label in ['Pool B', 'Pool A', 'Partner draft', 'Semis', 'Finals', 'Bronze Medal Match', 'Champions']:
                 self.assertIn(label, payload['context'])

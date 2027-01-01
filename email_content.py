@@ -240,7 +240,7 @@ RECAP_LENGTH_GUIDANCE = (
 
 DEFAULT_RECAP_STYLE_INSTRUCTIONS = """Write like the funniest person in the group texting a friend who missed the games. Be conversational, specific and a little merciless. Find the gap between what someone said and what happened. A dry observation can do the whole job."""
 
-RECAP_STORY_GUIDANCE = """Start in the middle of the most memorable moment. Name who did what, give the reader enough context to get it, and tell them how it turned out.
+RECAP_STORY_GUIDANCE = """Start the summary with Game 1 and tell the story in chronological order. Keep each incident with its game. You can skip uneventful games in the middle, but save the final game and its outcome for the end. Use the game numbers for reference only. Name who did what, give the reader enough context to get it, and tell them how it turned out.
 
 Build around the writer's anecdotes and game comments. Read them all. Keep the odd specifics, including what was disputed, who made the excuse, and whether a claim was a running joke or a running total. When there's plenty of material, weave several stories together through the people involved. Let a detail from the opening pay off later if it adds a twist.
 
@@ -409,7 +409,7 @@ Use only the supplied nicknames or first names throughout. Never expand a name. 
 Return only these two fields in plain text. No Markdown, bullets, emojis or commentary about the material.
 HEADLINE: <a concrete detail that makes people curious, at most 60 characters, no quotes, save the punchline>
 SUMMARY:
-<the recap, opening with something the headline hasn't already said>"""
+<the recap, opening with the first game and moving forward in play order>"""
 
 
 def _sanitize_recap_headline(raw):
@@ -5135,7 +5135,7 @@ def build_doubles_email_payload(
     # Fetch selected games by ID
     cur = set_cur()
     placeholders = ','.join('?' * len(selected_game_ids))
-    cur.execute(f"SELECT * FROM games WHERE id IN ({placeholders}) ORDER BY game_date DESC, id DESC",
+    cur.execute(f"SELECT * FROM games WHERE id IN ({placeholders}) ORDER BY game_date ASC, id ASC",
                 [int(gid) for gid in selected_game_ids])
     game_columns = [column[0] for column in (cur.description or [])]
     raw_games = cur.fetchall()
@@ -5148,7 +5148,7 @@ def build_doubles_email_payload(
         # Entering net 2 first or scoring the bronze game last must not
         # change the chronology of the writer’s brief.
         order = {g['game_id']: i for i, g in enumerate(tournament['games'])}
-        raw_games.sort(key=lambda game: order[game[0]], reverse=True)
+        raw_games.sort(key=lambda game: order[game[0]])
     games = convert_ampm(raw_games)
     summary_location = _summary_location_from_rows(raw_games, game_columns)
     stats = calculate_stats_from_games(raw_games)
@@ -5161,7 +5161,7 @@ def build_doubles_email_payload(
         date_str = f"{game_dates[0]} to {game_dates[-1]}"
     
     recap, visual_source = write_game_recap(
-        'doubles', games, stats, raw_games[-1][1],
+        'doubles', games, stats, raw_games[0][1],
         prompt_style, custom_prompt, image_details, tournament=tournament,
     )
     date_obj, summary = recap['date_obj'], recap['summary']
@@ -5593,7 +5593,7 @@ def build_vollis_email_payload(
         conn = create_connection('stats.db')
     cur = conn.cursor()
     placeholders = ','.join('?' * len(selected_game_ids))
-    cur.execute(f"SELECT * FROM vollis_games WHERE id IN ({placeholders}) ORDER BY game_date DESC, id DESC",
+    cur.execute(f"SELECT * FROM vollis_games WHERE id IN ({placeholders}) ORDER BY game_date ASC, id ASC",
                 [int(gid) for gid in selected_game_ids])
     game_columns = [column[0] for column in (cur.description or [])]
     raw_games = cur.fetchall()
@@ -5637,7 +5637,7 @@ def build_vollis_email_payload(
         date_str = f"{game_dates[0]} to {game_dates[-1]}"
 
     recap, visual_source = write_game_recap(
-        'vollis', games, stats, raw_games[-1][1],
+        'vollis', games, stats, raw_games[0][1],
         prompt_style, custom_prompt, image_details,
     )
     date_obj, summary = recap['date_obj'], recap['summary']
@@ -5732,7 +5732,7 @@ def build_other_email_payload(
     else:
         cur = conn.cursor()
         placeholders = ','.join('?' * len(selected_game_ids))
-        cur.execute(f"SELECT * FROM other_games WHERE id IN ({placeholders}) ORDER BY game_date DESC, id DESC",
+        cur.execute(f"SELECT * FROM other_games WHERE id IN ({placeholders}) ORDER BY game_date ASC, id ASC",
                     [int(gid) for gid in selected_game_ids])
         raw_games = cur.fetchall()
     conn.close()
@@ -5755,7 +5755,7 @@ def build_other_email_payload(
     game_name_label = ', '.join(sorted(game_names)) if game_names else 'Other'
 
     recap, visual_source = write_game_recap(
-        'other', games, stats, raw_games[-1]['game_date'],
+        'other', games, stats, raw_games[0]['game_date'],
         prompt_style, custom_prompt, image_details, game_name_label,
     )
     date_obj, summary = recap['date_obj'], recap['summary']

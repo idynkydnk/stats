@@ -107,8 +107,8 @@ def _patterns(games):
 
 
 def game_context(game_type, games, leaders):
-    """Format newest-first rows in play order, keeping each comment with its result."""
-    ordered = [_game(game_type, row) for row in reversed(games)]
+    """Use the recap table's play order, keeping each comment with its result."""
+    ordered = [_game(game_type, row) for row in games]
     lines = ['Selected games in play order (game numbers are for reference only)']
     for number, game in enumerate(ordered, 1):
         day = (game.date or '').split(' ')[0]

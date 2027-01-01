@@ -445,9 +445,9 @@ def calculate_session_ratings(games):
 
 
 def specific_date_stats(target_date):
-    """Get stats for a specific date"""
+    """Get stats and games in play order for a specific date."""
     cur = set_cur()
-    cur.execute("SELECT * FROM games WHERE date(game_date) = ? ORDER BY game_date DESC, id DESC",
+    cur.execute("SELECT * FROM games WHERE date(game_date) = ? ORDER BY game_date ASC, id ASC",
                 (target_date,))
     games = cur.fetchall()
     converted_games = convert_ampm(games)

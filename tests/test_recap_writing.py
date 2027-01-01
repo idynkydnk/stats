@@ -21,7 +21,7 @@ class RecapFactsTests(unittest.TestCase):
             [4, '09/30/2026', 'Evan', 'Sam', 21, 'Jo', 'Ty', 19],
             [5, '09/30/2026', 'Evan', 'Jo', 21, 'Sam', 'Ty', 19],
         ]
-        text = game_context('doubles', games[::-1], ['Evan'])
+        text = game_context('doubles', games, ['Evan'])
         self.assertIn('Evan & Sam lost game 1 to Jo & Ty and won the rematch in game 4.', text)
         self.assertIn('Evan won with different partners: Jo (game 2), Ty (game 3), Sam (game 4)', text)
         self.assertIn('Evan won 4 straight appearances through game 5', text)
@@ -36,7 +36,7 @@ class RecapFactsTests(unittest.TestCase):
             [4, '10/12/2026', 'Pat', 11, 'Jo', 8],
             [5, '10/12/2026', 'Pat', 11, 'Sam', 5],
         ]
-        text = game_context('vollis', games[::-1], [])
+        text = game_context('vollis', games, [])
         self.assertIn('Game 4 [10/12/2026, Vollis (1v1)] Pat beat Jo', text)
         self.assertIn('Pat lost game 1 to Alex and won the rematch in game 2', text)
         self.assertIn('Pat won 3 straight appearances through game 5', text)

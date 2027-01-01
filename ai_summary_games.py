@@ -33,7 +33,7 @@ def load_ai_summary_games(conn, game_type, username, query='', limit=50, game_id
         placeholders = ','.join('?' for _ in ids)
         rows = conn.execute(
             f'SELECT * FROM {table} WHERE {owner_clause} AND id IN ({placeholders}) '
-            'ORDER BY game_date DESC, id DESC', params + ids,
+            'ORDER BY game_date ASC, id ASC', params + ids,
         ).fetchall()
     elif tokens:
         clause, search_params = _multi_token_search_clause(tokens, text_columns)
@@ -65,7 +65,7 @@ def load_ai_summary_games(conn, game_type, username, query='', limit=50, game_id
 
 
 def load_ai_summary_selection(conn, game_type, username, game_ids):
-    """Review only the selected, visible games without generating any AI content."""
+    """Review selected, visible games in play order, leaving browsing newest first."""
     if game_type == 'other' and any(':' in str(value) for value in game_ids):
         from other_functions import readable_games_data
         games = readable_games_data(load_mixed_recap_rows(conn, game_ids, username))
@@ -137,4 +137,9 @@ def load_mixed_recap_rows(conn, game_ids, username=None):
                 if kind == 'vollis':
                     record.update(winner1=record.get('winner'), loser1=record.get('loser'))
             rows.append(record)
-    return sorted(rows, key=lambda row: (row.get('game_date') or '', row['id']), reverse=True)
+
+    def play_order(row):
+        kind, ident = row['id'].split(':')
+        return row.get('game_date') or '', int(ident), kind
+
+    return sorted(rows, key=play_order)
