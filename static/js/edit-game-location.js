@@ -144,17 +144,29 @@ function venueReviewChoices(value, recent, venues, states = {}) {
     return {cityOnly, choices, current};
 }
 
-function installVenueReview(dialog, field, venues, stopLookup, states) {
-    if (!dialog?.showModal || !field.form.requestSubmit) return;
+function installVenueReview(dialog, field, venues, stopLookup, states, lastGame) {
     const form = field.form;
+    let recent = [], confirmed, savedAt, manual = false;
+    function reset() {
+        savedAt = confirmed = undefined;
+        manual = false;
+    }
+    function reuse({location, age = 0}) {
+        manual = false;
+        field.value = confirmed = location;
+        savedAt = Date.now() - age * 1000;
+    }
+    if (lastGame) reuse(lastGame);
+    // Doubles saves in place. Other game forms reload with the session's latest save.
+    form.addEventListener('game-saved', event => reuse(event.detail));
+    if (!dialog?.showModal || !form.requestSubmit) return;
     const options = dialog.querySelector('.venue-review-options');
-    let recent = [], confirmed, manual = false;
     fetch('/api/game-location/recent', {cache: 'no-store', credentials: 'same-origin'})
         .then(response => response.ok ? response.json() : null)
         .then(data => { if (Array.isArray(data?.locations)) recent = data.locations; })
         .catch(() => {}); // The bundled public courts still work offline.
     for (const event of ['input', 'change']) field.addEventListener(event, () => {
-        confirmed = undefined;
+        reset();
         manual = true;
     });
     dialog.querySelector('.venue-review-edit').addEventListener('click', () => {
@@ -165,7 +177,14 @@ function installVenueReview(dialog, field, venues, stopLookup, states) {
     dialog.querySelector('.venue-review-cancel').addEventListener('click', () => dialog.close());
     form.addEventListener('submit', event => {
         const value = field.value.trim();
-        if (value === confirmed || event.defaultPrevented || form.dataset.saving === 'true') return;
+        if (event.defaultPrevented || form.dataset.saving === 'true') return;
+        // A direct choice confirms this submission. Recheck a carried-over choice
+        // at Save, since the form may have been sitting open for more than an hour.
+        if (value === confirmed) {
+            if (savedAt === undefined) return;
+            const elapsed = Date.now() - savedAt;
+            if (elapsed >= 0 && elapsed < 60 * 60 * 1000) return;
+        }
         const {cityOnly, choices, current} = venueReviewChoices(value, recent, venues, states);
         if (manual && !cityOnly) return;
         event.preventDefault();
@@ -195,7 +214,7 @@ function installVenueReview(dialog, field, venues, stopLookup, states) {
         if (cityOnly) add(current ? 'Save with just ' + current : 'Save without a location', current);
         dialog.showModal();
     }, true);
-    return () => { manual = false; confirmed = undefined; };
+    return reset;
 }
 
 (() => {
@@ -257,14 +276,20 @@ function installVenueReview(dialog, field, venues, stopLookup, states) {
     const button = root.querySelector('#location-find');
     const automatic = root.querySelector('#location-auto');
     const preference = 'stats.location.auto.' + root.dataset.account;
+    if (automatic) {
+        try { automatic.checked = localStorage.getItem(preference) !== 'no'; } catch {}
+    }
+    const lastGame = automatic?.checked && !field.value && root.dataset.recentGame
+        ? JSON.parse(root.dataset.recentGame) : null;
     let pending;
     let timeout;
-    let applied = '';
+    let applied = lastGame?.location || '';
     const resetReview = automatic && installVenueReview(root.querySelector('.venue-review'), field, venues, () => {
         if (pending) finish('Choose a place or refresh your location.');
-    }, JSON.parse(root.dataset.states || '{}'));
+    }, JSON.parse(root.dataset.states || '{}'), lastGame);
+    if (lastGame) updateClear();
     if (!window.isSecureContext || !navigator.geolocation) {
-        status.textContent = 'Location unavailable. Choose a saved place or enter one.';
+        if (!lastGame) status.textContent = 'Location unavailable. Choose a saved place or enter one.';
         return;
     }
     root.querySelector('.location-actions').hidden = false;
@@ -321,19 +346,20 @@ function installVenueReview(dialog, field, venues, stopLookup, states) {
         if (pending) finish('Saved location will use the current field.');
     }, true);
     if (automatic) {
-        // Remember consent for this account and browser only, never the position.
-        try { automatic.checked = localStorage.getItem(preference) !== 'no'; } catch {}
         automatic.addEventListener('change', () => {
             try { localStorage.setItem(preference, automatic.checked ? 'yes' : 'no'); } catch {}
             if (automatic.checked) locate();
             else {
-                if (applied && field.value === applied) field.value = '';
+                if (applied && field.value === applied) {
+                    resetReview?.();
+                    field.value = '';
+                }
                 updateClear();
                 manual();
             }
         });
         const popup = document.getElementById('saved-game-popup');
-        const start = () => { if (automatic.checked && !field.value) locate(); };
+        const start = () => { if (automatic.checked && !lastGame && !field.value) locate(); };
         if (popup?.open) popup.addEventListener('close', start, {once: true});
         else start();
     }

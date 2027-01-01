@@ -46,7 +46,7 @@ class OneOnOneEntryTests(unittest.TestCase):
             self.app.add_url_rule('/' + endpoint, endpoint, lambda: '')
         self.render.side_effect = lambda template, **values: render_template(
             template, base_template='entry_base', one_on_one_formats=FORMATS,
-            locations=[], last_location='', inline_stats_script='', **values)
+            inline_stats_script='', **values)
         catalog = dict(names=list(FORMATS) + [' italian SHORT court ', 'No jump', 'Vollis kings', 'Sequence'],
                        types=['Volleyball', 'Cards'], defaults={}, requiring_scores=[])
         patcher = patch('other_functions.other_game_entry_catalog', return_value=catalog)

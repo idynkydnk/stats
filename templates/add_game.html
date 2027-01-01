@@ -542,7 +542,6 @@ document.getElementById('swap-teams-btn').addEventListener('click', function() {
 });
 showRematchBtn();
 function clearAddGameForm() {
-    document.getElementById('add-game-form').dispatchEvent(new Event('game-saved'));
     ['winner1', 'winner2', 'loser1', 'loser2'].forEach(function(id) { var el = document.getElementById(id); if (el) el.value = ''; });
     var ws = document.getElementById('winner_score'); if (ws) ws.value = '';
     var ls = document.getElementById('loser_score'); if (ls) ls.value = '';
@@ -578,6 +577,7 @@ document.getElementById('add-game-form').addEventListener('submit', async functi
             return;
         }
         clearAddGameForm();
+        form.dispatchEvent(new CustomEvent('game-saved', {detail: result.saved_game}));
         if (tournamentEntry) {
             tournamentEntry.saved(result);
             refreshTodaysDoublesDashboard().catch(function() {});

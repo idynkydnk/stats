@@ -24,10 +24,11 @@ class SavedGamePopupTests(unittest.TestCase):
                          get_flashed_messages=get_flashed_messages, jsonify=jsonify,
                          render_template=self.render, login_required=lambda fn: fn,
                          parse_client_datetime_for_game=lambda *args: '2026-10-02 10:00:00',
-                         _remember_game_location=Mock(), clear_stats_cache=Mock(),
+                         time=SimpleNamespace(time=Mock(return_value=10000)), clear_stats_cache=Mock(),
                          log_user_action=Mock(), log_activity=Mock(), update_kobs=Mock(),
-                         adminfx=SimpleNamespace(snapshot_last_row=lambda _: None, get_site_user=lambda _: {}),
-                         _game_location_form_context=lambda: {},
+                         adminfx=SimpleNamespace(snapshot_last_row=lambda _: None, get_site_user=lambda _: {},
+                                                 get_user_last_location=lambda _: None, remember_user_location=Mock()),
+                         saved_game_locations=lambda: [],
                          entry_player_names=Mock(return_value=['Shared player']),
                          _stats_db_path=lambda: 'test.db', is_admin=lambda *args: False,
                          entry_division=lambda *args: 'open',
@@ -40,7 +41,8 @@ class SavedGamePopupTests(unittest.TestCase):
             namespace[name] = Mock(return_value=[])
         self.namespace = namespace
         tree = ast.parse((ROOT / 'stats.py').read_text())
-        for name in ('_new_game_location', '_add_doubles_game_view', 'add_game',
+        for name in ('_new_game_location', '_remember_game_location', '_game_location_form_context',
+                     '_add_doubles_game_view', 'add_game',
                      'add_vollis_game', 'add_other_game'):
             node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == name)
             exec(compile(ast.Module(body=[node], type_ignores=[]), 'stats.py', 'exec'), namespace)
@@ -62,6 +64,31 @@ class SavedGamePopupTests(unittest.TestCase):
                            game_type='Cards', game_name='Sequence', score_type='team',
                            comments='<script>comment</script>', comment='<script>comment</script>',
                            location='Beach')
+
+    def test_recent_location_follows_successful_new_games_for_one_hour(self):
+        def recent(path, username='sam'):
+            with self.client.session_transaction() as state:
+                state['username'] = username
+            self.assertEqual(self.client.get(path).status_code, 200)
+            return self.render.call_args.kwargs.get('recent_game_location')
+
+        clock = self.namespace['time'].time
+        doubles, vollis, other = '/add_game/', '/add_vollis_game/', '/add_other_game/'
+        self.assertIsNone(recent(doubles))
+        self.client.post(doubles, data=self.fields, headers={'Accept': 'application/json'})
+        clock.return_value += 3599
+        self.assertEqual(recent(vollis), dict(location='Beach', age=3599))
+        self.assertIsNone(recent(other, 'another'))
+        self.assertEqual(recent(other), dict(location='Beach', age=3599))
+        self.client.post(vollis, data=dict(self.fields, location='Club'))
+        clock.return_value += 3599
+        self.assertEqual(recent(doubles), dict(location='Club', age=3599))
+        self.client.post(other, data=dict(self.fields, game_name='', location='Wrong'))
+        self.assertEqual(recent(other), dict(location='Club', age=3599))
+        clock.return_value += 1
+        self.assertIsNone(recent(doubles))
+        self.client.post(other, data=dict(self.fields, location=''))
+        self.assertEqual(recent(vollis), dict(location='', age=0))
 
     def test_every_add_page_uses_complete_roster_for_each_account(self):
         for username in ('john', 'alice', 'bob', 'Kyle'):

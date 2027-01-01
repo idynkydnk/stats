@@ -13,12 +13,14 @@ function element(fields = {}) {
         replaceChildren() {}, appendChild() {}, blur() {}}, fields);
 }
 
-function form({edit = false, automatic, value = '', match = null, locations = []} = {}) {
-    const field = element({value, maxLength: 160, form: element()});
+function form({edit = false, automatic, value = '', match = null, locations = [], lastGame} = {}) {
+    const field = element({value, maxLength: 160, form: element({dataset: {}, requestSubmit() {}})});
+    const dialog = element({showModal() { this.open = true; }, querySelector: () => element()});
     const status = element(), clear = element(), toggle = edit ? null : element();
     const button = element({querySelector: () => element()});
-    const root = element({dataset: {account: 'test', venues: JSON.stringify(venues)},
-        querySelector: name => ({'#location-find': button, '#location-auto': toggle, '.location-status': status})[name] ?? (name === '#location-auto' ? null : element())});
+    const root = element({dataset: {account: 'test', venues: JSON.stringify(venues), recentGame: JSON.stringify(lastGame)},
+        querySelector: name => ({'#location-find': button, '#location-auto': toggle, '.location-status': status,
+            '.venue-review': lastGame ? dialog : null})[name] ?? (name === '#location-auto' ? null : element())});
     const list = element({items: [], replaceChildren() { this.items = []; },
         appendChild(item) { this.items.push(item); }});
     const wrap = element({dataset: {locations: JSON.stringify(locations)}, closest: () => root, querySelector: name =>
@@ -41,13 +43,47 @@ function form({edit = false, automatic, value = '', match = null, locations = []
         }
     };
     vm.runInNewContext(script, ctx);
-    return {field, list, status, clear, toggle, button, requests, map, preferences, ctx};
+    return {field, list, status, clear, toggle, button, requests, map, preferences, ctx, dialog};
 }
 
 (async function run() {
     const event = (target, type) => target.dispatchEvent(new Event(type));
     const uvs = 'University Village South, Gainesville, Florida, USA';
     const town = 'Gainesville, Florida, USA';
+    const save = entry => entry.field.form.dispatchEvent(new Event('submit', {cancelable: true}));
+    for (const location of [park, town, '']) {
+        const entry = form({lastGame: {location, age: 1200}});
+        assert.equal(entry.requests.length, 0);
+        assert.equal(entry.field.value, location);
+        assert.equal(save(entry), true);
+        assert.ok(!entry.dialog.open);
+    }
+    const lastGame = {location: park, age: 3590};
+    const expired = form({lastGame});
+    const now = Date.now();
+    expired.ctx.Date = {now: () => now + 11000};
+    assert.equal(save(expired), false);
+    assert.equal(expired.dialog.open, true);
+    const changed = form({lastGame});
+    changed.field.value = uvs;
+    event(changed.field, 'input');
+    assert.equal(save(changed), true);
+    changed.field.form.dispatchEvent(new CustomEvent('game-saved', {detail: {location: uvs}}));
+    changed.ctx.Date = {now: () => now + 3500000};
+    assert.equal(changed.field.value, uvs);
+    assert.equal(save(changed), true);
+    changed.ctx.Date = {now: () => now + 3601000};
+    assert.equal(save(changed), false);
+    const cleared = form({lastGame});
+    event(cleared.clear, 'click');
+    assert.equal(cleared.field.value, '');
+    assert.equal(save(cleared), false);
+    const refresh = form({lastGame});
+    event(refresh.button, 'click');
+    await refresh.requests[0].ok({coords: courts});
+    assert.equal(save(refresh), false);
+    assert.equal(form({lastGame, automatic: false}).field.value, '');
+    assert.equal(form({lastGame, value: 'Old venue', edit: true}).field.value, 'Old venue');
     const {ctx} = form({automatic: false});
     const review = (value, history = []) => ctx.venueReviewChoices(value, history, venues, states);
     const eighth = '8th Street, Hermosa Beach, California, USA';

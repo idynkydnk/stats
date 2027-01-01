@@ -1,5 +1,11 @@
 [
   {
+    "id": "ios-2027-01-01-reuse-game-location",
+    "date": "2027-01-01",
+    "subject": "iPhone: Confirm your location once for back-to-back games",
+    "body": "Save another game within an hour and Stats keeps your last location choice without asking again. You can still change the venue or tap Use my location if you move."
+  },
+  {
     "id": "ios-2027-01-01-game-time",
     "date": "2027-01-01",
     "subject": "iPhone: Set or correct when you played",

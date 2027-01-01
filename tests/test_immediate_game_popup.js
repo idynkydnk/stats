@@ -10,14 +10,18 @@ const submit = template.slice(template.indexOf("document.getElementById('add-gam
 
 async function checkSave(response, rejects = false) {
     const calls = [];
-    const form = { dataset: {}, action: '/add_game/?division=women', addEventListener(_, handler) { this.submit = handler; } };
+    const form = { dataset: {}, action: '/add_game/?division=women', addEventListener(_, handler) { this.submit = handler; },
+        dispatchEvent(event) {
+            assert.equal(event.type, 'game-saved');
+            calls.push(event.detail.location);
+        } };
     const fields = Object.fromEntries(['client_date', 'client_time', 'entered_timezone', 'winner1', 'winner2', 'loser1', 'loser2', 'winner_score', 'loser_score', 'location', 'comments', 'add-game-submit-btn'].map(id => [id, { value: id }]));
     fields.division = { selectedOptions: [{ textContent: 'Women’s Doubles' }] };
     fields['add-game-submit-btn'].textContent = 'Submit';
     let finish;
     const context = {
         document: { getElementById: id => id === 'add-game-form' ? form : fields[id] },
-        Date, Intl, FormData: class { constructor(input) { assert.equal(input, form); } },
+        Date, Intl, CustomEvent, FormData: class { constructor(input) { assert.equal(input, form); } },
         tournamentEntry: null, nameFields: ['winner1', 'winner2', 'loser1', 'loser2'],
         fetch: (url, options) => {
             calls.push('save');
@@ -135,7 +139,8 @@ function checkPopup() {
 }
 
 (async () => {
-    assert.deepEqual(await checkSave({ ok: true, json: async () => ({ saved_game: { title: 'Doubles' } }) }), ['pending', 'save', 'clear', 'popup', 'stats']);
+    assert.deepEqual(await checkSave({ ok: true, json: async () => ({ saved_game: { title: 'Doubles', location: 'Court' } }) }),
+        ['pending', 'save', 'clear', 'Court', 'popup', 'stats']);
     assert.deepEqual(await checkSave({ ok: false, json: async () => ({ error: 'All fields required!' }) }), ['pending', 'save', 'error']);
     assert.deepEqual(await checkSave(null, true), ['pending', 'save', 'error']);
     assert.deepEqual(await checkSave({ ok: true, json: async () => { throw new Error('Invalid response'); } }), ['pending', 'save', 'error']);

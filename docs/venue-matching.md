@@ -1,8 +1,13 @@
 # Game location suggestions
 
-The website and iPhone app share the same `game_locations.json` catalog. Each
-new game can request one position with permission. Manual edits and clearing
-the field cancel the lookup. Existing games require **Use my location**.
+The website and iPhone app share the same `game_locations.json` catalog. With
+permission, a new game can request one position. For an hour after saving a
+new game, the next entry reuses that choice, including a town or no location,
+without another lookup or confirmation. Each successful save restarts the hour.
+The website uses the current account and browser session with auto-fill on.
+The iPhone uses the current account's last game saved on that phone, even offline.
+Manual edits and clearing the field cancel the lookup. Existing games require
+**Use my location**.
 
 With accuracy of 50 meters or better, the device checks the distance to each
 public court rectangle. It picks the nearest edge within 75 meters. A point

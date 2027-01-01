@@ -1535,7 +1535,7 @@ init_players_photo_column()
 
 
 def _game_location_form_context():
-    """Offer the last venue for manual reuse without assuming the player is still there."""
+    """Keep older venues as suggestions. Only a recent save in this session can prefill."""
     from account_names import is_tyler_account
     from game_locations import game_location
     username = session.get('username')
@@ -1545,13 +1545,24 @@ def _game_location_form_context():
     if previous:
         first = game_location(previous)
         locations = [first] + [item for item in locations if item.casefold() != first.casefold()]
-    return {'locations': locations}
+    context = {'locations': locations}
+    recent = session.get('recent_game_location')
+    if recent and recent['username'] == username:
+        age = time.time() - recent['saved_at']
+        if 0 <= age < 3600:
+            context['recent_game_location'] = {'location': recent['location'], 'age': age}
+        else:
+            session.pop('recent_game_location')
+    return context
 
 
-def _remember_game_location(location):
+def _remember_game_location(location, *, new_web_game=False):
     from game_locations import game_location
+    username = session.get('username')
     if location:
-        adminfx.remember_user_location(session.get('username'), game_location(location))
+        adminfx.remember_user_location(username, game_location(location))
+    if new_web_game and username:
+        session['recent_game_location'] = dict(username=username, location=location, saved_at=time.time())
 
 
 def _new_game_location(location):
@@ -4208,7 +4219,7 @@ def _add_doubles_game_view(redirect_to):
             tz = request.form.get('entered_timezone', '').strip() or session.get('timezone') or None
             add_game_stats([game_dt, winner1.strip(), winner2.strip(), loser1.strip(), loser2.strip(),
                 winner_score, loser_score, game_write_time(tz), comments, tz, location], updated_by=session.get('username'))
-            _remember_game_location(location)
+            _remember_game_location(location, new_web_game=True)
             clear_stats_cache()
             user = session.get('username', 'unknown')
             details = f"Winners: {winner1} & {winner2}; Losers: {loser1} & {loser2}; Score: {winner_score}-{loser_score}"
@@ -4283,7 +4294,7 @@ def add_vollis_game():
                 game_dt = now.strftime('%Y-%m-%d %H:%M:%S')
             tz = request.form.get('entered_timezone', '').strip() or session.get('timezone') or None
             add_vollis_stats([game_dt, winner, loser, winner_score, loser_score, game_write_time(tz), tz, location], entered_by=session.get('username', ''))
-            _remember_game_location(location)
+            _remember_game_location(location, new_web_game=True)
             user = session.get('username', 'unknown')
             details = f"Winner: {winner}; Loser: {loser}; Score: {winner_score}-{loser_score}"
             log_user_action(user, 'Added vollis game', details)
@@ -4419,7 +4430,7 @@ def add_other_game():
             except ValueError as error:
                 flash(str(error))
                 return redirect(url_for('add_other_game', **({'one_on_one': '1', 'format': game_name} if request.args.get('one_on_one') == '1' else {})))
-            _remember_game_location(location)
+            _remember_game_location(location, new_web_game=True)
             user = session.get('username', 'unknown')
             result_labels = ('Tied side 1', 'Tied side 2') if is_tie else ('Winners', 'Losers')
             details = f"Game: {game_type} - {game_name}; {result_labels[0]}: {', '.join(winners)}; {result_labels[1]}: {', '.join(losers)}"
