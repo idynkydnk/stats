@@ -1,0 +1,77 @@
+<details class="game-time">
+    <summary><i class="far fa-clock" aria-hidden="true"></i> <span>Game time · Now</span></summary>
+    <div class="game-time-fields">
+        <label>Date<input type="date" autocomplete="off"></label>
+        <label>Time<input type="time" autocomplete="off"></label>
+    </div>
+    <button type="button" data-yesterday>Yesterday</button>
+    <button type="button" data-now>Use current time</button>
+    <input type="hidden" name="client_date">
+    <input type="hidden" name="client_time">
+    <input type="hidden" name="entered_timezone">
+</details>
+<style>
+.game-time { margin: 4px 0 8px; font-size: 14px; }
+.game-time summary { cursor: pointer; padding: 10px 0; color: var(--sr-muted); }
+.game-time summary i { margin: 0 4px; }
+.game-time[open] summary, .game-time[data-custom] summary { color: var(--sr-accent); }
+.game-time .game-time-fields { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 10px; }
+.game-time label { color: var(--sr-muted); font-size: 13px; }
+.game-time .game-time-fields input { display: block; min-width: 0; width: 100%; margin: 4px 0 0; box-sizing: border-box; padding: 10px; font-size: 16px; border: 1px solid var(--sr-line); border-radius: 10px; background: var(--sr-panel); color: var(--sr-text); }
+.game-time button { border: 0; background: transparent; padding: 12px 14px 12px 0; color: var(--sr-accent); font: inherit; cursor: pointer; }
+</style>
+<script>
+(function () {
+    const control = document.querySelector('.game-time');
+    const form = control.closest('form');
+    const summary = control.querySelector('summary span');
+    const day = control.querySelector('input[type=date]');
+    const time = control.querySelector('input[type=time]');
+    const pad = n => String(n).padStart(2, '0');
+    const localDay = d => [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())].join('-');
+    const localTime = d => pad(d.getHours()) + ':' + pad(d.getMinutes());
+    function current() {
+        const now = new Date();
+        day.value = localDay(now);
+        time.value = localTime(now);
+    }
+    function reset() {
+        control.removeAttribute('data-custom');
+        control.open = false;
+        day.required = time.required = false;
+        summary.textContent = 'Game time · Now';
+        current();
+    }
+    function change() {
+        control.setAttribute('data-custom', '');
+        day.required = time.required = true;
+        const value = new Date(day.value + 'T' + time.value);
+        summary.textContent = isNaN(value) ? 'Choose date and time' :
+            value.toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'});
+    }
+    control.addEventListener('toggle', () => {
+        if (control.open && !control.hasAttribute('data-custom')) current();
+    });
+    day.oninput = time.oninput = change;
+    control.querySelector('[data-yesterday]').onclick = () => {
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        day.value = localDay(yesterday);
+        change();
+    };
+    control.querySelector('[data-now]').onclick = reset;
+    form.addEventListener('click', event => {
+        if (event.target.closest('#clear-form-btn')) reset();
+    }, {capture: true});
+    form.addEventListener('reset', reset);
+    form.addEventListener('game-saved', reset);
+    form.addEventListener('submit', () => {
+        const now = new Date();
+        const custom = control.hasAttribute('data-custom');
+        form.elements.client_date.value = custom ? day.value : localDay(now);
+        form.elements.client_time.value = custom ? time.value : localTime(now) + ':' + pad(now.getSeconds());
+        form.elements.entered_timezone.value = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    });
+    reset();
+})();
+</script>

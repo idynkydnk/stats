@@ -34,6 +34,10 @@
               {% if games_year %}<input type="hidden" name="games_year" value="{{ games_year }}">{% endif %}
                 {% set location_value = request.form.get('location', game_location or '') %}
                 {% include 'partials/edit_game_location.html' %}
+                <div class="sr-date-time-row">
+                    <label>Game date <input type="date" name="game_date" required value="{{ game[1][:10] }}"></label>
+                    <label>Game time <input type="time" name="game_time" required value="{{ game[1][11:16] or '12:00' }}"></label>
+                </div>
 			  <datalist id="players">
 					 {% for player in players %}
 							<option value= "{{ player }}">

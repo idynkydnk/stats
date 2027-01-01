@@ -122,6 +122,12 @@ def _process_job(job):
 
     job_type = (job.get('job_type') or 'recap').strip() or 'recap'
 
+    if job_type == 'pet_ai_image':
+        from stats import app
+        from pet_characters import run_pet_job
+        run_pet_job(app, job['username'], job['payload']['pet_id'], job['id'])
+        return
+
     if job_type == 'flyer':
         payload = job.get('payload') or {}
         players = payload.get('players') or []

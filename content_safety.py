@@ -18,7 +18,7 @@ from flask import abort, current_app, g, has_app_context, has_request_context, j
 CONSENT_VERSION = '2026-10-21'
 CONSENT_DISCLOSURE = (
     'AI features send your selected game records, player names or nicknames, comments, '
-    'locations, prompts, signature looks, and selected player photos or saved characters '
+    'locations, prompts, signature looks, and selected player and pet photos, pet names, or saved characters '
     'to OpenAI to create recaps and images. Stats does not send content for '
     'separate automated moderation. OpenAI may decline generation requests '
     'under its own rules. '
@@ -30,14 +30,14 @@ CONSENT_DISCLOSURE = (
     'data already sent. See the privacy policy for retention and deletion details.'
 )
 AI_ENDPOINTS = {
-    'api_ai_summary_json', 'api_create_flyer', 'api_generate_player_ai_image',
+    'api_ai_summary_json', 'api_create_flyer', 'api_generate_player_ai_image', 'api_generate_pet',
     'api_flyer_prompts', 'create_flyer_generate', 'remake_flyer_image',
     'remake_flyer_solo', 'remake_ai_recap_image', 'remake_ai_recap_summary',
     'api_generate_and_send_ai_summary', 'generate_ai_summary', 'generate_and_email_today',
     'preview_ai_summary_with_prompt',
 }
 UPLOAD_ENDPOINTS = {
-    'api_upload_player_photo', 'api_generate_player_ai_image',
+    'api_upload_player_photo', 'api_generate_player_ai_image', 'api_generate_pet',
     'upload_flyer_solo', 'upload_ai_recap_image', 'edit_player',
 }
 TEXT_FIELDS = {

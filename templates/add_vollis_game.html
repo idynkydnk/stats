@@ -121,9 +121,6 @@
         <div class="sr-form-container">
             <form method="post" action="{{ url_for('add_vollis_game') }}" id="add-vollis-form">
                 {% include 'partials/one_on_one_entry.html' %}
-                <input type="hidden" name="client_date" id="client_date" value="">
-                <input type="hidden" name="client_time" id="client_time" value="">
-                <input type="hidden" name="entered_timezone" id="entered_timezone" value="">
                 <datalist id="players">{% for player in players %}<option value="{{ player }}">{% endfor %}</datalist>
                 
                 <div class="autocomplete has-clear empty">
@@ -149,6 +146,7 @@
                 {% with new_game=true, location_value='' %}
                 {% include 'partials/edit_game_location.html' %}
                 {% endwith %}
+                {% include 'partials/game_time.html' %}
                 <div class="form-actions">
                     <button type="submit" class="sr-submit-btn">Submit</button>
                     <button type="button" class="sr-clear-btn" id="clear-form-btn"><i class="fas fa-eraser"></i> Clear form</button>
@@ -358,11 +356,6 @@ document.getElementById('add-vollis-form').addEventListener('submit', function(e
         document.getElementById('game_name').reportValidity();
         return;
     }
-    var now = new Date();
-    document.getElementById('client_date').value = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
-    document.getElementById('client_time').value = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') + ':' + String(now.getSeconds()).padStart(2, '0');
-    var tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (tz) document.getElementById('entered_timezone').value = tz;
 });
 (function() {
     document.addEventListener('focusin', function(e) {

@@ -217,9 +217,6 @@
 
         <div class="sr-form-container">
             <form method="post" action="{{ url_for('add_other_game', one_on_one='1') if request.args.get('one_on_one') == '1' else url_for('add_other_game') }}" id="add-other-form">
-                <input type="hidden" name="client_date" id="client_date" value="">
-                <input type="hidden" name="client_time" id="client_time" value="">
-                <input type="hidden" name="entered_timezone" id="entered_timezone" value="">
                 <datalist id="players">{% for player in players %}<option value="{{ player }}">{% endfor %}</datalist>
                 <datalist id="game_names">{% for name in (one_on_one_formats if request.args.get('one_on_one') == '1' else game_names) %}<option value="{{ name }}">{% endfor %}</datalist>
                 <datalist id="game_types">{% for type in game_types %}<option value="{{ type }}">{% endfor %}</datalist>
@@ -315,6 +312,7 @@
                 {% with new_game=true, location_value='' %}
                 {% include 'partials/edit_game_location.html' %}
                 {% endwith %}
+                {% include 'partials/game_time.html' %}
                 <div class="form-actions">
                     <button type="submit" class="sr-submit-btn">Submit</button>
                     <button type="button" class="sr-clear-btn" id="clear-form-btn"><i class="fas fa-eraser"></i> Clear form</button>
@@ -1187,11 +1185,6 @@ document.getElementById('clear-form-btn')?.addEventListener('click', function(ev
 var gameNamesRequiringScores = {{ game_names_requiring_scores | tojson }};
 
 document.getElementById('add-other-form').addEventListener('submit', function(e) {
-    var now = new Date();
-    document.getElementById('client_date').value = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
-    document.getElementById('client_time').value = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') + ':' + String(now.getSeconds()).padStart(2, '0');
-    var tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (tz) document.getElementById('entered_timezone').value = tz;
     // If this game name has had scores before, require scores on this entry (case-insensitive)
     var gameName = (document.getElementById('game_name').value || '').trim();
     var requiresScores = gameName && gameNamesRequiringScores.some(function(n) { return n.toLowerCase() === gameName.toLowerCase(); });

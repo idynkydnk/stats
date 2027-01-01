@@ -159,6 +159,11 @@ def update_kobs():
     try:
         with conn:
             conn.execute('BEGIN IMMEDIATE')
+            # Fresh account databases can lack the legacy sessions table.
+            conn.execute('''CREATE TABLE IF NOT EXISTS sessions (
+                id INTEGER PRIMARY KEY, session_number INTEGER, start_time TEXT,
+                end_time TEXT, total_games INTEGER, doubles_games INTEGER, vollis_games INTEGER,
+                one_v_one_games INTEGER, other_games INTEGER, created_at TEXT)''')
             conn.execute('CREATE TABLE IF NOT EXISTS kob_group_cache (signature TEXT PRIMARY KEY, valid INTEGER NOT NULL)')
             previous = dict(conn.execute('SELECT signature, valid FROM kob_group_cache'))
             rows = conn.execute("""SELECT id, game_date, winner1, winner2, loser1, loser2,

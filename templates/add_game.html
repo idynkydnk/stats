@@ -125,9 +125,6 @@ textarea { resize: vertical; min-height: 60px; }
                     <option value="women" {% if doubles_division == 'women' %}selected{% endif %}>Women’s Doubles</option>
                 </select>
                 {% endif %}
-                <input type="hidden" name="client_date" id="client_date" value="">
-                <input type="hidden" name="client_time" id="client_time" value="">
-                <input type="hidden" name="entered_timezone" id="entered_timezone" value="">
                 <datalist id="players">{% for player in players %}<option value="{{ player }}">{% endfor %}</datalist>
                 <div class="autocomplete has-clear empty">
                     <input type="text" name="winner1" id="winner1" placeholder="Winner 1" autocomplete="off">
@@ -168,6 +165,7 @@ textarea { resize: vertical; min-height: 60px; }
                     <textarea name="comments" id="comments" placeholder="Comments (optional)" rows="2"></textarea>
                     <button type="button" class="clear-field-btn" title="Clear" aria-label="Clear"><i class="fas fa-times"></i></button>
                 </div>
+                {% if not tournament %}{% include 'partials/game_time.html' %}{% endif %}
                 <div class="form-actions">
                     <button type="submit" class="sr-submit-btn" id="add-game-submit-btn">Submit</button>
                     <div style="display: flex; gap: 8px;">
@@ -544,6 +542,7 @@ document.getElementById('swap-teams-btn').addEventListener('click', function() {
 });
 showRematchBtn();
 function clearAddGameForm() {
+    document.getElementById('add-game-form').dispatchEvent(new Event('game-saved'));
     ['winner1', 'winner2', 'loser1', 'loser2'].forEach(function(id) { var el = document.getElementById(id); if (el) el.value = ''; });
     var ws = document.getElementById('winner_score'); if (ws) ws.value = '';
     var ls = document.getElementById('loser_score'); if (ls) ls.value = '';
@@ -556,11 +555,6 @@ document.getElementById('add-game-form').addEventListener('submit', async functi
     var form = this;
     if (form.dataset.saving === 'true') return;
     form.dataset.saving = 'true';
-    var now = new Date();
-    document.getElementById('client_date').value = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
-    document.getElementById('client_time').value = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') + ':' + String(now.getSeconds()).padStart(2, '0');
-    var tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (tz) document.getElementById('entered_timezone').value = tz;
     var button = document.getElementById('add-game-submit-btn');
     button.disabled = true;
     var priorityNames = nameFields.map(function(id) { return document.getElementById(id).value.trim(); });

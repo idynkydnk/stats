@@ -195,6 +195,23 @@ class GameEditPermissionTests(unittest.TestCase):
                 self.assertEqual(self.client.put(f'/api/{kind}/games/2', json={}).status_code, 403)
         self.writes.assert_not_called()
 
+    def test_vollis_time_correction_and_unchanged_precision(self):
+        self.login('Alice')
+        original = '2026-10-05 10:00:45.500000'
+        self.namespace['find_vollis_game'] = lambda *a, **kw: [(1, original, 'A', 21, 'B', 15, original)]
+        form = dict(winner='A', loser='B', winner_score='21', loser_score='14')
+        for fields, expected in [
+            ({}, original), (dict(game_date='2026-10-05', game_time='10:00'), original),
+            (dict(game_date='2026-10-04', game_time='23:55'), '2026-10-04 23:55:00'),
+        ]:
+            response = self.client.post('/edit_vollis_game/1/', data={**form, **fields})
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(self.writes.call_args.args[1], expected)
+        self.writes.reset_mock()
+        rejected = self.client.post('/edit_vollis_game/1/', data=dict(form, game_time='20:03'))
+        self.assertEqual(rejected.status_code, 400)
+        self.writes.assert_not_called()
+
     def test_save_returns_to_browse_year_for_owner_and_admin(self):
         for username, game_id in [('Alice', 1), ('Admin', 2)]:
             self.login(username)

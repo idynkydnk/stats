@@ -732,6 +732,8 @@ def delete_site_user(username):
             'DELETE FROM site_users WHERE lower(username) = lower(?)', (username,)
         )
         changed = cur.rowcount > 0
+        if changed and conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='pet_characters'").fetchone():
+            conn.execute('DELETE FROM pet_characters WHERE username=?', (username,))
         if changed and conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='auth_tokens'").fetchone():
             conn.execute(
                 'DELETE FROM auth_tokens WHERE lower(username) = lower(?)', (username,)

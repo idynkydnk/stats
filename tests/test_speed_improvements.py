@@ -159,10 +159,7 @@ class IncrementalTournamentTests(unittest.TestCase):
             path = str(Path(directory) / 'games.db')
             with sqlite3.connect(path) as conn:
                 conn.executescript('''CREATE TABLE games (id INTEGER PRIMARY KEY, game_date TEXT,
-                    winner1 TEXT, winner2 TEXT, loser1 TEXT, loser2 TEXT, winner_score INTEGER, loser_score INTEGER);
-                    CREATE TABLE sessions (id INTEGER PRIMARY KEY, session_number INTEGER, start_time TEXT,
-                    end_time TEXT, total_games INTEGER, doubles_games INTEGER, vollis_games INTEGER,
-                    one_v_one_games INTEGER, other_games INTEGER, created_at TEXT);''')
+                    winner1 TEXT, winner2 TEXT, loser1 TEXT, loser2 TEXT, winner_score INTEGER, loser_score INTEGER);''')
                 conn.executemany('INSERT INTO games VALUES (?, ?, ?, ?, ?, ?, 21, 10)', [
                     (1, '2026-01-01 10:00:00', 'A', 'B', 'C', 'D'),
                     (2, '2026-01-01 10:30:00', 'A', 'C', 'B', 'D'),

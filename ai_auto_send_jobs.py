@@ -140,6 +140,18 @@ def enqueue_flyer_job(username, payload):
     return job_id
 
 
+def enqueue_pet_job(conn, username, pet_id, background):
+    """Commit with the pet record. Never put photo bytes in the job log."""
+    return conn.execute("""
+        INSERT INTO ai_auto_send_jobs
+            (username, game_type, game_ids_json, prompt_style, image_mode,
+             job_type, payload_json, status, started_at)
+        VALUES (?, 'pet', '[]', 'pet_ai_image', 'image', 'pet_ai_image', ?, ?,
+                CASE WHEN ? THEN NULL ELSE CURRENT_TIMESTAMP END)
+    """, (username, json.dumps({'pet_id': pet_id}),
+          'pending' if background else 'running', background)).lastrowid
+
+
 def enqueue_player_ai_image_job(username, player_name):
     """Queue generation of a saved AI character sheet for one player."""
     init_ai_auto_send_jobs_db()

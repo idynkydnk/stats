@@ -75,7 +75,7 @@ def create_game(conn, game, *, division=None, commit=True):
         return cur.lastrowid
     # A scorecard owns the transaction that also records the game-to-match link.
     new_id = commit_insert(conn, 'doubles', insert) if commit else insert()
-    _update_player_last_played(conn, game[0], game[1], game[2], game[4], game[5])
+    _update_player_last_played(conn, (canonical_player_name(game[i]) for i in (1, 2, 4, 5)), game[0])
     return new_id
 
 def database_update_game(conn, game, location=None):
@@ -88,6 +88,8 @@ def database_update_game(conn, game, location=None):
         game[index] = canonical_player_name(game[index])
     game = tuple(game)
     cur = conn.cursor()
+    previous = cur.execute("SELECT winner1, winner2, loser1, loser2 FROM games WHERE id=?",
+                           (game[-1],)).fetchone()
     if len(game) >= 12:
         sql = ''' UPDATE games
                   SET game_date = ?, winner1 = ?, winner2 = ?, winner_score = ?, loser1 = ?, loser2 = ?, loser_score = ?, updated_at = ?, comments = ?, updated_by = ?
@@ -114,19 +116,30 @@ def database_update_game(conn, game, location=None):
         conn.execute('UPDATE games SET location = ? WHERE id = ?',
                      (game_location(location), game[-1]))
     conn.commit()
-    _update_player_last_played(conn, game[1], game[2], game[3], game[5], game[6])
+    if previous:
+        _update_player_last_played(conn, set(previous) | {game[2], game[3], game[5], game[6]})
 
-def _update_player_last_played(conn, game_date, winner1, winner2, loser1, loser2):
-    """Update doubles_player_last_played for the four players (add/edit). Table may not exist yet."""
+def _update_player_last_played(conn, players, added_date=None):
+    """An insert can only raise the latest date. Editing can also lower it."""
     try:
         cur = conn.cursor()
-        for name in (winner1, winner2, loser1, loser2):
-            if name and isinstance(name, str) and name.strip():
-                cur.execute(
-                    "INSERT INTO doubles_player_last_played (player_name, last_game_date) VALUES (?, ?) "
-                    "ON CONFLICT(player_name) DO UPDATE SET last_game_date = excluded.last_game_date",
-                    (name.strip(), game_date)
-                )
+        for name in players:
+            if not name or not name.strip():
+                continue
+            name = name.strip()
+            stamp = added_date
+            if stamp is None:
+                stamp = cur.execute(
+                    "SELECT MAX(game_date) FROM games WHERE winner1=? OR winner2=? OR loser1=? OR loser2=?",
+                    (name,) * 4).fetchone()[0]
+                if stamp is None:
+                    cur.execute("DELETE FROM doubles_player_last_played WHERE player_name=?", (name,))
+                    continue
+            cur.execute(
+                "INSERT INTO doubles_player_last_played (player_name, last_game_date) VALUES (?, ?) "
+                "ON CONFLICT(player_name) DO UPDATE SET last_game_date = excluded.last_game_date "
+                "WHERE ? IS NULL OR last_game_date IS NULL OR last_game_date < excluded.last_game_date",
+                (name, stamp, added_date))
     except sqlite3.OperationalError:
         pass  # table may not exist before migration
 

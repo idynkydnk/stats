@@ -4123,6 +4123,8 @@ def generate_flyer_image(
     scene_prompt = _append_volleyball_ball_lock(
         scene_prompt, game_type, game_name,
     )
+    from pet_characters import add_pet_references
+    scene_refs = add_pet_references(scene_refs, (custom_scene_prompt or '').strip() or image_details)
     api_prompt = _prompt_with_identity_lock(scene_prompt, scene_refs)
     api_prompt = _append_volleyball_ball_lock(
         api_prompt, game_type, game_name,
@@ -4230,6 +4232,26 @@ def build_player_character_sheet_prompt(player_name):
     return '\n\n'.join(section for section in sections if section)
 
 
+def generate_pet_character(api_key, name, photo):
+    """Create a reusable pet likeness without any player profile or face crop."""
+    prompt = (
+        f'Create a realistic full-body character portrait of the pet named "{name}" '
+        'from the attached photo. Preserve its species, natural anatomy, proportions, '
+        'coat or feather pattern, markings, eyes, ears, tail and distinctive accessories. '
+        'Show just this animal in a natural pose against a simple background. '
+        'No people, other animals, text, captions, sports gear or watermarks.'
+    )
+    refs = [{'text': f'The pet in this photo is "{name}".'},
+            {'image_name': name, 'image_index': 1, 'inline_data': {
+                'mime_type': 'image/jpeg', 'data': base64.b64encode(photo).decode('ascii')}}]
+    try:
+        raw, _ = _generate_image_bytes(prompt, api_key, reference_parts=refs, aspect_ratio='3:4',
+                                       add_body_side_convention=False)
+        return raw
+    except Exception as error:
+        raise ValueError(_friendly_image_error(error, api_calls=1)) from error
+
+
 def generate_player_character_sheet(api_key, player_name):
     """Generate a full-body AI character sheet and save it on the player.
 
@@ -4262,6 +4284,8 @@ def generate_player_character_sheet(api_key, player_name):
             f'{name} has no face photo or signature looks — cannot create an AI character.'
         )
 
+    from pet_characters import add_pet_references
+    reference_parts = add_pet_references(reference_parts, '\n'.join(trait_phrases))
     prompt = build_player_character_sheet_prompt(name)
     try:
         raw, mime = _generate_image_bytes(
@@ -4391,6 +4415,15 @@ def generate_email_hero_image(
         )
     from recap_weather import append_recap_weather
     scene_prompt = safe_names(append_recap_weather(scene_prompt, weather_games or []))
+    # Use the original visual request even when the text router drops the name.
+    import re
+    from pet_characters import add_pet_references
+    scene_refs = add_pet_references(scene_refs, source)
+    for ref in scene_refs:
+        if ref.get('reference_kind') == 'pet_character':
+            name = ref['image_name']
+            if not re.search(r'(?<!\w)' + re.escape(name) + r'(?!\w)', scene_prompt, re.I):
+                scene_prompt += f'\n\nInclude the pet "{name}".'
     # Computed award checks stay separate from editable scene requests. Always
     # rebuild them on remakes, including when checklist extraction fails.
     checklist = list(checklist) + [

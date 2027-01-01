@@ -1472,10 +1472,10 @@ def parse_client_datetime_for_game(client_date, client_time):
     try:
         ct = client_time.strip()
         cd = client_date.strip()
-        if len(ct) >= 8 and ct.count(':') >= 2:
-            dt = datetime.strptime(f"{cd} {ct[:8]}", '%Y-%m-%d %H:%M:%S')
+        if len(ct) == 8:
+            dt = datetime.strptime(f"{cd} {ct}", '%Y-%m-%d %H:%M:%S')
         else:
-            dt = datetime.strptime(f"{cd} {ct[:5]}", '%Y-%m-%d %H:%M')
+            dt = datetime.strptime(f"{cd} {ct}", '%Y-%m-%d %H:%M')
         return dt.strftime('%Y-%m-%d %H:%M:%S')
     except (ValueError, TypeError):
         return None
@@ -4195,7 +4195,10 @@ def _add_doubles_game_view(redirect_to):
             # Use browser's local date/time when provided so games are stored in the timezone they were added (e.g. 7am PST)
             client_date = request.form.get('client_date', '').strip()
             client_time = request.form.get('client_time', '').strip()
+            from time_display import game_write_time
             game_dt = parse_client_datetime_for_game(client_date, client_time)
+            if game_dt is None and (client_date or client_time):
+                return jsonify(error='Choose a valid game date and time.'), 400
             if game_dt is None:
                 now = get_user_now_only()
                 if now is None:
@@ -4204,7 +4207,7 @@ def _add_doubles_game_view(redirect_to):
                 game_dt = now.strftime('%Y-%m-%d %H:%M:%S')
             tz = request.form.get('entered_timezone', '').strip() or session.get('timezone') or None
             add_game_stats([game_dt, winner1.strip(), winner2.strip(), loser1.strip(), loser2.strip(),
-                winner_score, loser_score, game_dt, comments, tz, location], updated_by=session.get('username'))
+                winner_score, loser_score, game_write_time(tz), comments, tz, location], updated_by=session.get('username'))
             _remember_game_location(location)
             clear_stats_cache()
             user = session.get('username', 'unknown')
@@ -4268,7 +4271,10 @@ def add_vollis_game():
         else:
             client_date = request.form.get('client_date', '').strip()
             client_time = request.form.get('client_time', '').strip()
+            from time_display import game_write_time
             game_dt = parse_client_datetime_for_game(client_date, client_time)
+            if game_dt is None and (client_date or client_time):
+                return jsonify(error='Choose a valid game date and time.'), 400
             if game_dt is None:
                 now = get_user_now_only()
                 if now is None:
@@ -4276,7 +4282,7 @@ def add_vollis_game():
                     return redirect(url_for('add_vollis_game'))
                 game_dt = now.strftime('%Y-%m-%d %H:%M:%S')
             tz = request.form.get('entered_timezone', '').strip() or session.get('timezone') or None
-            add_vollis_stats([game_dt, winner, loser, winner_score, loser_score, game_dt, tz, location], entered_by=session.get('username', ''))
+            add_vollis_stats([game_dt, winner, loser, winner_score, loser_score, game_write_time(tz), tz, location], entered_by=session.get('username', ''))
             _remember_game_location(location)
             user = session.get('username', 'unknown')
             details = f"Winner: {winner}; Loser: {loser}; Score: {winner_score}-{loser_score}"
@@ -4390,7 +4396,10 @@ def add_other_game():
         else:
             client_date = request.form.get('client_date', '').strip()
             client_time = request.form.get('client_time', '').strip()
+            from time_display import game_write_time
             game_dt = parse_client_datetime_for_game(client_date, client_time)
+            if game_dt is None and (client_date or client_time):
+                return jsonify(error='Choose a valid game date and time.'), 400
             if game_dt is None:
                 now = get_user_now_only()
                 if now is None:
@@ -4401,7 +4410,7 @@ def add_other_game():
             try:
                 add_other_stats(
                     game_dt, game_type, game_name, winners, winner_scores,
-                    losers, loser_scores, comment, game_dt,
+                    losers, loser_scores, comment, game_write_time(tz),
                     team_winner_score, team_loser_score, tz,
                     entered_by=session.get('username', ''), location=location,
                     one_on_one=request.args.get('one_on_one') == '1',
@@ -4627,8 +4636,10 @@ def update(id):
     games = year_games(str(date.today().year))
     players = all_players(games)
     if request.method == 'POST':
-        game_date = request.form['game_date']
-        game_time = request.form['game_time']
+        from time_display import edited_game_time
+        combined_datetime = edited_game_time(request.form, game[1])
+        if not combined_datetime:
+            return 'Choose a valid game date and time.', 400
         winner1 = request.form['winner1']
         winner2 = request.form['winner2']
         loser1 = request.form['loser1']
@@ -4638,11 +4649,9 @@ def update(id):
         comment = request.form.get('comment', '').strip()
         game[9] = comment
 
-        if not game_date or not game_time or not winner1 or not winner2 or not loser1 or not loser2 or not winner_score or not loser_score:
+        if not winner1 or not winner2 or not loser1 or not loser2 or not winner_score or not loser_score:
             flash('All fields required!')
         else:
-            # Combine date and time into the format expected by the database
-            combined_datetime = f"{game_date} {game_time}:00"
             before_row = adminfx.snapshot_row('doubles_game', game_id)
             update_game(game_id, combined_datetime, winner1, winner2, winner_score, loser1, loser2, loser_score, get_user_now(), comment, game_id, updated_by=session.get('username'), location=request.form.get('location'))
             
@@ -4746,8 +4755,13 @@ def update_vollis_game(id):
         if not winner or not loser or not winner_score or not loser_score:
             flash('All fields required!')
         else:
+            from time_display import edited_game_time
+            game_time = edited_game_time(request.form, game[1])
+            if not game_time:
+                return 'Choose a valid game date and time.', 400
             before_row = adminfx.snapshot_row('vollis_game', game_id)
-            edit_vollis_game(game_id, game[1], winner, winner_score, loser, loser_score, get_user_now(), game_id, location=request.form.get('location'))
+            edit_vollis_game(game_id, game_time, winner, winner_score, loser, loser_score, get_user_now(), game_id, location=request.form.get('location'))
+            clear_stats_cache()
             
             # Log the action for the activity feed
             user = session.get('username', 'unknown')
@@ -5110,18 +5124,9 @@ def update_other_game(id):
     loser_count = next((i for i in range(15, 0, -1) if game_data_dict.get(f'loser{i}')), 1)
     
     if request.method == 'POST':
-        game_datetime = game_data_dict.get('game_date') or ''
-        invalid_datetime = False
-        if 'game_date' in request.form or 'game_time' in request.form:
-            game_date = request.form.get('game_date', '').strip()
-            game_time = request.form.get('game_time', '').strip()
-            try:
-                parsed_datetime = datetime.strptime(f'{game_date} {game_time}', '%Y-%m-%d %H:%M')
-                # Keep seconds and fractions when the displayed date/time was not changed.
-                if game_date != game_datetime[:10] or game_time != game_datetime[11:16]:
-                    game_datetime = parsed_datetime.strftime('%Y-%m-%d %H:%M:%S')
-            except ValueError:
-                invalid_datetime = True
+        from time_display import edited_game_time
+        game_datetime = edited_game_time(request.form, game_data_dict.get('game_date') or '')
+        invalid_datetime = not game_datetime
 
         game_type = request.form.get('game_type', '')
         game_name = request.form.get('game_name', '')
@@ -5429,7 +5434,11 @@ def api_doubles_get(game_id):
 def api_doubles_create():
     """Create a doubles game, including an optional location."""
     data = request.get_json(force=True, silent=True) or {}
-    game_date = (data.get('game_date') or '').strip()
+    from time_display import api_game_time, game_write_time
+    try:
+        game_date = api_game_time(data.get('game_date'))
+    except ValueError as error:
+        return jsonify(error=str(error)), 400
     winner1 = (data.get('winner1') or '').strip()
     winner2 = (data.get('winner2') or '').strip()
     loser1 = (data.get('loser1') or '').strip()
@@ -5452,16 +5461,8 @@ def api_doubles_create():
     for name in (winner1, winner2, loser1, loser2):
         if name and not get_player_by_name(name):
             add_new_player(name)
-    # Normalize game_date to YYYY-MM-DD HH:MM:SS if needed
-    try:
-        if 'T' in game_date:
-            game_date = datetime.fromisoformat(game_date.replace('Z', '+00:00')).strftime('%Y-%m-%d %H:%M:%S')
-        elif len(game_date) == 10:
-            game_date = game_date + ' 12:00:00'
-    except (ValueError, TypeError):
-        pass
     updated_by = session.get('username', 'unknown')
-    add_game_stats([game_date, winner1, winner2, loser1, loser2, winner_score, loser_score, game_date, comments, entered_timezone, location], updated_by=updated_by)
+    add_game_stats([game_date, winner1, winner2, loser1, loser2, winner_score, loser_score, game_write_time(entered_timezone), comments, entered_timezone, location], updated_by=updated_by)
     _remember_game_location(location)
     clear_stats_cache()
     update_kobs()
@@ -5495,7 +5496,11 @@ def api_doubles_update(game_id):
     def get(i, default=''):
         return (row[i] if i < len(row) else default) or default
     data = request.get_json(force=True, silent=True) or {}
-    game_date = (data.get('game_date') or get(1)).strip() if data.get('game_date') is not None else str(get(1)).strip()
+    from time_display import api_game_time
+    try:
+        game_date = api_game_time(data['game_date']) if 'game_date' in data else get(1)
+    except ValueError as error:
+        return jsonify(error=str(error)), 400
     winner1 = (data.get('winner1') or get(2)).strip()
     winner2 = (data.get('winner2') or get(3)).strip()
     loser1 = (data.get('loser1') or get(5)).strip()
@@ -5508,13 +5513,6 @@ def api_doubles_update(game_id):
         return jsonify({'error': "winner_score must be greater than loser_score"}), 400
     if winner1 == winner2 or winner1 == loser1 or winner1 == loser2 or winner2 == loser1 or winner2 == loser2 or loser1 == loser2:
         return jsonify({'error': 'All four player names must be unique'}), 400
-    try:
-        if 'T' in game_date:
-            game_date = datetime.fromisoformat(game_date.replace('Z', '+00:00')).strftime('%Y-%m-%d %H:%M:%S')
-        elif len(game_date) == 10:
-            game_date = game_date + ' 12:00:00'
-    except (ValueError, TypeError):
-        pass
     updated_at = get_user_now()
     updated_by = session.get('username', 'unknown')
     before_row = adminfx.snapshot_row('doubles_game', game_id)
@@ -7697,6 +7695,8 @@ def handle_unexpected_error(error):
 
 import ios_api
 ios_api.register_ios_api(app)
+from pet_characters import register_pet_characters
+register_pet_characters(app, __import__(__name__))
 from private_accounts import register_private_accounts
 register_private_accounts(app, __import__(__name__))
 from content_safety import register_content_safety

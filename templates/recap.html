@@ -505,6 +505,7 @@
                 <label for="recap-scene-prompt">Group picture prompt</label>
                 <p class="recap-remake-help">Edit the prompt, then remake using each player’s saved AI character, or their face photo and signature looks if they have no AI character. Players without either picture are left out.</p>
                 <textarea id="recap-scene-prompt" name="scene_prompt" placeholder="Group scene illustration prompt…">{{ remake_scene_prompt }}</textarea>
+                {% with pet_prompt='recap-scene-prompt' %}{% include 'partials/pet_characters.html' %}{% endwith %}
                 <div class="recap-remake-actions">
                     <button type="button" class="recap-btn recap-btn-secondary" data-remake-cancel="image">Cancel</button>
                     <button type="submit" class="recap-btn recap-btn-primary" id="recap-remake-btn">

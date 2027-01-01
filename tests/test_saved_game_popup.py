@@ -1,6 +1,6 @@
 """A receipt must describe this save, appear once, and never announce rejected input."""
 import ast
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
@@ -91,6 +91,28 @@ class SavedGamePopupTests(unittest.TestCase):
         response = self.client.post('/add_game/', data=dict(self.fields, location=''))
         self.client.get(response.location)
         self.assertEqual(self.render.call_args.kwargs['saved_game']['location'], '')
+
+    def test_all_add_forms_respect_local_time_and_separate_write_time(self):
+        tree = ast.parse((ROOT / 'stats.py').read_text())
+        parser = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
+                      and n.name == 'parse_client_datetime_for_game')
+        self.namespace['datetime'] = datetime
+        exec(compile(ast.Module(body=[parser], type_ignores=[]), 'stats.py', 'exec'), self.namespace)
+        for path, updated_index in [('add_game', 7), ('add_vollis_game', 5), ('add_other_game', 8)]:
+            url = '/' + path + '/'
+            for minute, suffix in [('23:59', ':00'), ('23:59:54', '')]:
+                response = self.client.post(url, data=dict(self.fields, client_date='2001-12-31',
+                                            client_time=minute, entered_timezone='America/New_York'))
+                self.assertEqual(response.status_code, 302)
+                args = self.write.call_args.args
+                values = args if path == 'add_other_game' else args[0]
+                self.assertEqual(values[0], '2001-12-31 ' + minute + suffix)
+                self.assertGreater(values[updated_index], values[0])
+                self.assertIn('America/New_York', values)
+            self.write.reset_mock()
+            response = self.client.post(url, data=dict(self.fields, client_date='2026-02-30', client_time='06:30'))
+            self.assertEqual(response.status_code, 400)
+            self.write.assert_not_called()
 
     def test_each_form_shows_exact_result_once_after_save(self):
         for path in ('add_game', 'add_vollis_game', 'add_other_game'):

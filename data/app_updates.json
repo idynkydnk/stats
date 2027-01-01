@@ -1,5 +1,17 @@
 [
   {
+    "id": "ios-2027-01-01-game-time",
+    "date": "2027-01-01",
+    "subject": "iPhone: Set or correct when you played",
+    "body": "Tap the clock when adding or editing a game to change its date and time. Choose Yesterday for a game you forgot to enter, or leave it on Now for a new result."
+  },
+  {
+    "id": "ios-2027-01-01-pet-characters",
+    "date": "2027-01-01",
+    "subject": "iPhone: Bring your pets into recaps and flyers",
+    "body": "Open Pet characters in the menu or beside a picture prompt to create a character from a pet’s name and photo. Mention the name in a picture prompt to ask the AI to include your pet."
+  },
+  {
     "id": "ios-2026-12-31-edit-game-button",
     "date": "2026-12-31",
     "subject": "iPhone: Edit games with one tap",

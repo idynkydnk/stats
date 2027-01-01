@@ -80,10 +80,10 @@
 
                 <div class="sr-date-time-row">
                     <div class="autocomplete">
-                        <input type="date" name="game_date" id="game_date" value="{{ game[1][0:10] }}">
+                        <input type="date" name="game_date" id="game_date" required aria-label="Game date" value="{{ game[1][0:10] }}">
                     </div>
                     <div class="autocomplete">
-                        <input type="time" name="game_time" id="game_time" value="{{ game[1][11:16] if game[1]|length >= 16 else '12:00' }}">
+                        <input type="time" name="game_time" id="game_time" required aria-label="Game time" value="{{ game[1][11:16] if game[1]|length >= 16 else '12:00' }}">
                     </div>
                 </div>
                 <div class="autocomplete has-clear">

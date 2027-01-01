@@ -284,17 +284,10 @@ def _card_stats(card):
 
 
 def _normalize_game_date(game_date):
-    game_date = (game_date or '').strip()
-    if not game_date:
+    from time_display import api_game_time
+    if game_date is None:
         return datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-    try:
-        if 'T' in game_date:
-            return datetime.fromisoformat(game_date.replace('Z', '+00:00')).strftime('%Y-%m-%d %H:%M:%S')
-        if len(game_date) == 10:
-            return game_date + ' 12:00:00'
-    except (ValueError, TypeError):
-        pass
-    return game_date
+    return api_game_time(game_date)
 
 
 def _shared_recap(row):
@@ -624,10 +617,14 @@ def register_ios_api(app):
             return jsonify({'error': 'Winner and loser must be different'}), 400
         if winner_score <= loser_score:
             return jsonify({'error': 'winner_score must be greater than loser_score'}), 400
-        game_date = _normalize_game_date(data.get('game_date'))
+        from time_display import game_write_time
+        try:
+            game_date = _normalize_game_date(data.get('game_date'))
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
         tz = (data.get('entered_timezone') or '').strip() or session.get('timezone') or None
         location = S._new_game_location(data.get('location'))
-        add_vollis_stats([game_date, winner, loser, winner_score, loser_score, game_date, tz, location], entered_by=session.get('username', ''))
+        add_vollis_stats([game_date, winner, loser, winner_score, loser_score, game_write_time(tz), tz, location], entered_by=session.get('username', ''))
         S._remember_game_location(location)
         S.clear_stats_cache()
         new_row = S.adminfx.snapshot_last_row('vollis_game')
@@ -660,7 +657,10 @@ def register_ios_api(app):
         def col(i, default=''):
             return row[i] if i < len(row) and row[i] is not None else default
 
-        game_date = _normalize_game_date(data.get('game_date') or col(1))
+        try:
+            game_date = _normalize_game_date(data['game_date']) if data.get('game_date') is not None else col(1)
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
         winner = (data.get('winner') or col(2)).strip()
         winner_score = int(data.get('winner_score', col(3)))
         loser = (data.get('loser') or col(4)).strip()
@@ -937,6 +937,7 @@ def register_ios_api(app):
     @idempotent_game('other')
     def api_other_create():
         from other_functions import add_other_stats
+        from time_display import game_write_time
         S = _S()
         data = request.get_json(force=True, silent=True) or {}
         try:
@@ -949,7 +950,7 @@ def register_ios_api(app):
         try:
             add_other_stats(
                 p['game_date'], p['game_type'], p['game_name'], p['winners'], p['winner_scores'],
-                p['losers'], p['loser_scores'], p['comment'], p['game_date'],
+                p['losers'], p['loser_scores'], p['comment'], game_write_time(p['entered_timezone']),
                 p['team_winner_score'], p['team_loser_score'], p['entered_timezone'],
                 entered_by=session.get('username', ''), location=p['location'],
                 one_on_one=data.get('one_on_one') is True,

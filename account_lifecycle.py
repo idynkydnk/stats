@@ -153,7 +153,7 @@ def delete_identity_and_data(site_path, account, private_path, recap_ids):
             ('passkey_users', 'username'), ('passkey_challenges', 'username'),
             ('web_login_events', 'username'), ('web_email_codes', 'link_username'),
             ('activity_log', 'username'), ('user_actions', 'username'),
-            ('ai_prompt_log', 'username'),
+            ('ai_prompt_log', 'username'), ('pet_characters', 'username'),
             ('user_actions_log', 'username'), ('ai_auto_send_jobs', 'username'),
             ('stats_source_group', 'username'), ('account_stats_sources', 'viewer'),
             ('account_stats_sources', 'owner'), ('apple_account_tokens', 'username'),

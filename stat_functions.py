@@ -179,30 +179,15 @@ def get_players_ordered_from_cache():
 
 def recompute_players_after_delete(player_names):
     """After deleting a game, refresh last_game_date for those players from remaining games."""
+    from create_games_database import _update_player_last_played
     if not player_names:
         return
     database = _get_db_path()
     conn = create_connection(database)
     if conn is None:
         return
-    cur = conn.cursor()
     try:
-        for name in player_names:
-            if not name or not isinstance(name, str) or not name.strip():
-                continue
-            cur.execute(
-                "SELECT MAX(game_date) FROM games WHERE winner1=? OR winner2=? OR loser1=? OR loser2=?",
-                (name.strip(),) * 4
-            )
-            row = cur.fetchone()
-            if row and row[0]:
-                cur.execute(
-                    "INSERT INTO doubles_player_last_played (player_name, last_game_date) VALUES (?, ?) "
-                    "ON CONFLICT(player_name) DO UPDATE SET last_game_date = excluded.last_game_date",
-                    (name.strip(), row[0])
-                )
-            else:
-                cur.execute("DELETE FROM doubles_player_last_played WHERE player_name = ?", (name.strip(),))
+        _update_player_last_played(conn, player_names)
         conn.commit()
     except Exception:
         pass

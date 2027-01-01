@@ -334,6 +334,7 @@
                 <textarea name="image_details" id="image_details"
                           placeholder="e.g. sunset beach vibe, bring a friend, potluck after…">{{ image_details|default('') }}</textarea>
             </div>
+            {% with pet_prompt='image_details' %}{% include 'partials/pet_characters.html' %}{% endwith %}
 
             <div class="sr-prompts-section" id="prompts-section" hidden>
                 <div class="sr-prompts-header">
@@ -635,7 +636,17 @@
         promptDebounce = setTimeout(function () { fetchPrompts(force); }, force ? 0 : 280);
     }
 
-    scenePromptEl.addEventListener('input', function () { dirtyScene = true; });
+    // Once the author has edited the final prompt, add pets there too so
+    // subsequent preview refreshes cannot discard the new names.
+    var pets = form.querySelector('.pet-characters');
+    function updatePetTarget() {
+        pets.dataset.prompt = dirtyScene ? 'scene_prompt' : 'image_details';
+    }
+    updatePetTarget();
+    scenePromptEl.addEventListener('input', function () {
+        dirtyScene = true;
+        updatePetTarget();
+    });
 
     ['game_type', 'game_name', 'season_id', 'event_time', 'location', 'image_details'].forEach(function (id) {
         var el = document.getElementById(id);
@@ -649,6 +660,7 @@
     if (refreshBtn) refreshBtn.addEventListener('click', function () {
         dirtySolos = {};
         dirtyScene = false;
+        updatePetTarget();
         fetchPrompts(true);
     });
 
@@ -666,6 +678,11 @@
     if (selected.length) fetchPrompts(false);
 
     if (form) {
+        // A preview request can still be in flight when Continue is tapped.
+        // Build untouched prompts on the server from the latest form details.
+        form.addEventListener('formdata', function (event) {
+            if (!dirtyScene) event.formData.delete('scene_prompt');
+        });
         form.addEventListener('submit', function (e) {
             if (!selected.length) {
                 e.preventDefault();
