@@ -158,6 +158,7 @@ def check_character_likenesses(raw, mime, reference_parts, scene, generate_text)
     """Compare every player against their character picture or fallback face photo."""
     roster = {}
     face_photos = []
+    pets = {}
     next_index = 1
     for part in reference_parts or []:
         if not part.get('inline_data'):
@@ -169,6 +170,8 @@ def check_character_likenesses(raw, mime, reference_parts, scene, generate_text)
         roster[index] = part.get('image_name') or f'Character {index}'
         if part.get('reference_kind') == 'face_photo':
             face_photos.append(index)
+        if part.get('reference_kind') == 'pet_character':
+            pets[index] = part.get('player_image_index')
     if not roster:
         raise ValueError('Missing character references')
     prompt = '''Compare the FINAL RECAP against every player reference below. Judge the actual pixels. A matching hat, prop, name or clothing color does not establish a match.
@@ -177,6 +180,11 @@ For face photos, check facial identity and the player's supplied signature looks
 For each reference, return matches=false if the character is missing, duplicated, swapped, redesigned, missing distinctive features or companions, or cannot be confidently compared. Explain the concrete differences to fix. Return matches=true only for a faithful match.
 Return only JSON: {"players": [{"image": 1, "matches": true, "evidence": "Specific visual comparison"}]}. Include every reference exactly once, using its image number.
 Reference roster: ''' + json.dumps(roster, ensure_ascii=False) + '\nFace photo image numbers: ' + json.dumps(face_photos) + '\nScene context: ' + json.dumps(scene, ensure_ascii=False)
+    if pets:
+        prompt += ('\nPet image numbers mapped to their player image numbers: ' + json.dumps(pets)
+                   + '. These are animal companions. Check species, markings and likeness. '
+                   'Mark a pet as mismatched if missing, duplicated or separated from its assigned player. '
+                   'A null assignment means the pet may be anywhere in the scene.')
     parts = list(reference_parts) + _picture_parts(raw, mime, 'FINAL RECAP TO CHECK')
     result = _json_response(generate_text(prompt, reference_parts=parts))
     if (not isinstance(result, dict) or set(result) != {'players'}

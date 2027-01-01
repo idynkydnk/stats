@@ -1,19 +1,20 @@
 """Authenticated pet creation, worker storage and downstream picture requests."""
 import base64
+import json
 from functools import wraps
 from io import BytesIO
 import sqlite3
 import unittest
 from unittest.mock import patch
 
-from flask import jsonify, session
+from flask import Flask, jsonify, session
 from PIL import Image
 
 import ai_auto_send_jobs as jobs
 import content_safety
 import email_content
-from pet_characters import mentioned_pets, register_pet_characters, run_pet_job
-from private_accounts import ai_account_context
+from pet_characters import add_pet_references, mentioned_pets, register_pet_characters, run_pet_job
+from private_accounts import ai_account_context, private_database
 from tests import test_private_accounts as fixtures
 
 
@@ -52,9 +53,114 @@ class PetCharacterTests(unittest.TestCase):
         self.provider = self.enterContext(patch.object(email_content, '_generate_image_bytes_openai',
                                                         return_value=(picture('blue'), 'image/png')))
 
-    def create(self, name='Milo'):
+    def create(self, name='Milo', **fields):
         return self.a.post('/api/pets', headers=self.alice, data={
-            'name': name, 'photo': (BytesIO(picture('red')), 'milo.png')})
+            'name': name, 'photo': (BytesIO(picture('red')), 'milo.png'), **fields})
+
+    def roster(self, username, *names):
+        with ai_account_context(self.app, self.path, username), sqlite3.connect(private_database()) as conn:
+            conn.executemany('INSERT INTO players (id, full_name) VALUES (?, ?)', enumerate(names, 1))
+
+    def test_upgrade_keeps_existing_pet_available_for_linking_without_regeneration(self):
+        self.roster('alice', 'Alex')
+        pet, = self.create().json['pets']
+        path = '/api/pets/' + pet['id']
+        original = self.a.get(path + '/picture', headers=self.alice).data
+        # Reproduce an installation with a saved character from before player links.
+        with sqlite3.connect(self.path) as conn:
+            conn.execute('ALTER TABLE pet_characters DROP COLUMN player_id')
+        register_pet_characters(Flask(__name__), self.service)
+        self.assertEqual(self.a.get('/api/pets', headers=self.alice).json['pets'], [pet])
+        reply = self.a.put(path + '/player', headers=self.alice, json={'player_name': 'Alex'})
+        self.assertEqual(reply.json['pets'], [dict(pet, player_name='Alex')])
+        # Starting another web worker must leave the new link intact.
+        register_pet_characters(Flask(__name__), self.service)
+        self.assertEqual(self.a.get('/api/pets', headers=self.alice).json, reply.json)
+        self.assertEqual(self.a.get(path + '/picture', headers=self.alice).data, original)
+        self.provider.assert_called_once()
+
+    def test_existing_pet_can_follow_a_player_through_rename_and_be_unlinked(self):
+        self.roster('alice', 'Alex Jones', 'Taylor')
+        self.roster('bob', 'Alex Jones')
+        pet, = self.create().json['pets']
+        self.assertIsNone(pet['player_name'])
+        route = '/api/pets/' + pet['id'] + '/player'
+        self.assertEqual(self.b.put(route, headers=self.bob, json={'player_name': 'Alex Jones'}).status_code, 404)
+        self.assertEqual(self.a.put(route, headers=self.alice, json={}).status_code, 400)
+        self.assertEqual(self.create('Rex', player_name='Shared player').status_code, 404)
+        def link(name):
+            response = self.a.put(route, headers=self.alice, json={'player_name': name})
+            self.assertEqual(response.status_code, 200)
+            return response.json['pets'][0]['player_name']
+        self.assertEqual(link('alex jones'), 'Alex Jones')
+        with ai_account_context(self.app, self.path, 'alice'), sqlite3.connect(private_database()) as conn:
+            conn.execute("UPDATE players SET full_name='Alex Smith' WHERE id=1")
+        self.assertEqual(self.a.get('/api/pets', headers=self.alice).json['pets'][0]['player_name'], 'Alex Smith')
+        self.assertEqual(link('Taylor'), 'Taylor')
+        self.assertIsNone(link(None))
+        with ai_account_context(self.app, self.path, 'alice'):
+            self.assertEqual(add_pet_references([], '', players={'taylor': ('Taylor', 1)}), [])
+            self.assertEqual(len(mentioned_pets('Milo')), 1)
+        self.provider.assert_called_once()
+
+    def test_only_ready_pets_of_the_creator_are_automatic(self):
+        self.roster('alice', 'Alex')
+        self.roster('bob', 'Alex')
+        self.worker.return_value = True
+        pet, = self.create(player_name='Alex').json['pets']
+        self.assertEqual(pet['player_name'], 'Alex')
+        def references(username):
+            with ai_account_context(self.app, self.path, username):
+                return add_pet_references([], '', players={'alex': ('Alex', 1)})
+        self.assertFalse(references('alice'))
+        job = jobs.claim_next_pending_job()
+        run_pet_job(self.app, job['username'], pet['id'], job['id'])
+        self.assertTrue(references('alice'))
+        self.assertFalse(references('bob'))
+        self.assertFalse(references('Kyle'))
+        self.a.delete('/api/pets/' + pet['id'], headers=self.alice)
+        self.assertFalse(references('alice'))
+
+    def test_automatic_pets_use_actual_player_images_and_do_not_duplicate_manual_requests(self):
+        self.roster('alice', 'Alex Jones', 'Jo Green', 'Sam')
+        for name, player in [('Milo', 'Alex Jones'), ('Rex', 'Jo Green'), ('Kit', 'Jo Green'), ('Spot', 'Sam')]:
+            self.assertEqual(self.create(name, player_name=player).status_code, 200)
+        labels = {'Alex Jones': 'Ace', 'Jo Green': 'Jo', 'Sam': 'Sam'}
+        reference = {'parts': [{'mime': 'image/png', 'data_b64': base64.b64encode(picture('green')).decode()}]}
+        with (
+            ai_account_context(self.app, self.path, 'alice'),
+            patch.object(email_content, 'filter_illustratable_players', return_value=list(labels)),
+            patch('player_functions.player_display_names_map', return_value=labels),
+            patch('player_functions.player_display_name', side_effect=labels.get),
+            patch('player_functions.get_player_ai_image_traits', return_value=[]),
+            patch('player_functions.collect_illustration_reference_images',
+                  side_effect=lambda name, **kwargs: dict(reference, kind='ai_portrait') if name == 'Alex Jones' else None),
+            patch('player_functions.collect_player_reference_images',
+                  side_effect=lambda names, **kwargs: [reference] if names == ['Jo Green'] else []),
+            patch('recap_visuals.extract_visual_checklist', return_value=[]),
+            patch('email_content.generate_ai_text', return_value=json.dumps({'players': [
+                dict(image=i, matches=True, evidence='matches') for i in range(1, 6)]})) as review,
+            patch('email_content._save_email_image', return_value=('url', 'path')),
+        ):
+            for kwargs in ({}, {'custom_scene_prompt': 'Milo by the net.'}, {'visual_source': 'Milo!'}):
+                with self.subTest(kwargs=kwargs):
+                    meta = {}
+                    result = email_content.generate_email_hero_image(
+                        'test', 'vollis', [], list(labels), illustration_meta=meta, **kwargs)
+                    refs = [r for r in self.provider.call_args.kwargs['reference_parts'] if 'inline_data' in r]
+                    self.assertEqual([r['image_name'] for r in refs[:2]], ['Ace', 'Jo'])
+                    self.assertEqual([r['image_index'] for r in refs], list(range(1, 6)))
+                    self.assertEqual({r['image_name']: r['player_image_index'] for r in refs[2:]},
+                                     {'Milo': 1, 'Rex': 2, 'Kit': 2})
+                    self.assertEqual(meta['illustrated_players'], ['Alex Jones', 'Jo Green'])
+                    prompt = self.provider.call_args.args[0]
+                    self.assertIn('beside Ace (Image 1)', prompt)
+                    self.assertIn('beside Jo (Image 2)', prompt)
+                    self.assertNotIn('Alex Jones', prompt)
+                    self.assertNotIn('Spot', prompt)
+                    self.assertIn('Pet image numbers', review.call_args.args[0])
+                    if not kwargs:
+                        self.assertNotIn('Milo', result[-1])
 
     def test_photo_becomes_private_character_without_adding_player(self):
         response = self.create()

@@ -3,7 +3,7 @@
     <div class="sr-photo-modal-backdrop" data-close-photo-modal></div>
     <div class="sr-photo-modal-dialog" role="dialog" aria-labelledby="player-photo-title">
         <h3 id="player-photo-title"><span id="player-photo-title-name">Player</span></h3>
-        <p class="sr-photo-modal-hint">Edit this player’s details, photos, signature look, and saved AI character.</p>
+        <p class="sr-photo-modal-hint">Edit this player’s details, photos, signature look, AI character and pets.</p>
 
         <section class="sr-photo-section">
             <h4>Player details</h4>
@@ -76,7 +76,7 @@
 
         <section class="sr-photo-section">
             <h4>AI character</h4>
-            <p class="sr-traits-hint">A full-body person with this face and every signature look, including props (a motorhome look means a motorhome in the picture). Recaps and flyers add the sport. Generate one, or upload your own picture. Takes about a minute to generate — you can start another player while this one is working, or leave this page after you tap Create. Replacing a picture keeps the previous one so Kyle can switch it back. If they don’t have a character yet, group pictures use their face photo. Players with no photo, signature look, or character are left out of group pictures.</p>
+            <p class="sr-traits-hint">A full-body person with this face and every signature look, including props (a motorhome look means a motorhome in the picture). Recaps and flyers add the sport. Generate one, or upload your own picture. Takes about a minute to generate — you can start another player while this one is working, or leave this page after you tap Create. Replacing a picture keeps the previous one so Kyle can switch it back. Recaps need a saved AI character or face photo to show this player and their pets.</p>
             <div class="sr-ai-character-row">
                 <div class="sr-ai-character-preview-wrap">
                     <img src="" alt="AI character" class="sr-ai-character-preview" id="modal-ai-image-preview" hidden>
@@ -105,6 +105,9 @@
             {% endif %}
         </section>
 
+        {% if not standalone_pet_editor %}
+        {% with pet_player='' %}{% include 'partials/pet_characters.html' %}{% endwith %}
+        {% endif %}
         <div class="sr-photo-modal-footer">
             <button type="button" class="sr-photo-action-btn" id="player-detail-save-close">Save and close</button>
         </div>
@@ -1176,6 +1179,7 @@ window.PlayerPhotoManager = (function() {
     function openModal() {
         if (pendingPageConfig) loadPlayer(pendingPageConfig);
         if (modal) modal.hidden = false;
+        showPlayerPets(playerName);
         requestAnimationFrame(function() {
             requestAnimationFrame(relayoutModalPhotos);
         });
@@ -1184,6 +1188,15 @@ window.PlayerPhotoManager = (function() {
         // Ensure the page avatar matches the latest crop when leaving the editor.
         applyFaceCrop(faceFocus.x, faceFocus.y, faceFocus.z);
         if (modal) modal.hidden = true;
+        showPlayerPets('');
+    }
+
+    function showPlayerPets(name) {
+        var section = modal && modal.querySelector('[data-player].pet-characters');
+        if (section) {
+            section.dataset.player = name;
+            section.dispatchEvent(new Event('player-change'));
+        }
     }
 
     function updateListAvatarPreview() {

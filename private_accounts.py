@@ -47,7 +47,7 @@ PRIVATE_ENDPOINTS = {
     'api_update_player_info', 'api_rename_player', 'set_timezone',
     'private_delete_account', 'private_starter_stats', 'private_display_name',
     'api_upload_player_photo', 'api_save_player_ai_image_traits',
-    'api_pets', 'api_pet_picture', 'api_delete_pet', 'api_generate_pet',
+    'api_pets', 'api_pet_picture', 'api_delete_pet', 'api_generate_pet', 'api_pet_player',
     'api_generate_player_ai_image', 'api_ai_summary_game_search',
     'api_ai_roster', 'api_ai_summary_json', 'api_ai_job', 'api_my_recaps',
     'api_my_flyers', 'api_create_flyer', 'api_delete_flyer', 'download_flyer',

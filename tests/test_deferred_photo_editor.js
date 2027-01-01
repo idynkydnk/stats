@@ -8,6 +8,7 @@ const triggers = [];
 const avatar = {};
 const context = {
   headerAvatarImg: null, headerAvatarFallback: null, faceFocus: null, modal: { hidden: true },
+  playerName: 'Example', showPlayerPets() {},
   document: { getElementById(id) { return id === 'player-avatar-img' ? avatar : { addEventListener(event, fn) { triggers.push(fn); } }; } },
   applyCropWhenReady(img, focus) { assert.equal(img, avatar); assert.equal(focus.z, 2); },
   addTitleEditButton() {}, bindEditTriggers() {}, relayoutHeaderAvatar() {}, relayoutModalPhotos() {},

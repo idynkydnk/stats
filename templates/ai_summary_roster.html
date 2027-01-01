@@ -227,9 +227,9 @@
         <span>{{ game_ids|length }} game{{ 's' if game_ids|length != 1 else '' }} selected · {{ player_cards|length }} player{{ 's' if player_cards|length != 1 else '' }}</span>
     </div>
 
-    <h2 class="sr-card-title">Review player pictures &amp; signature looks</h2>
+    <h2 class="sr-card-title">Review player pictures, signature looks &amp; pets</h2>
     <p style="color: var(--sr-muted); font-size: 13px; margin-bottom: 4px;">
-        Tap a player to edit their face photo, signature look, and AI character. The group picture uses their saved AI character when available; otherwise it uses their face photo and signature looks. Players without either picture are left out.
+        Tap a player to edit their face photo, signature look, AI character or pets. A player needs a saved AI character or face photo to appear. Their linked pets join them automatically.
     </p>
 
     {% if player_cards %}
@@ -240,7 +240,7 @@
              data-ready-rule="photo">
             <div class="sr-roster-top">
                 <button type="button" class="pl-avatar-btn pl-open-profile sr-roster-open"
-                        aria-label="Edit {{ card.name }} photo and signature look">
+                        aria-label="Edit {{ card.name }} profile and pets">
                     <div class="pl-avatar">
                         {% if card.photoUrl %}
                         <div class="pl-avatar-frame sr-avatar-crop-frame">
@@ -252,10 +252,10 @@
                     </div>
                 </button>
                 <button type="button" class="pl-open-profile sr-roster-open" style="flex: 1; min-width: 0;"
-                        aria-label="Edit {{ card.name }} photo and signature look">
+                        aria-label="Edit {{ card.name }} profile and pets">
                     <div class="sr-roster-name">{{ card.name }}</div>
                     <div class="sr-roster-edit-hint">
-                        <i class="fas fa-pen"></i> Edit photo &amp; look
+                        <i class="fas fa-pen"></i> Edit profile &amp; pets
                         {% if card.usesKTStatsPicture %}<span data-kt-picture> · Using KT Stats picture</span>{% endif %}
                     </div>
                     <div class="sr-roster-status {% if ready %}ready{% else %}missing{% endif %}"

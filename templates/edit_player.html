@@ -59,6 +59,8 @@
             </div>
         </div>
 
+        {% with pet_player=player[1] %}{% include 'partials/pet_characters.html' %}{% endwith %}
+
         <div class="form-group">
             <label for="full_name">Full Name *</label>
             <input type="text" name="full_name" id="full_name"
@@ -252,7 +254,7 @@ h1 {
     margin-bottom: 30px;
 }
 </style>
-{% include 'partials/player_photo_modal.html' %}
+{% with standalone_pet_editor=true %}{% include 'partials/player_photo_modal.html' %}{% endwith %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     if (!window.PlayerPhotoManager) return;

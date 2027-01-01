@@ -1,11 +1,21 @@
-(() => {
-    const panel = document.querySelector('.pet-characters');
+document.querySelectorAll('.pet-characters').forEach(panel => {
+    if (panel.dataset.initialized) return;
+    panel.dataset.initialized = 'true';
     const list = panel.querySelector('[data-pets]');
     const status = panel.querySelector('[role=status]');
     const name = panel.querySelector('input[type=text]');
     const photo = panel.querySelector('input[type=file]');
     const create = panel.querySelector('[data-create]');
+    const add = panel.querySelector('[data-add-pet]');
+    const saved = panel.querySelector('[data-saved-pets]');
     let timer, busy = false;
+    let revision = 0;
+
+    function link(pet, player) {
+        if (player && pet.player_name &&
+            !confirm('Move ' + pet.name + ' from ' + pet.player_name + ' to ' + player + '?')) return;
+        return load('/api/pets/' + pet.id + '/player', 'PUT', JSON.stringify({player_name: player}));
+    }
 
     function include(pet) {
         const prompt = document.getElementById(panel.dataset.prompt);
@@ -18,8 +28,18 @@
 
     function render(pets) {
         list.replaceChildren();
+        saved?.replaceChildren();
+        const player = panel.dataset.player;
         let generating = false;
         for (const pet of pets) {
+            if (player && pet.player_name?.toLowerCase() !== player.toLowerCase()) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.textContent = pet.player_name ? 'Move ' + pet.name + ' from ' + pet.player_name : 'Add ' + pet.name;
+                button.onclick = () => link(pet, player);
+                saved.append(button);
+                continue;
+            }
             const path = '/api/pets/' + pet.id;
             const row = document.createElement('article');
             const picture = document.createElement('img');
@@ -41,9 +61,14 @@
                 el.onclick = action;
                 details.append(el);
             }
-            if (pet.ready) button('Add to picture', () => include(pet));
+            if (player) {
+                button('Remove from profile', () => link(pet, null));
+            } else {
+                if (pet.player_name) title.textContent += ' · ' + pet.player_name;
+                if (pet.ready) button('Add to picture', () => include(pet));
+            }
             if (!waiting) button(pet.ready ? 'Remake' : 'Retry', () => load(path + '/generate', 'POST'));
-            button('Delete', () => {
+            if (!player) button('Delete', () => {
                 if (confirm('Delete ' + pet.name + ' and its photo? Published pictures will stay the same.')) {
                     load(path, 'DELETE');
                 }
@@ -51,17 +76,20 @@
             row.append(picture, details);
             list.append(row);
         }
-        if (generating && panel.open) timer = setTimeout(() => load(), 5000);
+        if (generating && (player || panel.open)) timer = setTimeout(() => load(), 5000);
     }
 
     async function load(url = '/api/pets', method = 'GET', body) {
-        if (busy) return;
+        if (busy || (add && !panel.dataset.player)) return;
+        const requested = revision;
         clearTimeout(timer);
         busy = true;
         status.textContent = method === 'POST' ? 'Creating character…' : '';
         panel.querySelectorAll('button').forEach(el => el.disabled = true);
         try {
-            const response = await fetch(url, {method, body, headers: {Accept: 'application/json'}});
+            const headers = {Accept: 'application/json'};
+            if (method === 'PUT') headers['Content-Type'] = 'application/json';
+            const response = await fetch(url, {method, body, headers});
             let data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Could not update pets.');
             if (method === 'DELETE') {
@@ -69,14 +97,20 @@
                 if (!result.ok) throw new Error('Could not refresh pets.');
                 data = await result.json();
             }
-            if (body) name.value = photo.value = '';
+            if (requested !== revision) return;
+            if (body) {
+                name.value = photo.value = '';
+                if (add) add.open = false;
+            }
             status.textContent = '';
             render(data.pets);
         } catch (error) {
-            status.textContent = error.message || 'Could not load pets. Reopen to try again.';
+            if (requested === revision) status.textContent = error.message || 'Could not load pets. Reopen to try again.';
         } finally {
-            busy = false;
-            panel.querySelectorAll('button').forEach(el => el.disabled = false);
+            if (requested === revision) {
+                busy = false;
+                panel.querySelectorAll('button').forEach(el => el.disabled = false);
+            }
         }
     }
 
@@ -89,10 +123,26 @@
         const body = new FormData();
         body.append('name', name.value.trim());
         body.append('photo', photo.files[0]);
-        load('/api/pets', 'POST', body);
+        if (add) body.append('player_name', panel.dataset.player);
+        return load('/api/pets', 'POST', body);
     };
-    panel.addEventListener('toggle', () => {
+    function changePlayer() {
+        // The same modal edits many players. Never show a prior player's drafts or replies.
+        revision++;
+        clearTimeout(timer);
+        busy = false;
+        create.disabled = false;
+        add.open = false;
+        name.value = photo.value = status.textContent = '';
+        list.replaceChildren();
+        saved.replaceChildren();
+        if (panel.dataset.player) load();
+    }
+    if (add) {
+        panel.addEventListener('player-change', changePlayer);
+        changePlayer();
+    } else panel.addEventListener('toggle', () => {
         if (panel.open) load();
         else clearTimeout(timer);
     });
-})();
+});

@@ -313,7 +313,7 @@
                     </div>
                     <div class="pl-stats">{{ card.games }} game{{ 's' if card.games != 1 else '' }}{% if card.firstGame %} · since {{ card.firstGame[5:7] }}/{{ card.firstGame[2:4] }}{% endif %}</div>
                     {% if session.logged_in and not stats_shared_read_only %}
-                    <div class="pl-edit-hint">Edit · photos · AI character</div>
+                    <div class="pl-edit-hint">Edit · photos · AI character · pets</div>
                     {% endif %}
                 </button>
                 {% if is_admin_user and card.id and not stats_shared_read_only %}

@@ -1,3 +1,12 @@
+{% if pet_player is defined %}
+<section class="sr-photo-section pet-characters" data-player="{{ pet_player }}">
+    <h4>Pets</h4>
+    <p>When this player appears in your AI recap picture, Stats includes their pets automatically. Only you can manage these links.</p>
+    <div data-pets></div>
+    <details data-add-pet>
+        <summary><i class="fas fa-plus" aria-hidden="true"></i> Add a pet</summary>
+        <div data-saved-pets></div>
+{% else %}
 <details class="pet-characters" data-prompt="{{ pet_prompt }}">
     <summary><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
         <ellipse cx="4" cy="10" rx="2.3" ry="3.3" transform="rotate(-20 4 10)"/>
@@ -5,20 +14,25 @@
         <ellipse cx="20" cy="10" rx="2.3" ry="3.3" transform="rotate(20 20 10)"/>
         <path d="M5 16Q12 5 19 16C22 22 17 23 12 21C7 23 2 22 5 16Z"/>
     </svg> Pet characters</summary>
-    <p>Save a pet once, then use its name in a picture prompt. Try “Milo chasing the ball.” Only you can browse your pets.</p>
+    <p>Link pets on a player’s profile to include them in your recap pictures automatically. You can also ask for any saved pet by name, like “Milo chasing the ball.”</p>
     <div data-pets></div>
+{% endif %}
     <div class="pet-new">
         <label>Pet name<input type="text" maxlength="60" placeholder="Milo" autocomplete="off"></label>
         <label>Pet photo<input type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
-        <button type="button" data-create>Create pet character</button>
+        <button type="button" data-create>{{ 'Create and add pet' if pet_player is defined else 'Create pet character' }}</button>
     </div>
     <p>Creating a character sends the name and photo to OpenAI. Pets you include in recaps and flyers can appear in shared pictures.</p>
+    {% if pet_player is defined %}</details>{% endif %}
     <div role="status" aria-live="polite"></div>
-</details>
+{% if pet_player is defined %}</section>{% else %}</details>{% endif %}
 <style>
 .pet-characters { margin: 10px 0; font-size: 14px; color: var(--sr-text); }
 .pet-characters summary { color: var(--sr-accent); cursor: pointer; padding: 10px 0; font-weight: 600; }
 .pet-characters summary svg { vertical-align: text-bottom; margin: 0 5px; }
+.pet-characters [data-add-pet] > summary { display: inline-block; color: var(--sr-accent, currentColor); }
+.pet-characters [data-saved-pets]:not(:empty) { margin-bottom: 14px; }
+.pet-characters [data-saved-pets] button { margin: 0 8px 6px 0; }
 .pet-characters p, .pet-characters small { display: block; margin: 6px 0; line-height: 1.5; color: var(--sr-muted); font-size: 13px; }
 .pet-characters .pet-new { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin: 12px 0; }
 .pet-characters .pet-new label { flex: 1 1 190px; min-width: 0; font-weight: 600; }
@@ -32,4 +46,4 @@
 .pet-characters article button:last-child { color: var(--sr-muted); }
 .pet-characters [role=status] { overflow-wrap: anywhere; }
 </style>
-<script src="{{ url_for('static', filename='js/pet-characters.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/pet-characters.js', v='profiles') }}" defer></script>

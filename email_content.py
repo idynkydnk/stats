@@ -4362,6 +4362,13 @@ def generate_email_hero_image(
         checklist_text, closing, scene_tail = custom_scene.partition('[/RECAP VISUAL CHECKLIST]')
         if closing:
             custom_scene = (checklist_text + closing + scene_tail.replace(picture_details, '')).strip()
+    # Match pets by roster identity before replacing full names with picture labels.
+    from player_identity import player_name_identity_key
+    pet_players = {}
+    for part in scene_refs:
+        if part.get('inline_data') and part.get('image_name') and part.get('image_index'):
+            player = part['image_name']
+            pet_players.setdefault(player_name_identity_key(player), (safe_names(player), part['image_index']))
     scene_refs = [
         {key: safe_names(value) if key in ('text', 'image_name') else value
          for key, value in part.items()}
@@ -4418,9 +4425,10 @@ def generate_email_hero_image(
     # Use the original visual request even when the text router drops the name.
     import re
     from pet_characters import add_pet_references
-    scene_refs = add_pet_references(scene_refs, source)
+    scene_refs = add_pet_references(scene_refs, source, players=pet_players)
     for ref in scene_refs:
-        if ref.get('reference_kind') == 'pet_character':
+        # Automatic links stay out of the editable scene so unlinking works on a remake.
+        if ref.get('reference_kind') == 'pet_character' and not ref.get('player_image_index'):
             name = ref['image_name']
             if not re.search(r'(?<!\w)' + re.escape(name) + r'(?!\w)', scene_prompt, re.I):
                 scene_prompt += f'\n\nInclude the pet "{name}".'
@@ -5120,6 +5128,13 @@ def create_doubles_email_html(summary, stats, games, date_obj, hero_image_url=No
     return html_body
 
 
+def _recap_date_range(first, last):
+    """Take the dates in play order. Month-first labels can sort January before December."""
+    start = first.partition(' ')[0]
+    end = last.partition(' ')[0]
+    return start if start == end else f'{start} to {end}'
+
+
 def build_doubles_email_payload(
     selected_game_ids, prompt_style='default', custom_prompt='', image_mode='none',
     image_details='', illustration_players=None,
@@ -5153,12 +5168,7 @@ def build_doubles_email_payload(
     summary_location = _summary_location_from_rows(raw_games, game_columns)
     stats = calculate_stats_from_games(raw_games)
 
-    # Get date range from selected games
-    game_dates = sorted(set(game[1].split(' ')[0] for game in games))
-    if len(game_dates) == 1:
-        date_str = game_dates[0]
-    else:
-        date_str = f"{game_dates[0]} to {game_dates[-1]}"
+    date_str = _recap_date_range(games[0][1], games[-1][1])
     
     recap, visual_source = write_game_recap(
         'doubles', games, stats, raw_games[0][1],
@@ -5630,11 +5640,7 @@ def build_vollis_email_payload(
             stats.append([name, s['wins'], s['losses'], s['wins'] / total, s['diff']])
     stats.sort(key=lambda x: x[3], reverse=True)
 
-    game_dates = sorted(set(str(game[1]).split(' ')[0] for game in games))
-    if len(game_dates) == 1:
-        date_str = game_dates[0]
-    else:
-        date_str = f"{game_dates[0]} to {game_dates[-1]}"
+    date_str = _recap_date_range(games[0][1], games[-1][1])
 
     recap, visual_source = write_game_recap(
         'vollis', games, stats, raw_games[0][1],
@@ -5745,11 +5751,7 @@ def build_other_email_payload(
 
     stats = _other_stats_with_differential(games)
 
-    game_dates = sorted(set(str(game.get('game_date', '')).split(' ')[0] for game in games if game.get('game_date')))
-    if len(game_dates) == 1:
-        date_str = game_dates[0]
-    else:
-        date_str = f"{game_dates[0]} to {game_dates[-1]}"
+    date_str = _recap_date_range(games[0]['game_date'], games[-1]['game_date'])
 
     game_names = set(game.get('game_name', '') for game in games if game.get('game_name'))
     game_name_label = ', '.join(sorted(game_names)) if game_names else 'Other'

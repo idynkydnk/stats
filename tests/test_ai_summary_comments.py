@@ -84,10 +84,10 @@ class RecapCommentTests(unittest.TestCase):
             self.addCleanup(replacement.stop)
 
     def test_prompt_and_both_recap_tables_follow_play_time_then_numeric_id(self):
-        # The games span two days, were entered out of order, and two share a time.
+        # Games span New Year's Eve and New Year's Day, with a tie and late entry.
         for game_id, date, score in [
-            (4, '2026-10-10 17:00:00', 6), (2, '2026-10-11 08:30:00', 7),
-            (10, '2026-10-11 08:30:00', 8), (1, '2026-10-11 12:00:00', 9),
+            (4, '2026-12-31 17:00:00', 6), (2, '2027-01-01 08:30:00', 7),
+            (10, '2027-01-01 08:30:00', 8), (1, '2027-01-01 12:00:00', 9),
         ]:
             self.conn.execute('INSERT OR REPLACE INTO vollis_games VALUES (?, ?, ?, ?, ?, ?, ?)',
                               (game_id, date, 'Alex', 11, 'Sam', score, date))
@@ -105,7 +105,8 @@ class RecapCommentTests(unittest.TestCase):
                 prompt = self.ai.call_args.args[0]
                 self.assertIn('Start the summary with Game 1', prompt)
                 self.assertIn('save the final game and its outcome for the end', prompt)
-                self.assertEqual(payload['date_obj'].strftime('%Y-%m-%d'), '2026-10-10')
+                self.assertEqual(payload['date_obj'].strftime('%Y-%m-%d'), '2026-12-31')
+                self.assertEqual(payload['date'], '12/31/2026 to 01/01/2027')
                 self.assertNotIn('Start in the middle of the most memorable moment', prompt)
                 results = [line for line in prompt.splitlines() if line.startswith('Game ')]
                 self.assertEqual(len(results), 4)
