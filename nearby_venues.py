@@ -56,7 +56,22 @@ def match(cell):
                      if 'lookupArea' in v and v['place'] == entries.get(cell)), None)
 
 
-def register_nearby_venues(app, require_login):
+def register_nearby_venues(app, require_login, db_path=None):
+    from public_courts import public_courts
+
+    def additions():
+        return public_courts(db_path)
+
+    app.jinja_env.globals['added_public_courts'] = additions
+
+    @app.get('/api/game-location/public-courts')
+    def public_court_catalog():
+        # Never include homes, private matching areas, or a user's game history.
+        courts = [v for v in CATALOG['venues'] if 'bounds' in v] + additions()
+        return jsonify(venues=courts, states=CATALOG['states'], mapCredit=CATALOG['mapCredit']), 200, {
+            'Cache-Control': 'public, max-age=120'}
+
+
     # Limit probes per account and IP without recording the requested cells.
     counts = {}
     lock = threading.Lock()

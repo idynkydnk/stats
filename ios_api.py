@@ -319,7 +319,7 @@ def _shared_recap(row):
 def register_ios_api(app):
     """Attach iOS JSON routes to the Flask app."""
     from nearby_venues import register_nearby_venues
-    register_nearby_venues(app, api_login_required)
+    register_nearby_venues(app, api_login_required, lambda: _S()._stats_db_path())
     _ensure_deleted_table()
 
     @app.get('/api/game-location/recent')

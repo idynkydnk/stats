@@ -90,7 +90,7 @@ async function lookupGameLocation(coords, venues, signal) {
     const match = nearbyGameVenue(venues, coords) || await privateGameVenue(venues, coords, signal);
     if (signal.aborted) return {};
     if (match) return {
-        label: [match.place, match.town, match.state, 'USA'].join(', '),
+        label: [match.place, match.town, match.state, match.country || 'USA'].filter(Boolean).join(', '),
         approximate: Boolean(match.neighborhood)
     };
     const url = new URL('https://photon.komoot.io/reverse');
@@ -129,8 +129,8 @@ function venueReviewChoices(value, recent, venues, states = {}) {
     const scope = (current || history.find(item => item.includes(',') || townFor(item)) || '')
         .split(', ').slice(-3).join(', ').toLowerCase();
     const known = townFor(scope);
-    const area = known ? [known.town, known.state, 'USA'].join(', ').toLowerCase() : scope;
-    const mapped = venues.filter(v => v.bounds).map(v => [v.place, v.town, v.state, 'USA'].join(', '));
+    const area = known ? [known.town, known.state, known.country || 'USA'].filter(Boolean).join(', ').toLowerCase() : scope;
+    const mapped = venues.filter(v => v.bounds).map(v => [v.place, v.town, v.state, v.country || 'USA'].filter(Boolean).join(', '));
     const seen = new Set([current.toLowerCase()]);
     const choices = [];
     for (const label of history.concat(mapped)) {

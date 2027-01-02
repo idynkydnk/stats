@@ -206,6 +206,7 @@ function form({edit = false, automatic, value = '', match = null, locations = []
         [33.86202, -118.39504, 'Kelly Courts, Hermosa Beach, California, USA'],
         [33.86210, -118.40209, 'Hermosa Beach Pier, Hermosa Beach, California, USA'],
         [33.88350, -118.41200, 'Manhattan Beach Pier, Manhattan Beach, California, USA'],
+        [35.29836, -120.65835, 'Swanson Beach Volleyball Complex, San Luis Obispo, California, USA'],
         [33.89162, -118.41645, 'Marine Ave, Manhattan Beach, California, USA'],
         [33.89302, -118.41695, 'Marine Ave, Manhattan Beach, California, USA']
     ]) {
@@ -266,6 +267,11 @@ function form({edit = false, automatic, value = '', match = null, locations = []
         assert.equal(neighborhood.field.value, 'Another place');
     }
     const nearby = elsewhere.ctx.nearbyGameVenue;
+    assert.equal(nearby(venues,{latitude:35.29724, longitude:-120.65957, accuracy:8}),undefined);
+    assert.equal(nearby(venues,{latitude:35.29836, longitude:-120.65835, accuracy:51}),undefined);
+    const mapped = {place:'Example beach',town:'Uvita',state:'',country:'Costa Rica',aliases:[],bounds:[9.15,-83.74,9.15,-83.74]};
+    const found = await elsewhere.ctx.lookupGameLocation({latitude:9.15, longitude:-83.74, accuracy:7}, [mapped], new AbortController().signal);
+    assert.equal(found.label, 'Example beach, Uvita, Costa Rica');
     const wecksteins = venues.find(v => v.place === 'Wecksteins’ House');
     const [south, west, north, east] = wecksteins.neighborhood;
     const areaCenter = {latitude: (south+north)/2, longitude: (west+east)/2, accuracy: 100};

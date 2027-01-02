@@ -6,6 +6,7 @@ from datetime import date
 
 from game_locations import CATALOG, canonical_review_venue
 import unicodedata
+from public_courts import register_pin
 
 # Public verifier only. The signing key stays in the owner's private Worker.
 PUBLIC_KEY = 'eid09fbSQv52H8h_Trsi9tjzP2IErrS-4HSCi3YtmX4'
@@ -59,6 +60,10 @@ def validate(obj):
     day = date.fromisoformat(obj['date'])
     if (kind not in TABLES or day.isoformat() != obj['date'] or day > date(2025, 12, 29)
             or type(rev) is not int or not 0 < rev < 2**53 or not 1 <= len(games) <= 32):
+        raise ValueError
+    pins = obj.get('pins', {})
+    if not isinstance(pins, dict) or not set(pins).issubset(
+            g['place'] for g in games if g.get('state') == 'place' and isinstance(g.get('place'), str)):
         raise ValueError
     ids = set()
     for g in games:
@@ -119,6 +124,8 @@ def apply(conn, obj):
             if previous and rev == previous[3] and target != previous[2]:
                 results.append('changed')
                 continue
+            if g['state'] == 'place' and target in obj.get('pins', {}):
+                register_pin(conn, target, obj['pins'][target])
             if target != row[1]:
                 extra = ", updated_by='kyle'" if kind == 'doubles' else ''
                 conn.execute(f"UPDATE {table} SET location=?, updated_at=datetime('now'){extra} WHERE id=?",

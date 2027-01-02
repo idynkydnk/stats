@@ -55,3 +55,18 @@ secret. Update it using standard input from the private file. The deployment
 validates the catalog names, uploads changed data outside static assets and
 checks the saved content. An absent secret leaves the hosted copy in place.
 An explicit empty JSON object clears the index.
+
+## Swanson and new public court pins
+
+Swanson Beach Volleyball Complex in San Luis Obispo uses the sand area beside
+Mott and the aquatic center. The boundaries come from OpenStreetMap way
+206420947. The separate sand courts southwest of it are outside the match.
+https://gopoly.com/facilities/swanson-beach-volleyball-complex/11
+
+A signed location review may carry an explicitly confirmed public facility pin.
+Store it with the successful game edit. A retry cannot move an existing pin.
+The public court list at /api/game-location/public-courts includes only mapped
+public venues. Web forms include these pins and mobile can fetch them without
+sending user coordinates. Use the normal accuracy and distance checks for
+single points. A town, state, historical game, or private label alone never
+creates a pin. Leave the private matching system separate.

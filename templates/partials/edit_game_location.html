@@ -1,5 +1,5 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/edit-game-location.css') }}">
-<div class="game-location-field" data-venues="{{ (game_location_catalog|default({})).get('venues', [])|tojson|forceescape }}"
+<div class="game-location-field" data-venues="{{ ((game_location_catalog|default({})).get('venues', []) + (added_public_courts() if added_public_courts is defined else []))|tojson|forceescape }}"
      {% if new_game|default(false) %}data-account="{{ session.get('username', '') }}"
      {% if recent_game_location %}data-recent-game="{{ recent_game_location|tojson|forceescape }}"{% endif %}
      data-states="{{ (game_location_catalog|default({})).get('states', {})|tojson|forceescape }}"{% endif %}>

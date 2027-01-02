@@ -1,5 +1,11 @@
 [
   {
+    "id": "ios-2027-01-02-swanson-gps",
+    "date": "2027-01-02",
+    "subject": "iPhone: Recognize Swanson and new public courts",
+    "body": "Use my location can suggest Cal Poly’s Swanson Beach Volleyball Complex and look up newly mapped public courts. Your phone compares the court map with your position locally."
+  },
+  {
     "id": "ios-2027-01-01-player-pets",
     "date": "2027-01-01",
     "subject": "iPhone: Add pets to a player’s profile",
